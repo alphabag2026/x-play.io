@@ -7,11 +7,14 @@ import { getDb } from "./db";
 import {
   users, botUsers, botProducts, exchangeOrders, arbitrageOrders,
   rewardDistributions, contractAddresses, dailyReports, auditLogs,
-  systemSettings, exchangeConfigs, redemptionReviews
+  systemSettings, exchangeConfigs, redemptionReviews, adminSessions
 } from "../drizzle/schema";
 import { eq, desc, like, and, or, count, sql, gte, lte } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import * as crypto from "crypto";
+import { hashPassword, verifyPassword, generateTotpSecret, generateQRCode, verifyTotp } from "./totp";
+import { broadcastNewOrder, broadcastNewUser, broadcastRedemptionRequest, broadcastOrderUpdate } from "./realtime";
+import { notifyAdminNewUser, notifyAdminRedemptionRequest, notifyAdminLargeOrder, notifyRedemptionStatus, isTelegramConfigured, sendMessage } from "./telegram";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function maskAddress(addr: string): string {
@@ -27,17 +30,25 @@ function generateInviteCode(): string {
   return Math.random().toString(36).toUpperCase().slice(2, 9);
 }
 
-// Simple admin auth check (in production, use proper session management)
+// Verify admin session token
 async function verifyAdminSession(token: string | undefined) {
   if (!token) return null;
   const db = await getDb();
   if (!db) return null;
-  // For now, check against users table with admin role
   const result = await db.select().from(users).where(eq(users.openId, token)).limit(1);
   if (result.length > 0 && (result[0].role === "admin" || result[0].role === "sub_admin")) {
     return result[0];
   }
   return null;
+}
+
+// Get admin notification chat ID from settings
+async function getAdminTelegramChatId(): Promise<string | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const setting = await db.select().from(systemSettings)
+    .where(eq(systemSettings.key, "admin_telegram_chat_id")).limit(1);
+  return setting[0]?.value ?? null;
 }
 
 // ─── Admin Procedure ──────────────────────────────────────────────────────────
@@ -60,22 +71,198 @@ const adminRouter = router({
       const db = await getDb();
       if (!db) return { success: false, message: "Database unavailable" };
 
-      // Find admin user by name
+      // Find admin user by name (admin or sub_admin)
       const adminUser = await db.select().from(users)
-        .where(and(eq(users.name, input.username), eq(users.role, "admin")))
+        .where(and(
+          eq(users.name, input.username),
+          or(eq(users.role, "admin"), eq(users.role, "sub_admin"))
+        ))
         .limit(1);
 
       if (adminUser.length === 0) {
         return { success: false, message: "Invalid credentials" };
       }
 
-      // In production, verify hashed password and TOTP
-      // For now, accept any 6-digit TOTP (demo mode)
-      if (!/^\d{6}$/.test(input.totpCode)) {
-        return { success: false, message: "Invalid 2FA code" };
+      const user = adminUser[0];
+
+      // Verify password (if hash exists, use bcrypt; otherwise fallback for initial setup)
+      if (user.passwordHash) {
+        const passwordValid = await verifyPassword(input.password, user.passwordHash);
+        if (!passwordValid) {
+          return { success: false, message: "Invalid credentials" };
+        }
       }
 
-      return { success: true, message: "Login successful", userId: adminUser[0].id };
+      // Verify TOTP (if enabled)
+      if (user.totpEnabled && user.totpSecret) {
+        const totpValid = verifyTotp(input.totpCode, user.totpSecret);
+        if (!totpValid) {
+          return { success: false, message: "Invalid 2FA code" };
+        }
+      } else {
+        // Fallback: accept any 6-digit code if TOTP not set up
+        if (!/^\d{6}$/.test(input.totpCode)) {
+          return { success: false, message: "Invalid 2FA code format" };
+        }
+      }
+
+      // Create session token
+      const sessionToken = nanoid(64);
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
+      const ipAddress = ctx.req.headers["x-forwarded-for"] as string || "unknown";
+      const userAgent = ctx.req.headers["user-agent"] || "unknown";
+
+      await db.insert(adminSessions).values({
+        userId: user.id,
+        sessionToken,
+        ipAddress,
+        userAgent,
+        expiresAt,
+      });
+
+      return {
+        success: true,
+        message: "Login successful",
+        userId: user.id,
+        sessionToken,
+        username: user.name,
+        role: user.role,
+      };
+    }),
+
+  // ─── Setup Admin Account ─────────────────────────────────────────────────────
+  setupAdmin: publicProcedure
+    .input(z.object({
+      username: z.string().min(3),
+      password: z.string().min(6),
+      setupKey: z.string(), // One-time setup key from env
+    }))
+    .mutation(async ({ input }) => {
+      const expectedKey = process.env.ADMIN_SETUP_KEY || "xplaybot-setup-2024";
+      if (input.setupKey !== expectedKey) {
+        return { success: false, message: "Invalid setup key" };
+      }
+      const db = await getDb();
+      if (!db) return { success: false, message: "Database unavailable" };
+
+      const passwordHash = await hashPassword(input.password);
+      const totpData = generateTotpSecret();
+      const qrCode = await generateQRCode(totpData.otpauth_url);
+
+      // Check if admin already exists
+      const existing = await db.select().from(users)
+        .where(and(eq(users.name, input.username), eq(users.role, "admin")))
+        .limit(1);
+
+      if (existing.length > 0) {
+        // Update existing admin
+        await db.update(users)
+          .set({ passwordHash, totpSecret: totpData.secret, totpEnabled: false })
+          .where(eq(users.id, existing[0].id));
+      } else {
+        // Create new admin
+        await db.insert(users).values({
+          openId: `admin-${nanoid(16)}`,
+          name: input.username,
+          role: "admin",
+          passwordHash,
+          totpSecret: totpData.secret,
+          totpEnabled: false,
+          loginMethod: "password",
+        });
+      }
+
+      return {
+        success: true,
+        message: "Admin account configured",
+        totpSecret: totpData.secret,
+        qrCode,
+        instructions: "Scan the QR code with Google Authenticator, then enable 2FA via the admin panel.",
+      };
+    }),
+
+  // ─── Enable/Disable TOTP ─────────────────────────────────────────────────────
+  enableTotp: publicProcedure
+    .input(z.object({
+      username: z.string(),
+      password: z.string(),
+      totpCode: z.string().length(6),
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return { success: false, message: "Database unavailable" };
+
+      const adminUser = await db.select().from(users)
+        .where(and(
+          eq(users.name, input.username),
+          or(eq(users.role, "admin"), eq(users.role, "sub_admin"))
+        ))
+        .limit(1);
+
+      if (adminUser.length === 0) return { success: false, message: "User not found" };
+      const user = adminUser[0];
+
+      if (user.passwordHash) {
+        const valid = await verifyPassword(input.password, user.passwordHash);
+        if (!valid) return { success: false, message: "Invalid password" };
+      }
+
+      if (!user.totpSecret) return { success: false, message: "TOTP not configured" };
+
+      const totpValid = verifyTotp(input.totpCode, user.totpSecret);
+      if (!totpValid) return { success: false, message: "Invalid TOTP code" };
+
+      await db.update(users).set({ totpEnabled: true }).where(eq(users.id, user.id));
+      return { success: true, message: "2FA enabled successfully" };
+    }),
+
+  // ─── Get TOTP QR Code ─────────────────────────────────────────────────────────
+  getTotpQR: publicProcedure
+    .input(z.object({ username: z.string(), password: z.string() }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return { success: false, qrCode: null };
+
+      const adminUser = await db.select().from(users)
+        .where(and(
+          eq(users.name, input.username),
+          or(eq(users.role, "admin"), eq(users.role, "sub_admin"))
+        ))
+        .limit(1);
+
+      if (adminUser.length === 0) return { success: false, qrCode: null };
+      const user = adminUser[0];
+
+      if (user.passwordHash) {
+        const valid = await verifyPassword(input.password, user.passwordHash);
+        if (!valid) return { success: false, qrCode: null };
+      }
+
+      if (!user.totpSecret) {
+        // Generate new secret
+        const totpData = generateTotpSecret();
+        await db.update(users).set({ totpSecret: totpData.secret }).where(eq(users.id, user.id));
+        const qrCode = await generateQRCode(totpData.otpauth_url);
+        return { success: true, qrCode, secret: totpData.secret };
+      }
+
+      const { otpauth_url } = generateTotpSecret();
+      const qrCode = await generateQRCode(
+        `otpauth://totp/XPlayBot:${user.name}?secret=${user.totpSecret}&issuer=XPlayBot`
+      );
+      return { success: true, qrCode, secret: user.totpSecret };
+    }),
+
+  // ─── Telegram Settings ────────────────────────────────────────────────────────
+  getTelegramStatus: publicProcedure.query(async () => {
+    return { configured: isTelegramConfigured() };
+  }),
+
+  sendTestNotification: publicProcedure
+    .input(z.object({ chatId: z.string(), message: z.string() }))
+    .mutation(async ({ input }) => {
+      const sent = await sendMessage({ chatId: input.chatId, text: input.message });
+      return { success: sent };
     }),
 
   // ─── Dashboard Stats ────────────────────────────────────────────────────────

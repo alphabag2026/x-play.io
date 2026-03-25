@@ -20,6 +20,7 @@ import AdminAuditLogs from "./pages/admin/AdminAuditLogs";
 import AdminExchangeConfig from "./pages/admin/AdminExchangeConfig";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminLogin from "./pages/admin/AdminLogin";
+import AdminSecurity from "./pages/admin/AdminSecurity";
 
 function Router() {
   return (
@@ -49,6 +50,7 @@ function Router() {
               <Route path="/admin/audit-logs" component={AdminAuditLogs} />
               <Route path="/admin/exchange-config" component={AdminExchangeConfig} />
               <Route path="/admin/settings" component={AdminSettings} />
+              <Route path="/admin/security" component={AdminSecurity} />
               <Route component={NotFound} />
             </Switch>
           </AdminLayout>

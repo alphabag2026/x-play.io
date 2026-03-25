@@ -60,6 +60,7 @@ const navGroups = [
       { label: "Arbitrage Addresses", icon: <Database className="w-4 h-4" />, href: "/admin/arbitrage-addresses" },
       { label: "Exchange Config", icon: <Sliders className="w-4 h-4" />, href: "/admin/exchange-config" },
       { label: "Settings", icon: <Settings className="w-4 h-4" />, href: "/admin/settings" },
+      { label: "Security & 2FA", icon: <Shield className="w-4 h-4" />, href: "/admin/security" },
     ],
   },
 ];

@@ -15,6 +15,13 @@
       "when": 1774424455125,
       "tag": "0001_steady_thunderbolt_ross",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1774425880683,
+      "tag": "0002_chief_blockbuster",
+      "breakpoints": true
     }
   ]
 }

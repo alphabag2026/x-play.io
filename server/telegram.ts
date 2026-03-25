@@ -1,0 +1,205 @@
+/**
+ * Telegram Bot Integration for XPlayBot Platform
+ * Handles user notifications, trade confirmations, and admin alerts.
+ */
+
+const TELEGRAM_API_BASE = "https://api.telegram.org";
+
+interface TelegramMessage {
+  chatId: string;
+  text: string;
+  parseMode?: "HTML" | "Markdown" | "MarkdownV2";
+  replyMarkup?: object;
+}
+
+interface TelegramBotConfig {
+  token: string;
+}
+
+let botConfig: TelegramBotConfig | null = null;
+
+export function initTelegramBot(token: string): void {
+  botConfig = { token };
+  console.log("[Telegram] Bot initialized");
+}
+
+export function isTelegramConfigured(): boolean {
+  return botConfig !== null && !!botConfig.token;
+}
+
+async function callTelegramAPI(method: string, params: object): Promise<any> {
+  if (!botConfig) {
+    console.warn("[Telegram] Bot not configured, skipping API call");
+    return null;
+  }
+  try {
+    const res = await fetch(`${TELEGRAM_API_BASE}/bot${botConfig.token}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      console.error("[Telegram] API error:", data.description);
+      return null;
+    }
+    return data.result;
+  } catch (err) {
+    console.error("[Telegram] Network error:", err);
+    return null;
+  }
+}
+
+// ─── Send Message ──────────────────────────────────────────────────────────────
+export async function sendMessage(msg: TelegramMessage): Promise<boolean> {
+  const result = await callTelegramAPI("sendMessage", {
+    chat_id: msg.chatId,
+    text: msg.text,
+    parse_mode: msg.parseMode || "HTML",
+    reply_markup: msg.replyMarkup,
+  });
+  return result !== null;
+}
+
+// ─── Notification Templates ────────────────────────────────────────────────────
+export async function notifyNewOrder(chatId: string, data: {
+  orderId: string;
+  amount: string;
+  currency: string;
+  product: string;
+}): Promise<void> {
+  await sendMessage({
+    chatId,
+    text: `🚀 <b>New Order Created</b>\n\n` +
+      `📋 Order: <code>${data.orderId}</code>\n` +
+      `💰 Amount: <b>${data.amount} ${data.currency}</b>\n` +
+      `🤖 Product: ${data.product}\n\n` +
+      `Your bot is now running. Check your dashboard for real-time updates.`,
+  });
+}
+
+export async function notifyRewardDistributed(chatId: string, data: {
+  amount: string;
+  currency: string;
+  type: string;
+}): Promise<void> {
+  await sendMessage({
+    chatId,
+    text: `💎 <b>Reward Distributed!</b>\n\n` +
+      `💵 Amount: <b>+${data.amount} ${data.currency}</b>\n` +
+      `📊 Type: ${data.type}\n\n` +
+      `Your earnings have been added to your balance.`,
+  });
+}
+
+export async function notifyRedemptionStatus(chatId: string, data: {
+  orderId: string;
+  status: "approved" | "rejected";
+  amount: string;
+}): Promise<void> {
+  const emoji = data.status === "approved" ? "✅" : "❌";
+  const statusText = data.status === "approved" ? "Approved" : "Rejected";
+  await sendMessage({
+    chatId,
+    text: `${emoji} <b>Redemption ${statusText}</b>\n\n` +
+      `📋 Order: <code>${data.orderId}</code>\n` +
+      `💰 Amount: ${data.amount} USDT\n\n` +
+      `${data.status === "approved" ? "Your funds will be transferred shortly." : "Please contact support for more information."}`,
+  });
+}
+
+// ─── Admin Notifications ───────────────────────────────────────────────────────
+export async function notifyAdminNewUser(adminChatId: string, data: {
+  uid: string;
+  walletAddress: string;
+  country?: string;
+}): Promise<void> {
+  await sendMessage({
+    chatId: adminChatId,
+    text: `👤 <b>New User Registered</b>\n\n` +
+      `🆔 UID: <code>${data.uid}</code>\n` +
+      `💳 Wallet: <code>${data.walletAddress.slice(0, 10)}...${data.walletAddress.slice(-6)}</code>\n` +
+      `🌍 Country: ${data.country || "Unknown"}`,
+  });
+}
+
+export async function notifyAdminRedemptionRequest(adminChatId: string, data: {
+  id: number;
+  userUid: string;
+  amount: string;
+}): Promise<void> {
+  await sendMessage({
+    chatId: adminChatId,
+    text: `🔔 <b>New Redemption Request</b>\n\n` +
+      `🆔 Request #${data.id}\n` +
+      `👤 User: <code>${data.userUid}</code>\n` +
+      `💰 Amount: <b>${data.amount} USDT</b>\n\n` +
+      `⚡ Please review in the admin panel.`,
+  });
+}
+
+export async function notifyAdminLargeOrder(adminChatId: string, data: {
+  orderId: string;
+  userUid: string;
+  amount: string;
+  product: string;
+}): Promise<void> {
+  await sendMessage({
+    chatId: adminChatId,
+    text: `🚨 <b>Large Order Alert</b>\n\n` +
+      `📋 Order: <code>${data.orderId}</code>\n` +
+      `👤 User: <code>${data.userUid}</code>\n` +
+      `💰 Amount: <b>${data.amount} USDT</b>\n` +
+      `🤖 Product: ${data.product}`,
+  });
+}
+
+// ─── Bot Webhook Handler ───────────────────────────────────────────────────────
+export function processBotUpdate(update: any): { chatId: string; text: string; command?: string } | null {
+  const message = update?.message;
+  if (!message) return null;
+  const chatId = String(message.chat?.id);
+  const text = message.text || "";
+  const command = text.startsWith("/") ? text.split(" ")[0].split("@")[0] : undefined;
+  return { chatId, text, command };
+}
+
+export async function handleBotCommand(chatId: string, command: string): Promise<void> {
+  switch (command) {
+    case "/start":
+      await sendMessage({
+        chatId,
+        text: `⚡ <b>Welcome to XPlayBot!</b>\n\n` +
+          `🤖 Your AI-powered Lightning Network trading bot.\n\n` +
+          `<b>Available Commands:</b>\n` +
+          `/status - Check your bot status\n` +
+          `/balance - View your balance\n` +
+          `/orders - Recent orders\n` +
+          `/help - Show this message`,
+      });
+      break;
+    case "/status":
+      await sendMessage({
+        chatId,
+        text: `📊 <b>Bot Status</b>\n\n` +
+          `✅ System: Online\n` +
+          `⚡ Network: Lightning Network Active\n` +
+          `🔄 Arbitrage: Running\n\n` +
+          `Visit the dashboard for detailed analytics.`,
+      });
+      break;
+    case "/help":
+      await sendMessage({
+        chatId,
+        text: `🆘 <b>XPlayBot Help</b>\n\n` +
+          `For support, please contact our team.\n` +
+          `📧 Visit: app.xplaybot.com`,
+      });
+      break;
+    default:
+      await sendMessage({
+        chatId,
+        text: `❓ Unknown command. Use /help to see available commands.`,
+      });
+  }
+}
