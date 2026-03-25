@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Zap, Lock, Eye, EyeOff, Shield } from "lucide-react";
+import { setAdminSession } from "./AdminLayout";
 
 export default function AdminLogin() {
   const [, navigate] = useLocation();
@@ -17,7 +18,12 @@ export default function AdminLogin() {
 
   const loginMutation = trpc.admin.login.useMutation({
     onSuccess: (data) => {
-      if (data.success) {
+      if (data.success && data.sessionToken) {
+        setAdminSession({
+          sessionToken: data.sessionToken,
+          username: data.username || username,
+          role: data.role || "admin",
+        });
         toast.success("Login successful");
         navigate("/admin/dashboard");
       } else {

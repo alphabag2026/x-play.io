@@ -1,0 +1,9 @@
+{
+  "query": "\n-- 관리자 계정 생성 (비밀번호: admin1234, 2FA 비활성화 상태)\n-- bcrypt hash of \"admin1234\" with 12 rounds\nINSERT INTO users (openId, name, email, loginMethod, role, passwordHash, totpEnabled, createdAt, updatedAt, lastSignedIn)\nVALUES (\n  'admin-xplaybot-001',\n  'admin',\n  'admin@xplaybot.com',\n  'password',\n  'admin',\n  '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBpj2sGHqGnYiG',\n  false,\n  NOW(),\n  NOW(),\n  NOW()\n)\nON DUPLICATE KEY UPDATE\n  name = 'admin',\n  role = 'admin',\n  totpEnabled = false;\n",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user ZhmXq2fuwbq2e6E.dc8b36d1b002 --database PXokMdspU6JqhQBBpgZpDu --execute \n-- 관리자 계정 생성 (비밀번호: admin1234, 2FA 비활성화 상태)\n-- bcrypt hash of \"admin1234\" with 12 rounds\nINSERT INTO users (openId, name, email, loginMethod, role, passwordHash, totpEnabled, createdAt, updatedAt, lastSignedIn)\nVALUES (\n  'admin-xplaybot-001',\n  'admin',\n  'admin@xplaybot.com',\n  'password',\n  'admin',\n  '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBpj2sGHqGnYiG',\n  false,\n  NOW(),\n  NOW(),\n  NOW()\n)\nON DUPLICATE KEY UPDATE\n  name = 'admin',\n  role = 'admin',\n  totpEnabled = false;\n",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1559
+}

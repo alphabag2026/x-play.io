@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { useLocation, Link } from "wouter";
-import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -65,14 +64,46 @@ const navGroups = [
   },
 ];
 
-function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+// Admin session helpers using localStorage
+export function getAdminSession() {
+  try {
+    const raw = localStorage.getItem("xplaybot_admin_session");
+    if (!raw) return null;
+    const session = JSON.parse(raw);
+    // Check expiry
+    if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
+      localStorage.removeItem("xplaybot_admin_session");
+      return null;
+    }
+    return session as { token: string; username: string; role: string; expiresAt: string };
+  } catch {
+    return null;
+  }
+}
+
+export function setAdminSession(data: { sessionToken: string; username: string; role: string }) {
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  localStorage.setItem("xplaybot_admin_session", JSON.stringify({
+    token: data.sessionToken,
+    username: data.username,
+    role: data.role,
+    expiresAt,
+  }));
+}
+
+export function clearAdminSession() {
+  localStorage.removeItem("xplaybot_admin_session");
+}
+
+function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () => void; username: string }) {
   const [location] = useLocation();
-  const { logout } = useAuth();
-  const logoutMutation = trpc.auth.logout.useMutation({
-    onSuccess: () => {
-      window.location.href = "/admin/login";
-    },
-  });
+  const [, navigate] = useLocation();
+
+  const handleLogout = () => {
+    clearAdminSession();
+    toast.success("Logged out successfully");
+    navigate("/admin/login");
+  };
 
   return (
     <>
@@ -142,7 +173,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
         {/* Footer */}
         <div className="p-4 border-t border-[oklch(0.2_0.03_260)]">
           <button
-            onClick={() => logoutMutation.mutate()}
+            onClick={handleLogout}
             className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-[oklch(0.55_0.02_260)] hover:bg-red-500/10 hover:text-red-400 transition-colors text-sm"
           >
             <LogOut className="w-4 h-4" />
@@ -157,16 +188,20 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [location] = useLocation();
-  const { user, loading } = useAuth();
+  const [, navigate] = useLocation();
+  const [session, setSession] = useState<ReturnType<typeof getAdminSession>>(null);
+  const [checked, setChecked] = useState(false);
 
-  // Redirect to login if not authenticated
   useEffect(() => {
-    if (!loading && !user) {
-      window.location.href = "/admin/login";
+    const s = getAdminSession();
+    setSession(s);
+    setChecked(true);
+    if (!s) {
+      navigate("/admin/login");
     }
-  }, [user, loading]);
+  }, []);
 
-  if (loading) {
+  if (!checked) {
     return (
       <div className="min-h-screen bg-[oklch(0.08_0.015_260)] flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
@@ -177,14 +212,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  if (!user) return null;
+  if (!session) return null;
 
   // Get current page title
   const currentNav = navGroups.flatMap(g => g.items).find(item => location === item.href);
 
   return (
     <div className="min-h-screen bg-[oklch(0.08_0.015_260)] flex">
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} username={session.username} />
 
       {/* Main Content */}
       <div className="flex-1 lg:ml-64 flex flex-col min-h-screen">
@@ -207,8 +242,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
               <span className="text-xs text-[oklch(0.55_0.02_260)] hidden sm:block">System Online</span>
             </div>
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-red-600 to-red-800 flex items-center justify-center text-xs font-bold text-white">
-              {user.name?.charAt(0).toUpperCase() || "A"}
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-red-600 to-red-800 flex items-center justify-center text-xs font-bold text-white">
+                {session.username?.charAt(0).toUpperCase() || "A"}
+              </div>
+              <span className="text-xs text-[oklch(0.6_0.02_260)] hidden sm:block">{session.username}</span>
             </div>
           </div>
         </header>
