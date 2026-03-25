@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -17,6 +18,7 @@ import {
 function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [, navigate] = useLocation();
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -53,11 +55,14 @@ function Navbar() {
 
           {/* CTA Buttons */}
           <div className="hidden md:flex items-center gap-3">
-            <a href="#/admin/login">
-              <Button variant="outline" size="sm" className="border-[oklch(0.35_0.1_25)] text-[oklch(0.8_0.02_260)] hover:bg-[oklch(0.55_0.22_25/0.1)] hover:text-white hover:border-[oklch(0.55_0.22_25)]">
-                Admin
-              </Button>
-            </a>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("/admin/login")}
+              className="border-[oklch(0.35_0.1_25)] text-[oklch(0.8_0.02_260)] hover:bg-[oklch(0.55_0.22_25/0.1)] hover:text-white hover:border-[oklch(0.55_0.22_25)]"
+            >
+              Admin
+            </Button>
             <Button size="sm" className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-0 glow-red">
               Connect Wallet
             </Button>
@@ -87,11 +92,14 @@ function Navbar() {
                 </a>
               ))}
               <div className="flex flex-col gap-2 pt-2">
-                <a href="#/admin/login">
-                  <Button variant="outline" size="sm" className="w-full border-[oklch(0.35_0.1_25)] text-[oklch(0.8_0.02_260)]">
-                    Admin Login
-                  </Button>
-                </a>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => { navigate("/admin/login"); setIsOpen(false); }}
+                  className="w-full border-[oklch(0.35_0.1_25)] text-[oklch(0.8_0.02_260)]"
+                >
+                  Admin Login
+                </Button>
                 <Button size="sm" className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white border-0">
                   Connect Wallet
                 </Button>

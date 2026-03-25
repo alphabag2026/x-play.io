@@ -95,3 +95,7 @@
 ## 버그 수정 (3차)
 
 - [x] 공개 사이트 네비게이션 Admin 버튼 클릭 불가 버그 수정 (href="/admin/login" → href="#/admin/login" 해시 라우팅으로 수정)
+
+## 버그 수정 (4차)
+
+- [x] Admin 버튼 클릭 무반응 버그 수정 (href="#/admin/login" 앵커 방식 → wouter useLocation navigate("/admin/login") 방식으로 변경)
