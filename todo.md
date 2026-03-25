@@ -99,3 +99,10 @@
 ## 버그 수정 (4차)
 
 - [x] Admin 버튼 클릭 무반응 버그 수정 (href="#/admin/login" 앵커 방식 → wouter useLocation navigate("/admin/login") 방식으로 변경)
+
+## 공개 사이트 다국어 지원
+
+- [x] 공개 사이트(Home.tsx) 전용 번역 데이터 작성 (한국어/영어/중국어/일본어)
+- [x] Home.tsx 전체 텍스트 i18n 적용
+- [x] 네비게이션 바 언어 전환 드롭다운 추가 (국기 아이콘 포함)
+- [x] 선택 언어 localStorage 저장 (백오피스와 공유)
