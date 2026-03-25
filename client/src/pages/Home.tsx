@@ -53,7 +53,7 @@ function Navbar() {
 
           {/* CTA Buttons */}
           <div className="hidden md:flex items-center gap-3">
-            <a href="/admin/login">
+            <a href="#/admin/login">
               <Button variant="outline" size="sm" className="border-[oklch(0.35_0.1_25)] text-[oklch(0.8_0.02_260)] hover:bg-[oklch(0.55_0.22_25/0.1)] hover:text-white hover:border-[oklch(0.55_0.22_25)]">
                 Admin
               </Button>
@@ -87,7 +87,7 @@ function Navbar() {
                 </a>
               ))}
               <div className="flex flex-col gap-2 pt-2">
-                <a href="/admin/login">
+                <a href="#/admin/login">
                   <Button variant="outline" size="sm" className="w-full border-[oklch(0.35_0.1_25)] text-[oklch(0.8_0.02_260)]">
                     Admin Login
                   </Button>

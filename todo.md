@@ -91,3 +91,7 @@
 ## 버그 수정 (2차)
 
 - [x] 로그인 후 몇 초 뒤 Manus OAuth 화면으로 자동 리다이렉트되는 버그 수정 (모든 admin 라우터를 X-Admin-Token 기반 customAdminProcedure로 변경, main.tsx에서 /admin 경로 OAuth 리다이렉트 제외)
+
+## 버그 수정 (3차)
+
+- [x] 공개 사이트 네비게이션 Admin 버튼 클릭 불가 버그 수정 (href="/admin/login" → href="#/admin/login" 해시 라우팅으로 수정)
