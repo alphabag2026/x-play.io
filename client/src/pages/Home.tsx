@@ -14,6 +14,15 @@ import {
   Bot, Cpu, Activity, BarChart3, Lock, Star, ChevronDown
 } from "lucide-react";
 import { homeTranslations, homeLangOptions, type HomeLang } from "@/i18n/homeTranslations";
+import { toast } from "sonner";
+
+// ─── Smooth Scroll Helper ──────────────────────────────────────────────────────
+function scrollToSection(id: string) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
 
 // ─── Language Hook ─────────────────────────────────────────────────────────────
 function useHomeLang() {
@@ -97,6 +106,12 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
     { key: "guide", label: t.guide },
   ];
 
+  const handleNavClick = (e: React.MouseEvent, key: string) => {
+    e.preventDefault();
+    scrollToSection(key);
+    setIsOpen(false);
+  };
+
   return (
     <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
       scrolled ? "bg-[oklch(0.08_0.015_260/0.95)] backdrop-blur-xl border-b border-[oklch(0.22_0.035_260)]" : "bg-transparent"
@@ -114,13 +129,13 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
           {/* Desktop Menu */}
           <div className="hidden md:flex items-center gap-8">
             {navItems.map((item) => (
-              <a
+              <button
                 key={item.key}
-                href={`#${item.key}`}
-                className="text-sm text-[oklch(0.7_0.02_260)] hover:text-white transition-colors duration-200"
+                onClick={(e) => handleNavClick(e, item.key)}
+                className="text-sm text-[oklch(0.7_0.02_260)] hover:text-white transition-colors duration-200 bg-transparent border-0 cursor-pointer"
               >
                 {item.label}
-              </a>
+              </button>
             ))}
           </div>
 
@@ -135,7 +150,11 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
             >
               {t.admin}
             </Button>
-            <Button size="sm" className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-0 glow-red">
+            <Button
+              size="sm"
+              onClick={() => toast.info(t.connectWallet, { description: "Web3 wallet integration coming soon." })}
+              className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-0 glow-red"
+            >
               {t.connectWallet}
             </Button>
           </div>
@@ -154,14 +173,13 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
           <div className="md:hidden py-4 border-t border-[oklch(0.22_0.035_260)]">
             <div className="flex flex-col gap-4">
               {navItems.map((item) => (
-                <a
+                <button
                   key={item.key}
-                  href={`#${item.key}`}
-                  className="text-sm text-[oklch(0.7_0.02_260)] hover:text-white px-2"
-                  onClick={() => setIsOpen(false)}
+                  onClick={(e) => handleNavClick(e, item.key)}
+                  className="text-sm text-[oklch(0.7_0.02_260)] hover:text-white px-2 bg-transparent border-0 cursor-pointer text-left"
                 >
                   {item.label}
-                </a>
+                </button>
               ))}
               <div className="flex flex-col gap-2 pt-2">
                 <div className="px-2">
@@ -175,7 +193,11 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
                 >
                   {t.adminLogin}
                 </Button>
-                <Button size="sm" className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white border-0">
+                <Button
+                  size="sm"
+                  onClick={() => { toast.info(t.connectWallet, { description: "Web3 wallet integration coming soon." }); setIsOpen(false); }}
+                  className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white border-0"
+                >
                   {t.connectWallet}
                 </Button>
               </div>
@@ -255,6 +277,7 @@ function HeroSection({ lang }: { lang: HomeLang }) {
         <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-16">
           <Button
             size="lg"
+            onClick={() => scrollToSection("products")}
             className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-0 glow-red px-8 py-6 text-base font-semibold"
           >
             <Zap className="w-5 h-5 mr-2" />
@@ -263,6 +286,7 @@ function HeroSection({ lang }: { lang: HomeLang }) {
           <Button
             variant="outline"
             size="lg"
+            onClick={() => scrollToSection("guide")}
             className="border-[oklch(0.35_0.1_25)] text-[oklch(0.8_0.02_260)] hover:bg-[oklch(0.55_0.22_25/0.1)] hover:text-white hover:border-[oklch(0.55_0.22_25)] px-8 py-6 text-base"
           >
             <ExternalLink className="w-5 h-5 mr-2" />
@@ -399,7 +423,10 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
                 ))}
               </ul>
 
-              <Button className="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-0 font-semibold">
+              <Button
+                onClick={() => scrollToSection("guide")}
+                className="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-0 font-semibold"
+              >
                 {t.getStarted} <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </div>
