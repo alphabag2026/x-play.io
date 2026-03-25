@@ -1,0 +1,52 @@
+# XPlayBot Platform - TODO
+
+## Phase 3: DB 스키마 설계 & 초기화
+- [x] DB 스키마 설계 (13개 테이블: users, botUsers, botProducts, exchangeOrders, arbitrageOrders, rewardDistributions, contractAddresses, dailyReports, auditLogs, systemSettings, exchangeConfigs, redemptionReviews, adminSessions)
+- [x] Drizzle 마이그레이션 실행
+- [x] 관리자 계정 초기 설정
+
+## Phase 4: 공개 사이트 (프론트엔드)
+- [x] 전체 테마 설정 (다크 테마, 빨간색 강조색, 사이버펑크 스타일)
+- [x] 네비게이션 헤더 (로고, 메뉴, 지갑 연결 버튼)
+- [x] 히어로 섹션 (Lightning Network 타이틀, CTA)
+- [x] 봇 제품 카드 섹션 (Sprint Bot, Velocity Bot)
+- [x] 통계 섹션 (총 사용자, 총 거래량, 수익률)
+- [x] FAQ 섹션 (아코디언 형식)
+- [x] 반응형 디자인 (모바일/태블릿/데스크탑)
+
+## Phase 5: 백오피스 레이아웃 & 대시보드
+- [x] 백오피스 레이아웃 (사이드바 네비게이션)
+- [x] 관리자 로그인 페이지 (ID/PW + 2FA)
+- [x] 대시보드 홈 (주요 KPI 카드)
+- [x] 대시보드 차트 (사용자 통계, 주문 통계, 수익 통계)
+
+## Phase 6: 백오피스 핵심 관리 기능
+- [x] 사용자 목록 (검색, 필터, 페이지네이션)
+- [x] 사용자 트리 (계층 구조 시각화)
+- [x] 환전 주문 목록 (조회, 필터, 상태 관리)
+- [x] 차익거래 주문 목록
+- [x] 주문 환매 심사 (승인/거부)
+
+## Phase 7: 백오피스 확장 기능
+- [x] 로봇 제품 관리 (Sprint Bot, Velocity Bot 설정)
+- [x] 계약 주소 관리
+- [x] 차익거래 주소 관리
+- [x] 일일 보고서 (날짜별 통계)
+- [x] 감사 로그 (작업 이력)
+- [x] 환전 설정 (환율 구성)
+- [x] 시스템 파라미터 설정
+
+## Phase 8: 보안 & 최적화
+- [x] adminProcedure 역할 기반 접근 제어
+- [x] 감사 로그 자동 기록
+- [x] 지갑 주소 마스킹
+- [x] Vitest 단위 테스트 작성 (10/10 통과)
+
+## 추가 기능 (향후)
+- [ ] 실제 TOTP 2FA 검증 (speakeasy 라이브러리)
+- [ ] 비밀번호 bcrypt 해시
+- [ ] 텔레그램 봇 연동
+- [ ] 다국어 지원 (한국어, 영어, 중국어, 베트남어)
+- [ ] 실시간 알림 (WebSocket)
+- [ ] 데이터 내보내기 (CSV, Excel)
+- [ ] 모바일 앱 (React Native)

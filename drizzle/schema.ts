@@ -1,22 +1,24 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import {
+  int,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  timestamp,
+  varchar,
+  decimal,
+  boolean,
+  json,
+  bigint,
+} from "drizzle-orm/mysql-core";
 
-/**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
- */
+// ─── Core Users ────────────────────────────────────────────────────────────────
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
+  role: mysqlEnum("role", ["user", "admin", "sub_admin"]).default("user").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
@@ -25,4 +27,227 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+// ─── Bot Users (Platform Members) ─────────────────────────────────────────────
+export const botUsers = mysqlTable("bot_users", {
+  id: int("id").autoincrement().primaryKey(),
+  uid: varchar("uid", { length: 20 }).notNull().unique(),
+  walletAddress: varchar("walletAddress", { length: 100 }).notNull().unique(),
+  referrerUid: varchar("referrerUid", { length: 20 }),
+  inviteCode: varchar("inviteCode", { length: 20 }).notNull().unique(),
+  level: int("level").default(0).notNull(),
+  tag: varchar("tag", { length: 50 }),
+  isReturned: boolean("isReturned").default(false).notNull(),
+  pendingAmount: decimal("pendingAmount", { precision: 18, scale: 8 }).default("0").notNull(),
+  threshold: decimal("threshold", { precision: 18, scale: 8 }).default("5").notNull(),
+  receiveAddress: varchar("receiveAddress", { length: 100 }),
+  country: varchar("country", { length: 100 }),
+  region: varchar("region", { length: 100 }),
+  city: varchar("city", { length: 100 }),
+  isPausedReward: boolean("isPausedReward").default(false).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  isOnlyUp: boolean("isOnlyUp").default(false).notNull(),
+  canViewTeam: boolean("canViewTeam").default(false).notNull(),
+  userType: mysqlEnum("userType", ["normal", "internal"]).default("normal").notNull(),
+  lastLoginAt: timestamp("lastLoginAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type BotUser = typeof botUsers.$inferSelect;
+export type InsertBotUser = typeof botUsers.$inferInsert;
+
+// ─── Bot Products (Robot Products) ────────────────────────────────────────────
+export const botProducts = mysqlTable("bot_products", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  nameKo: varchar("nameKo", { length: 100 }),
+  nameEn: varchar("nameEn", { length: 100 }),
+  nameZh: varchar("nameZh", { length: 100 }),
+  type: mysqlEnum("type", ["sprint", "velocity", "custom"]).default("sprint").notNull(),
+  minAmount: decimal("minAmount", { precision: 18, scale: 8 }).notNull(),
+  maxAmount: decimal("maxAmount", { precision: 18, scale: 8 }).notNull(),
+  dailyRoi: decimal("dailyRoi", { precision: 8, scale: 4 }).notNull(),
+  cycleDays: int("cycleDays").notNull(),
+  totalRoi: decimal("totalRoi", { precision: 8, scale: 4 }).notNull(),
+  description: text("description"),
+  isActive: boolean("isActive").default(true).notNull(),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type BotProduct = typeof botProducts.$inferSelect;
+export type InsertBotProduct = typeof botProducts.$inferInsert;
+
+// ─── Exchange Orders (兑换订单) ────────────────────────────────────────────────
+export const exchangeOrders = mysqlTable("exchange_orders", {
+  id: int("id").autoincrement().primaryKey(),
+  orderId: varchar("orderId", { length: 50 }).notNull().unique(),
+  userUid: varchar("userUid", { length: 20 }).notNull(),
+  botProductId: int("botProductId"),
+  amount: decimal("amount", { precision: 18, scale: 8 }).notNull(),
+  currency: varchar("currency", { length: 20 }).default("USDT").notNull(),
+  status: mysqlEnum("status", ["pending", "active", "completed", "cancelled", "redeemed"]).default("pending").notNull(),
+  dailyRoi: decimal("dailyRoi", { precision: 8, scale: 4 }),
+  totalEarned: decimal("totalEarned", { precision: 18, scale: 8 }).default("0"),
+  contractAddress: varchar("contractAddress", { length: 100 }),
+  txHash: varchar("txHash", { length: 100 }),
+  startedAt: timestamp("startedAt"),
+  expiresAt: timestamp("expiresAt"),
+  redeemedAt: timestamp("redeemedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ExchangeOrder = typeof exchangeOrders.$inferSelect;
+export type InsertExchangeOrder = typeof exchangeOrders.$inferInsert;
+
+// ─── Arbitrage Orders (套利订单) ──────────────────────────────────────────────
+export const arbitrageOrders = mysqlTable("arbitrage_orders", {
+  id: int("id").autoincrement().primaryKey(),
+  orderId: varchar("orderId", { length: 50 }).notNull().unique(),
+  userUid: varchar("userUid", { length: 20 }).notNull(),
+  amount: decimal("amount", { precision: 18, scale: 8 }).notNull(),
+  profit: decimal("profit", { precision: 18, scale: 8 }).default("0"),
+  status: mysqlEnum("status", ["pending", "running", "completed", "failed"]).default("pending").notNull(),
+  arbitrageAddress: varchar("arbitrageAddress", { length: 100 }),
+  txHash: varchar("txHash", { length: 100 }),
+  completedAt: timestamp("completedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ArbitrageOrder = typeof arbitrageOrders.$inferSelect;
+export type InsertArbitrageOrder = typeof arbitrageOrders.$inferInsert;
+
+// ─── Reward Distributions (수익 발급) ─────────────────────────────────────────
+export const rewardDistributions = mysqlTable("reward_distributions", {
+  id: int("id").autoincrement().primaryKey(),
+  userUid: varchar("userUid", { length: 20 }).notNull(),
+  orderId: varchar("orderId", { length: 50 }),
+  amount: decimal("amount", { precision: 18, scale: 8 }).notNull(),
+  type: mysqlEnum("type", ["daily", "referral", "bonus", "manual"]).default("daily").notNull(),
+  status: mysqlEnum("status", ["pending", "distributed", "paused"]).default("pending").notNull(),
+  distributedAt: timestamp("distributedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type RewardDistribution = typeof rewardDistributions.$inferSelect;
+export type InsertRewardDistribution = typeof rewardDistributions.$inferInsert;
+
+// ─── Contract Addresses (合约地址) ────────────────────────────────────────────
+export const contractAddresses = mysqlTable("contract_addresses", {
+  id: int("id").autoincrement().primaryKey(),
+  address: varchar("address", { length: 100 }).notNull().unique(),
+  label: varchar("label", { length: 100 }),
+  type: mysqlEnum("type", ["exchange", "arbitrage", "reward", "other"]).default("exchange").notNull(),
+  network: varchar("network", { length: 50 }).default("polygon").notNull(),
+  balance: decimal("balance", { precision: 18, scale: 8 }).default("0"),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ContractAddress = typeof contractAddresses.$inferSelect;
+export type InsertContractAddress = typeof contractAddresses.$inferInsert;
+
+// ─── Daily Reports (每日报表) ──────────────────────────────────────────────────
+export const dailyReports = mysqlTable("daily_reports", {
+  id: int("id").autoincrement().primaryKey(),
+  reportDate: varchar("reportDate", { length: 10 }).notNull().unique(),
+  totalUsers: int("totalUsers").default(0),
+  newUsers: int("newUsers").default(0),
+  activeUsers: int("activeUsers").default(0),
+  totalOrders: int("totalOrders").default(0),
+  newOrders: int("newOrders").default(0),
+  totalAmount: decimal("totalAmount", { precision: 18, scale: 8 }).default("0"),
+  totalRewards: decimal("totalRewards", { precision: 18, scale: 8 }).default("0"),
+  platformOrders: int("platformOrders").default(0),
+  platformAmount: decimal("platformAmount", { precision: 18, scale: 8 }).default("0"),
+  extraData: json("extraData"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type DailyReport = typeof dailyReports.$inferSelect;
+export type InsertDailyReport = typeof dailyReports.$inferInsert;
+
+// ─── Audit Logs (操作日志) ─────────────────────────────────────────────────────
+export const auditLogs = mysqlTable("audit_logs", {
+  id: int("id").autoincrement().primaryKey(),
+  adminId: int("adminId"),
+  adminName: varchar("adminName", { length: 100 }),
+  action: varchar("action", { length: 100 }).notNull(),
+  targetType: varchar("targetType", { length: 50 }),
+  targetId: varchar("targetId", { length: 50 }),
+  description: text("description"),
+  ipAddress: varchar("ipAddress", { length: 50 }),
+  userAgent: text("userAgent"),
+  oldValue: json("oldValue"),
+  newValue: json("newValue"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = typeof auditLogs.$inferInsert;
+
+// ─── System Settings (参数配置) ────────────────────────────────────────────────
+export const systemSettings = mysqlTable("system_settings", {
+  id: int("id").autoincrement().primaryKey(),
+  key: varchar("key", { length: 100 }).notNull().unique(),
+  value: text("value"),
+  description: text("description"),
+  category: varchar("category", { length: 50 }).default("general").notNull(),
+  updatedBy: int("updatedBy"),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type SystemSetting = typeof systemSettings.$inferSelect;
+export type InsertSystemSetting = typeof systemSettings.$inferInsert;
+
+// ─── Exchange Config (ff兑换配置) ──────────────────────────────────────────────
+export const exchangeConfigs = mysqlTable("exchange_configs", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  fromCurrency: varchar("fromCurrency", { length: 20 }).notNull(),
+  toCurrency: varchar("toCurrency", { length: 20 }).notNull(),
+  rate: decimal("rate", { precision: 18, scale: 8 }).notNull(),
+  minAmount: decimal("minAmount", { precision: 18, scale: 8 }).default("0"),
+  maxAmount: decimal("maxAmount", { precision: 18, scale: 8 }),
+  fee: decimal("fee", { precision: 8, scale: 4 }).default("0"),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ExchangeConfig = typeof exchangeConfigs.$inferSelect;
+export type InsertExchangeConfig = typeof exchangeConfigs.$inferInsert;
+
+// ─── Redemption Reviews (订单赎回审核) ────────────────────────────────────────
+export const redemptionReviews = mysqlTable("redemption_reviews", {
+  id: int("id").autoincrement().primaryKey(),
+  orderId: varchar("orderId", { length: 50 }).notNull(),
+  userUid: varchar("userUid", { length: 20 }).notNull(),
+  requestAmount: decimal("requestAmount", { precision: 18, scale: 8 }).notNull(),
+  status: mysqlEnum("status", ["pending", "approved", "rejected"]).default("pending").notNull(),
+  reviewedBy: int("reviewedBy"),
+  reviewNote: text("reviewNote"),
+  requestedAt: timestamp("requestedAt").defaultNow().notNull(),
+  reviewedAt: timestamp("reviewedAt"),
+});
+
+export type RedemptionReview = typeof redemptionReviews.$inferSelect;
+export type InsertRedemptionReview = typeof redemptionReviews.$inferInsert;
+
+// ─── Admin Sessions (관리자 세션 + 2FA) ───────────────────────────────────────
+export const adminSessions = mysqlTable("admin_sessions", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  sessionToken: varchar("sessionToken", { length: 256 }).notNull().unique(),
+  ipAddress: varchar("ipAddress", { length: 50 }),
+  userAgent: text("userAgent"),
+  expiresAt: timestamp("expiresAt").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type AdminSession = typeof adminSessions.$inferSelect;
+export type InsertAdminSession = typeof adminSessions.$inferInsert;
