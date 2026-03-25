@@ -64,14 +64,31 @@ const navGroups = [
   },
 ];
 
-// Admin session helpers using localStorage
+// Admin session helpers using cookies (more reliable across environments)
+function setCookie(name: string, value: string, days: number) {
+  const expires = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toUTCString();
+  document.cookie = `${name}=${encodeURIComponent(value)}; expires=${expires}; path=/; SameSite=Lax`;
+}
+
+function getCookie(name: string): string | null {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`))
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+function deleteCookie(name: string) {
+  document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
+}
+
 export function getAdminSession() {
   try {
-    const raw = localStorage.getItem("xplaybot_admin_session");
+    // Try cookie first, fallback to localStorage
+    const cookieRaw = getCookie("xplaybot_admin");
+    const raw = cookieRaw || localStorage.getItem("xplaybot_admin_session");
     if (!raw) return null;
     const session = JSON.parse(raw);
     // Check expiry
     if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
+      deleteCookie("xplaybot_admin");
       localStorage.removeItem("xplaybot_admin_session");
       return null;
     }
@@ -83,16 +100,20 @@ export function getAdminSession() {
 
 export function setAdminSession(data: { sessionToken: string; username: string; role: string }) {
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-  localStorage.setItem("xplaybot_admin_session", JSON.stringify({
+  const sessionData = JSON.stringify({
     token: data.sessionToken,
     username: data.username,
     role: data.role,
     expiresAt,
-  }));
+  });
+  // Save to both cookie and localStorage for maximum compatibility
+  setCookie("xplaybot_admin", sessionData, 1);
+  try { localStorage.setItem("xplaybot_admin_session", sessionData); } catch {}
 }
 
 export function clearAdminSession() {
-  localStorage.removeItem("xplaybot_admin_session");
+  deleteCookie("xplaybot_admin");
+  try { localStorage.removeItem("xplaybot_admin_session"); } catch {}
 }
 
 function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () => void; username: string }) {
