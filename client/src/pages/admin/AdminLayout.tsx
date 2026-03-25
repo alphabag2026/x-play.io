@@ -102,7 +102,7 @@ function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () =
   const handleLogout = () => {
     clearAdminSession();
     toast.success("Logged out successfully");
-    navigate("/admin/login");
+    window.location.href = "/#/admin/login";
   };
 
   return (
@@ -197,7 +197,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     setSession(s);
     setChecked(true);
     if (!s) {
-      window.location.href = "/admin/login";
+      window.location.href = "/#/admin/login";
     }
   }, []);
 

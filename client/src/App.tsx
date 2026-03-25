@@ -1,7 +1,8 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { Route, Switch } from "wouter";
+import { Route, Router, Switch } from "wouter";
+import { useHashLocation } from "wouter/use-hash-location";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
@@ -48,7 +49,7 @@ const AdminExchangeConfigPage = withAdminLayout(AdminExchangeConfig);
 const AdminSettingsPage = withAdminLayout(AdminSettings);
 const AdminSecurityPage = withAdminLayout(AdminSecurity);
 
-function Router() {
+function AppRoutes() {
   return (
     <Switch>
       {/* Public Site */}
@@ -86,7 +87,10 @@ function App() {
       <ThemeProvider defaultTheme="dark">
         <TooltipProvider>
           <Toaster />
-          <Router />
+          {/* Use hash-based routing so /admin/* paths never hit the server */}
+          <Router hook={useHashLocation}>
+            <AppRoutes />
+          </Router>
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>

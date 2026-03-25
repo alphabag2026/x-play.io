@@ -27,8 +27,8 @@ export default function AdminLogin() {
         toast.success("로그인 성공! 대시보드로 이동합니다.");
         // Use window.location for reliable navigation after session storage
         setTimeout(() => {
-          window.location.href = "/admin/dashboard";
-        }, 500);
+          window.location.href = "/#/admin/dashboard";
+        }, 300);
       } else {
         toast.error(data.message || "Login failed");
       }
