@@ -4,6 +4,7 @@ import { Users, ShoppingCart, TrendingUp, DollarSign, Activity, Clock, BarChart3
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import { useRealtime, LiveOrder, LiveUser } from "@/hooks/useRealtime";
 import { toast } from "sonner";
+import { useI18n } from "@/i18n";
 
 const mockChartData = [
   { date: "03/19", users: 12, orders: 8, amount: 4500 },
@@ -68,8 +69,9 @@ function LiveFeedItem({ type, message, time }: { type: "order" | "user" | "redem
 }
 
 export default function AdminDashboard() {
+  const { t } = useI18n();
   const { data: stats, isLoading } = trpc.admin.getDashboardStats.useQuery(undefined, {
-    refetchInterval: 30000, // Fallback polling every 30s
+    refetchInterval: 30000,
   });
 
   const [liveFeed, setLiveFeed] = useState<Array<{ type: "order" | "user" | "redemption"; message: string; time: string }>>([]);
@@ -103,9 +105,9 @@ export default function AdminDashboard() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-display font-bold text-white">Dashboard</h1>
+          <h1 className="text-2xl font-display font-bold text-white">{t.dashboard.title}</h1>
           <p className="text-[oklch(0.55_0.02_260)] text-sm mt-1">
-            Platform overview and real-time statistics
+            {t.dashboard.subtitle}
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs">
@@ -127,7 +129,7 @@ export default function AdminDashboard() {
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         <StatCard
-          title="Total Users"
+          title={t.dashboard.totalUsers}
           value={isLoading && !displayStats ? "—" : (displayStats?.totalUsers ?? 0).toLocaleString()}
           icon={<Users className="w-5 h-5 text-blue-400" />}
           color="bg-blue-500/10 border border-blue-500/20"
@@ -135,7 +137,7 @@ export default function AdminDashboard() {
           live={connected}
         />
         <StatCard
-          title="Total Orders"
+          title={t.dashboard.totalOrders}
           value={isLoading && !displayStats ? "—" : (displayStats?.totalOrders ?? 0).toLocaleString()}
           icon={<ShoppingCart className="w-5 h-5 text-purple-400" />}
           color="bg-purple-500/10 border border-purple-500/20"
@@ -143,14 +145,14 @@ export default function AdminDashboard() {
           live={connected}
         />
         <StatCard
-          title="Active Orders"
+          title={t.dashboard.activeOrders}
           value={isLoading && !displayStats ? "—" : (displayStats?.activeOrders ?? 0).toLocaleString()}
           icon={<Activity className="w-5 h-5 text-green-400" />}
           color="bg-green-500/10 border border-green-500/20"
           live={connected}
         />
         <StatCard
-          title="Total Volume"
+          title={t.dashboard.totalVolume}
           value={isLoading && !displayStats ? "—" : `$${parseFloat((displayStats as any)?.totalAmount ?? (displayStats as any)?.totalVolume ?? "0").toLocaleString()}`}
           icon={<DollarSign className="w-5 h-5 text-yellow-400" />}
           color="bg-yellow-500/10 border border-yellow-500/20"
@@ -158,13 +160,13 @@ export default function AdminDashboard() {
           live={connected}
         />
         <StatCard
-          title="Distributed"
+          title={t.dashboard.distributed}
           value={isLoading && !displayStats ? "—" : `$${parseFloat((stats as any)?.totalRewards ?? "0").toLocaleString()}`}
           icon={<TrendingUp className="w-5 h-5 text-[oklch(0.65_0.22_25)]" />}
           color="bg-[oklch(0.55_0.22_25/0.1)] border border-[oklch(0.55_0.22_25/0.2)]"
         />
         <StatCard
-          title="Pending Redemptions"
+          title={t.dashboard.pendingRedemptions}
           value={isLoading && !displayStats ? "—" : ((displayStats as any)?.pendingRedemptions ?? (stats as any)?.pendingRewards ?? 0)}
           icon={<Clock className="w-5 h-5 text-orange-400" />}
           color="bg-orange-500/10 border border-orange-500/20"
@@ -178,8 +180,8 @@ export default function AdminDashboard() {
         <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5">
           <div className="flex items-center justify-between mb-5">
             <div>
-              <h3 className="text-sm font-display font-semibold text-white">User Growth</h3>
-              <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">Last 7 days</p>
+              <h3 className="text-sm font-display font-semibold text-white">{t.dashboard.userGrowth}</h3>
+              <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">{t.dashboard.last7days}</p>
             </div>
             <BarChart3 className="w-4 h-4 text-[oklch(0.5_0.02_260)]" />
           </div>
@@ -204,8 +206,8 @@ export default function AdminDashboard() {
         <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5">
           <div className="flex items-center justify-between mb-5">
             <div>
-              <h3 className="text-sm font-display font-semibold text-white">Trading Volume</h3>
-              <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">Last 7 days (USDT)</p>
+              <h3 className="text-sm font-display font-semibold text-white">{t.dashboard.tradingVolume}</h3>
+              <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">{t.dashboard.last7daysUSDT}</p>
             </div>
             <Activity className="w-4 h-4 text-[oklch(0.5_0.02_260)]" />
           </div>
@@ -226,16 +228,16 @@ export default function AdminDashboard() {
             <div>
               <h3 className="text-sm font-display font-semibold text-white flex items-center gap-2">
                 <Bell className="w-4 h-4 text-[oklch(0.65_0.22_25)]" />
-                Live Activity
+                {t.dashboard.liveActivity}
               </h3>
-              <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">Real-time events</p>
+              <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">{t.dashboard.realtimeEvents}</p>
             </div>
             {connected && <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />}
           </div>
           <div className="space-y-0 max-h-[180px] overflow-y-auto">
             {liveFeed.length === 0 ? (
               <div className="text-center py-8 text-[oklch(0.45_0.02_260)] text-sm">
-                {connected ? "Waiting for events..." : "Connecting to live feed..."}
+                {connected ? t.dashboard.waitingForEvents : "Connecting to live feed..."}
               </div>
             ) : (
               liveFeed.map((item, i) => (
@@ -248,21 +250,21 @@ export default function AdminDashboard() {
 
       {/* Quick Actions */}
       <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5">
-        <h3 className="text-sm font-display font-semibold text-white mb-4">Quick Actions</h3>
+        <h3 className="text-sm font-display font-semibold text-white mb-4">{t.dashboard.quickActions}</h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { label: "Pause All Rewards", href: "/admin/users", color: "text-orange-400 bg-orange-500/10 border-orange-500/20" },
-            { label: "Review Redemptions", href: "/admin/redemption-review", color: "text-blue-400 bg-blue-500/10 border-blue-500/20" },
-            { label: "Add Contract", href: "/admin/contract-addresses", color: "text-green-400 bg-green-500/10 border-green-500/20" },
-            { label: "System Settings", href: "/admin/settings", color: "text-purple-400 bg-purple-500/10 border-purple-500/20" },
+            { label: t.dashboard.pauseAllRewards, href: "/admin/users", color: "text-orange-400 bg-orange-500/10 border-orange-500/20" },
+            { label: t.dashboard.reviewRedemptions, href: "/admin/redemption-review", color: "text-blue-400 bg-blue-500/10 border-blue-500/20" },
+            { label: t.dashboard.addContract, href: "/admin/contract-addresses", color: "text-green-400 bg-green-500/10 border-green-500/20" },
+            { label: t.dashboard.systemSettings, href: "/admin/settings", color: "text-purple-400 bg-purple-500/10 border-purple-500/20" },
           ].map((action) => (
-            <a
+            <button
               key={action.label}
-              href={action.href}
+              onClick={() => { window.location.hash = action.href; }}
               className={`flex items-center justify-center text-center p-3 rounded-lg border text-xs font-medium transition-all hover:opacity-80 ${action.color}`}
             >
               {action.label}
-            </a>
+            </button>
           ))}
         </div>
       </div>

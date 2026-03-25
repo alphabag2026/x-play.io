@@ -1,7 +1,5 @@
 import { useState, useEffect } from "react";
-import { useLocation, Link } from "wouter";
-import { trpc } from "@/lib/trpc";
-import { Button } from "@/components/ui/button";
+import { useLocation } from "wouter";
 import { toast } from "sonner";
 import {
   LayoutDashboard, Users, TreePine, ShoppingCart, Bot,
@@ -9,60 +7,7 @@ import {
   Activity, Shield, Database, BarChart3, RefreshCw,
   Wallet, GitBranch, ClipboardList, Sliders, ArrowLeftRight
 } from "lucide-react";
-
-interface NavItem {
-  label: string;
-  icon: React.ReactNode;
-  href: string;
-  badge?: string;
-}
-
-const navGroups = [
-  {
-    title: "Overview",
-    items: [
-      { label: "Dashboard", icon: <LayoutDashboard className="w-4 h-4" />, href: "/admin/dashboard" },
-    ],
-  },
-  {
-    title: "User Management",
-    items: [
-      { label: "User List", icon: <Users className="w-4 h-4" />, href: "/admin/users" },
-      { label: "User Tree", icon: <TreePine className="w-4 h-4" />, href: "/admin/user-tree" },
-    ],
-  },
-  {
-    title: "Financial",
-    items: [
-      { label: "Exchange Orders", icon: <ArrowLeftRight className="w-4 h-4" />, href: "/admin/exchange-orders" },
-      { label: "Arbitrage Orders", icon: <Activity className="w-4 h-4" />, href: "/admin/arbitrage-orders" },
-      { label: "Redemption Review", icon: <RefreshCw className="w-4 h-4" />, href: "/admin/redemption-review" },
-    ],
-  },
-  {
-    title: "Products",
-    items: [
-      { label: "Bot Products", icon: <Bot className="w-4 h-4" />, href: "/admin/bot-products" },
-    ],
-  },
-  {
-    title: "Reports",
-    items: [
-      { label: "Daily Reports", icon: <BarChart3 className="w-4 h-4" />, href: "/admin/daily-reports" },
-      { label: "Audit Logs", icon: <ClipboardList className="w-4 h-4" />, href: "/admin/audit-logs" },
-    ],
-  },
-  {
-    title: "System",
-    items: [
-      { label: "Contract Addresses", icon: <Wallet className="w-4 h-4" />, href: "/admin/contract-addresses" },
-      { label: "Arbitrage Addresses", icon: <Database className="w-4 h-4" />, href: "/admin/arbitrage-addresses" },
-      { label: "Exchange Config", icon: <Sliders className="w-4 h-4" />, href: "/admin/exchange-config" },
-      { label: "Settings", icon: <Settings className="w-4 h-4" />, href: "/admin/settings" },
-      { label: "Security & 2FA", icon: <Shield className="w-4 h-4" />, href: "/admin/security" },
-    ],
-  },
-];
+import { useI18n, LanguageSwitcher } from "@/i18n";
 
 // Admin session helpers using cookies (more reliable across environments)
 function setCookie(name: string, value: string, days: number) {
@@ -123,7 +68,54 @@ function hashNavigate(href: string) {
 
 function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () => void; username: string }) {
   const [location] = useLocation();
-  const [, navigate] = useLocation();
+  const { t } = useI18n();
+
+  const navGroups = [
+    {
+      title: t.nav.overview,
+      items: [
+        { label: t.nav.dashboard, icon: <LayoutDashboard className="w-4 h-4" />, href: "/admin/dashboard" },
+      ],
+    },
+    {
+      title: t.nav.userManagement,
+      items: [
+        { label: t.nav.userList, icon: <Users className="w-4 h-4" />, href: "/admin/users" },
+        { label: t.nav.userTree, icon: <TreePine className="w-4 h-4" />, href: "/admin/user-tree" },
+      ],
+    },
+    {
+      title: t.nav.financial,
+      items: [
+        { label: t.nav.exchangeOrders, icon: <ArrowLeftRight className="w-4 h-4" />, href: "/admin/exchange-orders" },
+        { label: t.nav.arbitrageOrders, icon: <Activity className="w-4 h-4" />, href: "/admin/arbitrage-orders" },
+        { label: t.nav.redemptionReview, icon: <RefreshCw className="w-4 h-4" />, href: "/admin/redemption-review" },
+      ],
+    },
+    {
+      title: t.nav.products,
+      items: [
+        { label: t.nav.botProducts, icon: <Bot className="w-4 h-4" />, href: "/admin/bot-products" },
+      ],
+    },
+    {
+      title: t.nav.reports,
+      items: [
+        { label: t.nav.dailyReports, icon: <BarChart3 className="w-4 h-4" />, href: "/admin/daily-reports" },
+        { label: t.nav.auditLogs, icon: <ClipboardList className="w-4 h-4" />, href: "/admin/audit-logs" },
+      ],
+    },
+    {
+      title: t.nav.system,
+      items: [
+        { label: t.nav.contractAddresses, icon: <Wallet className="w-4 h-4" />, href: "/admin/contract-addresses" },
+        { label: t.nav.arbitrageAddresses, icon: <Database className="w-4 h-4" />, href: "/admin/arbitrage-addresses" },
+        { label: t.nav.exchangeConfig, icon: <Sliders className="w-4 h-4" />, href: "/admin/exchange-config" },
+        { label: t.nav.settings, icon: <Settings className="w-4 h-4" />, href: "/admin/settings" },
+        { label: t.nav.security, icon: <Shield className="w-4 h-4" />, href: "/admin/security" },
+      ],
+    },
+  ];
 
   const handleLogout = () => {
     clearAdminSession();
@@ -202,7 +194,7 @@ function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () =
             className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-[oklch(0.55_0.02_260)] hover:bg-red-500/10 hover:text-red-400 transition-colors text-sm"
           >
             <LogOut className="w-4 h-4" />
-            Logout
+            {t.nav.logout}
           </button>
         </div>
       </aside>
@@ -213,9 +205,9 @@ function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () =
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [location] = useLocation();
-  const [, navigate] = useLocation();
   const [session, setSession] = useState<ReturnType<typeof getAdminSession>>(null);
   const [checked, setChecked] = useState(false);
+  const { t } = useI18n();
 
   useEffect(() => {
     const s = getAdminSession();
@@ -231,7 +223,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="min-h-screen bg-[oklch(0.08_0.015_260)] flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <div className="w-10 h-10 border-2 border-[oklch(0.55_0.22_25)] border-t-transparent rounded-full animate-spin" />
-          <p className="text-[oklch(0.55_0.02_260)] text-sm">Loading...</p>
+          <p className="text-[oklch(0.55_0.02_260)] text-sm">{t.common.loading}</p>
         </div>
       </div>
     );
@@ -239,8 +231,24 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (!session) return null;
 
-  // Get current page title
-  const currentNav = navGroups.flatMap(g => g.items).find(item => location === item.href);
+  // Build nav groups for current page title lookup
+  const allNavItems = [
+    { label: t.nav.dashboard, href: "/admin/dashboard" },
+    { label: t.nav.userList, href: "/admin/users" },
+    { label: t.nav.userTree, href: "/admin/user-tree" },
+    { label: t.nav.exchangeOrders, href: "/admin/exchange-orders" },
+    { label: t.nav.arbitrageOrders, href: "/admin/arbitrage-orders" },
+    { label: t.nav.redemptionReview, href: "/admin/redemption-review" },
+    { label: t.nav.botProducts, href: "/admin/bot-products" },
+    { label: t.nav.dailyReports, href: "/admin/daily-reports" },
+    { label: t.nav.auditLogs, href: "/admin/audit-logs" },
+    { label: t.nav.contractAddresses, href: "/admin/contract-addresses" },
+    { label: t.nav.arbitrageAddresses, href: "/admin/arbitrage-addresses" },
+    { label: t.nav.exchangeConfig, href: "/admin/exchange-config" },
+    { label: t.nav.settings, href: "/admin/settings" },
+    { label: t.nav.security, href: "/admin/security" },
+  ];
+  const currentNav = allNavItems.find(item => location === item.href);
 
   return (
     <div className="min-h-screen bg-[oklch(0.08_0.015_260)] flex">
@@ -258,14 +266,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <Menu className="w-5 h-5" />
             </button>
             <div className="text-sm text-[oklch(0.55_0.02_260)]">
-              <span className="text-white font-medium">{currentNav?.label || "Dashboard"}</span>
+              <span className="text-white font-medium">{currentNav?.label || t.nav.dashboard}</span>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Language Switcher */}
+            <LanguageSwitcher />
+
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              <span className="text-xs text-[oklch(0.55_0.02_260)] hidden sm:block">System Online</span>
+              <span className="text-xs text-[oklch(0.55_0.02_260)] hidden sm:block">{t.dashboard.systemOnline}</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full bg-gradient-to-br from-red-600 to-red-800 flex items-center justify-center text-xs font-bold text-white">

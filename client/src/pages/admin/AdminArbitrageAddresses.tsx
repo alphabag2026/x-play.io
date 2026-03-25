@@ -8,8 +8,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { toast } from "sonner";
 import { Database, Plus, Trash2 } from "lucide-react";
 import { useForm } from "react-hook-form";
+import { useI18n } from "@/i18n";
 
 export default function AdminArbitrageAddresses() {
+  const { t } = useI18n();
   const utils = trpc.useUtils();
   const [open, setOpen] = useState(false);
   const { data: addresses, isLoading } = trpc.contracts.list.useQuery({ type: "arbitrage" });
@@ -17,11 +19,11 @@ export default function AdminArbitrageAddresses() {
     defaultValues: { address: "", label: "", type: "arbitrage" as const, network: "polygon" }
   });
   const createMutation = trpc.contracts.create.useMutation({
-    onSuccess: () => { toast.success("Address added"); utils.contracts.list.invalidate(); setOpen(false); reset(); },
+    onSuccess: () => { toast.success(t.common.success); utils.contracts.list.invalidate(); setOpen(false); reset(); },
     onError: (e) => toast.error(e.message),
   });
   const deleteMutation = trpc.contracts.delete.useMutation({
-    onSuccess: () => { toast.success("Address removed"); utils.contracts.list.invalidate(); },
+    onSuccess: () => { toast.success(t.common.success); utils.contracts.list.invalidate(); },
     onError: (e) => toast.error(e.message),
   });
   return (
@@ -30,25 +32,25 @@ export default function AdminArbitrageAddresses() {
         <div className="flex items-center gap-3">
           <Database className="w-5 h-5 text-[oklch(0.65_0.22_25)]" />
           <div>
-            <h1 className="text-xl font-display font-bold text-white">Arbitrage Addresses</h1>
-            <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">Arbitrage contract wallet addresses</p>
+            <h1 className="text-xl font-display font-bold text-white">{t.arbitrage.title}</h1>
+            <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">{t.arbitrage.subtitle}</p>
           </div>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button size="sm" className="bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0">
-              <Plus className="w-4 h-4 mr-1" /> Add Address
+              <Plus className="w-4 h-4 mr-1" /> {t.arbitrage.addAddress}
             </Button>
           </DialogTrigger>
           <DialogContent className="bg-[oklch(0.12_0.022_260)] border-[oklch(0.25_0.04_260)] text-white">
             <DialogHeader>
-              <DialogTitle className="font-display text-white">Add Arbitrage Address</DialogTitle>
+              <DialogTitle className="font-display text-white">{t.arbitrage.addAddress}</DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit(d => createMutation.mutate(d))} className="space-y-4 mt-2">
-              <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">Address</Label><Input {...register("address")} placeholder="0x..." className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1 font-mono" /></div>
-              <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">Label</Label><Input {...register("label")} placeholder="Arbitrage Pool #1" className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
+              <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.arbitrage.walletAddress}</Label><Input {...register("address")} placeholder="0x..." className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1 font-mono" /></div>
+              <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.arbitrage.label}</Label><Input {...register("label")} placeholder="Arbitrage Pool #1" className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
               <Button type="submit" disabled={createMutation.isPending} className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0">
-                {createMutation.isPending ? "Adding..." : "Add Address"}
+                {createMutation.isPending ? t.common.loading : t.arbitrage.addAddress}
               </Button>
             </form>
           </DialogContent>
@@ -58,7 +60,7 @@ export default function AdminArbitrageAddresses() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-[oklch(0.22_0.035_260)]">
-              {["Address", "Label", "Network", "Balance", "Status", "Actions"].map(h => (
+              {[t.common.address, t.arbitrage.label, t.common.network, t.common.balance, t.common.status, t.common.actions].map(h => (
                 <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-[oklch(0.5_0.02_260)] uppercase tracking-wider">{h}</th>
               ))}
             </tr>
@@ -69,14 +71,14 @@ export default function AdminArbitrageAddresses() {
                 {Array.from({ length: 6 }).map((_, j) => <td key={j} className="px-4 py-3"><div className="h-4 bg-[oklch(0.18_0.03_260)] rounded animate-pulse w-16" /></td>)}
               </tr>
             )) : addresses?.length === 0 ? (
-              <tr><td colSpan={6} className="text-center py-12 text-[oklch(0.45_0.02_260)]">No addresses found</td></tr>
+              <tr><td colSpan={6} className="text-center py-12 text-[oklch(0.45_0.02_260)]">{t.arbitrage.noAddresses}</td></tr>
             ) : addresses?.map(addr => (
               <tr key={addr.id} className="border-b border-[oklch(0.18_0.03_260)] hover:bg-[oklch(0.14_0.025_260)] transition-colors">
                 <td className="px-4 py-3 font-mono text-xs text-[oklch(0.65_0.22_25)]">{addr.address.slice(0, 10)}...{addr.address.slice(-6)}</td>
                 <td className="px-4 py-3 text-[oklch(0.7_0.02_260)] text-xs">{addr.label || "—"}</td>
                 <td className="px-4 py-3 text-xs"><Badge className="bg-blue-500/20 text-blue-400 border-blue-500/30 text-xs">{addr.network}</Badge></td>
                 <td className="px-4 py-3 text-white text-xs">{parseFloat(addr.balance || "0").toFixed(4)}</td>
-                <td className="px-4 py-3"><Badge className={addr.isActive ? "bg-green-500/20 text-green-400 border-green-500/30 text-xs" : "bg-red-500/20 text-red-400 border-red-500/30 text-xs"}>{addr.isActive ? "Active" : "Inactive"}</Badge></td>
+                <td className="px-4 py-3"><Badge className={addr.isActive ? "bg-green-500/20 text-green-400 border-green-500/30 text-xs" : "bg-red-500/20 text-red-400 border-red-500/30 text-xs"}>{addr.isActive ? t.common.active : t.common.inactive}</Badge></td>
                 <td className="px-4 py-3">
                   <Button size="sm" variant="ghost" className="h-7 px-2 text-red-400 hover:bg-red-500/10" onClick={() => deleteMutation.mutate({ id: addr.id })}>
                     <Trash2 className="w-3.5 h-3.5" />

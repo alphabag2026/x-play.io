@@ -15,8 +15,13 @@ const redirectToLoginIfUnauthorized = (error: unknown) => {
   if (typeof window === "undefined") return;
 
   const isUnauthorized = error.message === UNAUTHED_ERR_MSG;
-
   if (!isUnauthorized) return;
+
+  // Do NOT redirect to Manus OAuth if we're in the admin area
+  // Admin uses its own custom session auth (X-Admin-Token header)
+  const hash = window.location.hash || "";
+  const isAdminRoute = hash.startsWith("#/admin");
+  if (isAdminRoute) return;
 
   window.location.href = getLoginUrl();
 };
@@ -37,15 +42,47 @@ queryClient.getMutationCache().subscribe(event => {
   }
 });
 
+// Admin session token injector - reads from cookie/localStorage and adds to headers
+function getAdminToken(): string {
+  try {
+    // Try cookie first
+    const cookieMatch = document.cookie.match(/(?:^|; )xplaybot_admin=([^;]*)/);
+    if (cookieMatch) {
+      const session = JSON.parse(decodeURIComponent(cookieMatch[1]));
+      if (session?.token && session?.expiresAt && new Date(session.expiresAt) > new Date()) {
+        return session.token;
+      }
+    }
+    // Fallback to localStorage
+    const raw = localStorage.getItem("xplaybot_admin_session");
+    if (raw) {
+      const session = JSON.parse(raw);
+      if (session?.token && session?.expiresAt && new Date(session.expiresAt) > new Date()) {
+        return session.token;
+      }
+    }
+  } catch {}
+  return "";
+}
+
 const trpcClient = trpc.createClient({
   links: [
     httpBatchLink({
       url: "/api/trpc",
       transformer: superjson,
       fetch(input, init) {
+        const adminToken = getAdminToken();
+        const headers: Record<string, string> = {};
+        if (adminToken) {
+          headers["x-admin-token"] = adminToken;
+        }
         return globalThis.fetch(input, {
           ...(init ?? {}),
           credentials: "include",
+          headers: {
+            ...(init?.headers as Record<string, string> ?? {}),
+            ...headers,
+          },
         });
       },
     }),

@@ -11,7 +11,6 @@ import {
 } from "../drizzle/schema";
 import { eq, desc, like, and, or, count, sql, gte, lte } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import * as crypto from "crypto";
 import { hashPassword, verifyPassword, generateTotpSecret, generateQRCode, verifyTotp } from "./totp";
 import { broadcastNewOrder, broadcastNewUser, broadcastRedemptionRequest, broadcastOrderUpdate } from "./realtime";
 import { notifyAdminNewUser, notifyAdminRedemptionRequest, notifyAdminLargeOrder, notifyRedemptionStatus, isTelegramConfigured, sendMessage } from "./telegram";
@@ -30,16 +29,40 @@ function generateInviteCode(): string {
   return Math.random().toString(36).toUpperCase().slice(2, 9);
 }
 
-// Verify admin session token
-async function verifyAdminSession(token: string | undefined) {
+// Verify admin session token from adminSessions table
+async function verifyAdminSessionToken(token: string | undefined) {
   if (!token) return null;
   const db = await getDb();
   if (!db) return null;
-  const result = await db.select().from(users).where(eq(users.openId, token)).limit(1);
-  if (result.length > 0 && (result[0].role === "admin" || result[0].role === "sub_admin")) {
-    return result[0];
+  const result = await db.select({
+    sessionId: adminSessions.id,
+    userId: adminSessions.userId,
+    sessionToken: adminSessions.sessionToken,
+    expiresAt: adminSessions.expiresAt,
+    userName: users.name,
+    userRole: users.role,
+    userId2: users.id,
+  })
+    .from(adminSessions)
+    .innerJoin(users, eq(adminSessions.userId, users.id))
+    .where(eq(adminSessions.sessionToken, token))
+    .limit(1);
+
+  if (result.length === 0) return null;
+  const session = result[0];
+
+  // Check expiry
+  if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
+    return null;
   }
-  return null;
+
+  if (session.userRole !== "admin" && session.userRole !== "sub_admin") return null;
+
+  return {
+    id: session.userId2,
+    name: session.userName,
+    role: session.userRole,
+  };
 }
 
 // Get admin notification chat ID from settings
@@ -51,12 +74,16 @@ async function getAdminTelegramChatId(): Promise<string | null> {
   return setting[0]?.value ?? null;
 }
 
-// ─── Admin Procedure ──────────────────────────────────────────────────────────
-const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
-  if (ctx.user?.role !== "admin" && ctx.user?.role !== "sub_admin") {
-    throw new Error("FORBIDDEN: Admin access required");
+// ─── Custom Admin Procedure (token-based, no Manus OAuth required) ────────────
+// Reads X-Admin-Token header and validates against adminSessions table
+const customAdminProcedure = publicProcedure.use(async ({ ctx, next }) => {
+  const token = (ctx.req.headers["x-admin-token"] as string) || "";
+  const admin = await verifyAdminSessionToken(token);
+  if (!admin) {
+    const { TRPCError } = await import("@trpc/server");
+    throw new TRPCError({ code: "UNAUTHORIZED", message: "Admin authentication required" });
   }
-  return next({ ctx });
+  return next({ ctx: { ...ctx, adminUser: admin } });
 });
 
 // ─── Admin Router ─────────────────────────────────────────────────────────────
@@ -246,7 +273,6 @@ const adminRouter = router({
         return { success: true, qrCode, secret: totpData.secret };
       }
 
-      const { otpauth_url } = generateTotpSecret();
       const qrCode = await generateQRCode(
         `otpauth://totp/XPlayBot:${user.name}?secret=${user.totpSecret}&issuer=XPlayBot`
       );
@@ -265,8 +291,8 @@ const adminRouter = router({
       return { success: sent };
     }),
 
-  // ─── Dashboard Stats ────────────────────────────────────────────────────────
-  getDashboardStats: adminProcedure.query(async () => {
+  // ─── Dashboard Stats (custom admin token auth) ────────────────────────────────
+  getDashboardStats: customAdminProcedure.query(async () => {
     const db = await getDb();
     if (!db) return null;
 
@@ -295,9 +321,9 @@ const adminRouter = router({
   }),
 });
 
-// ─── Bot Users Router ─────────────────────────────────────────────────────────
+// ─── Bot Users Router (custom admin token auth) ───────────────────────────────
 const botUsersRouter = router({
-  list: protectedProcedure
+  list: customAdminProcedure
     .input(z.object({
       page: z.number().default(1),
       pageSize: z.number().default(15),
@@ -342,17 +368,16 @@ const botUsersRouter = router({
       return { data: maskedData, total };
     }),
 
-  setLevel: protectedProcedure
+  setLevel: customAdminProcedure
     .input(z.object({ uid: z.string(), level: z.number().min(0).max(8) }))
     .mutation(async ({ input, ctx }) => {
       const db = await getDb();
       if (!db) throw new Error("DB unavailable");
       await db.update(botUsers).set({ level: input.level }).where(eq(botUsers.uid, input.uid));
 
-      // Audit log
       await db.insert(auditLogs).values({
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.name || "Admin",
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
         action: "SET_USER_LEVEL",
         targetType: "bot_user",
         targetId: input.uid,
@@ -363,7 +388,7 @@ const botUsersRouter = router({
       return { success: true };
     }),
 
-  setTag: protectedProcedure
+  setTag: customAdminProcedure
     .input(z.object({ uid: z.string(), tag: z.string() }))
     .mutation(async ({ input, ctx }) => {
       const db = await getDb();
@@ -371,8 +396,8 @@ const botUsersRouter = router({
       await db.update(botUsers).set({ tag: input.tag }).where(eq(botUsers.uid, input.uid));
 
       await db.insert(auditLogs).values({
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.name || "Admin",
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
         action: "SET_USER_TAG",
         targetType: "bot_user",
         targetId: input.uid,
@@ -383,7 +408,7 @@ const botUsersRouter = router({
       return { success: true };
     }),
 
-  setReferrer: protectedProcedure
+  setReferrer: customAdminProcedure
     .input(z.object({ uid: z.string(), referrerUid: z.string() }))
     .mutation(async ({ input, ctx }) => {
       const db = await getDb();
@@ -391,8 +416,8 @@ const botUsersRouter = router({
       await db.update(botUsers).set({ referrerUid: input.referrerUid }).where(eq(botUsers.uid, input.uid));
 
       await db.insert(auditLogs).values({
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.name || "Admin",
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
         action: "SET_USER_REFERRER",
         targetType: "bot_user",
         targetId: input.uid,
@@ -403,7 +428,7 @@ const botUsersRouter = router({
       return { success: true };
     }),
 
-  pauseReward: protectedProcedure
+  pauseReward: customAdminProcedure
     .input(z.object({ uid: z.string(), paused: z.boolean() }))
     .mutation(async ({ input, ctx }) => {
       const db = await getDb();
@@ -411,8 +436,8 @@ const botUsersRouter = router({
       await db.update(botUsers).set({ isPausedReward: input.paused }).where(eq(botUsers.uid, input.uid));
 
       await db.insert(auditLogs).values({
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.name || "Admin",
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
         action: input.paused ? "PAUSE_USER_REWARD" : "RESUME_USER_REWARD",
         targetType: "bot_user",
         targetId: input.uid,
@@ -422,7 +447,7 @@ const botUsersRouter = router({
       return { success: true };
     }),
 
-  pauseAllRewards: protectedProcedure
+  pauseAllRewards: customAdminProcedure
     .input(z.object({ paused: z.boolean() }))
     .mutation(async ({ input, ctx }) => {
       const db = await getDb();
@@ -430,8 +455,8 @@ const botUsersRouter = router({
       await db.update(botUsers).set({ isPausedReward: input.paused });
 
       await db.insert(auditLogs).values({
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.name || "Admin",
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
         action: input.paused ? "PAUSE_ALL_REWARDS" : "RESUME_ALL_REWARDS",
         description: `${input.paused ? "Paused" : "Resumed"} all user rewards`,
       });
@@ -439,7 +464,7 @@ const botUsersRouter = router({
       return { success: true };
     }),
 
-  getTree: protectedProcedure
+  getTree: customAdminProcedure
     .input(z.object({ rootUid: z.string().optional() }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -460,7 +485,7 @@ const botUsersRouter = router({
 
 // ─── Exchange Orders Router ───────────────────────────────────────────────────
 const exchangeOrdersRouter = router({
-  list: protectedProcedure
+  list: customAdminProcedure
     .input(z.object({
       page: z.number().default(1),
       pageSize: z.number().default(15),
@@ -490,7 +515,7 @@ const exchangeOrdersRouter = router({
 
 // ─── Arbitrage Orders Router ──────────────────────────────────────────────────
 const arbitrageOrdersRouter = router({
-  list: protectedProcedure
+  list: customAdminProcedure
     .input(z.object({
       page: z.number().default(1),
       pageSize: z.number().default(15),
@@ -526,13 +551,13 @@ const botProductsRouter = router({
     return db.select().from(botProducts).where(eq(botProducts.isActive, true)).orderBy(botProducts.sortOrder);
   }),
 
-  listAll: protectedProcedure.query(async () => {
+  listAll: customAdminProcedure.query(async () => {
     const db = await getDb();
     if (!db) return [];
     return db.select().from(botProducts).orderBy(botProducts.sortOrder);
   }),
 
-  create: protectedProcedure
+  create: customAdminProcedure
     .input(z.object({
       name: z.string(),
       nameKo: z.string().optional(),
@@ -551,8 +576,8 @@ const botProductsRouter = router({
       await db.insert(botProducts).values(input);
 
       await db.insert(auditLogs).values({
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.name || "Admin",
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
         action: "CREATE_BOT_PRODUCT",
         description: `Created bot product: ${input.name}`,
         newValue: input,
@@ -561,7 +586,7 @@ const botProductsRouter = router({
       return { success: true };
     }),
 
-  update: protectedProcedure
+  update: customAdminProcedure
     .input(z.object({
       id: z.number(),
       name: z.string().optional(),
@@ -576,8 +601,8 @@ const botProductsRouter = router({
       await db.update(botProducts).set(updateData).where(eq(botProducts.id, id));
 
       await db.insert(auditLogs).values({
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.name || "Admin",
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
         action: "UPDATE_BOT_PRODUCT",
         targetId: String(id),
         newValue: updateData,
@@ -589,7 +614,7 @@ const botProductsRouter = router({
 
 // ─── Redemption Reviews Router ────────────────────────────────────────────────
 const redemptionRouter = router({
-  list: protectedProcedure
+  list: customAdminProcedure
     .input(z.object({
       page: z.number().default(1),
       pageSize: z.number().default(15),
@@ -612,7 +637,7 @@ const redemptionRouter = router({
       return { data, total: totalResult?.count ?? 0 };
     }),
 
-  review: protectedProcedure
+  review: customAdminProcedure
     .input(z.object({
       id: z.number(),
       status: z.enum(["approved", "rejected"]),
@@ -624,14 +649,14 @@ const redemptionRouter = router({
 
       await db.update(redemptionReviews).set({
         status: input.status,
-        reviewedBy: ctx.user?.id,
+        reviewedBy: ctx.adminUser?.id,
         reviewNote: input.note,
         reviewedAt: new Date(),
       }).where(eq(redemptionReviews.id, input.id));
 
       await db.insert(auditLogs).values({
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.name || "Admin",
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
         action: `REDEMPTION_${input.status.toUpperCase()}`,
         targetType: "redemption_review",
         targetId: String(input.id),
@@ -645,7 +670,7 @@ const redemptionRouter = router({
 
 // ─── Daily Reports Router ─────────────────────────────────────────────────────
 const reportsRouter = router({
-  list: protectedProcedure
+  list: customAdminProcedure
     .input(z.object({
       page: z.number().default(1),
       pageSize: z.number().default(30),
@@ -675,7 +700,7 @@ const reportsRouter = router({
 
 // ─── Contract Addresses Router ────────────────────────────────────────────────
 const contractsRouter = router({
-  list: protectedProcedure
+  list: customAdminProcedure
     .input(z.object({
       type: z.enum(["exchange", "arbitrage", "reward", "other"]).optional(),
     }))
@@ -688,7 +713,7 @@ const contractsRouter = router({
         .orderBy(desc(contractAddresses.createdAt));
     }),
 
-  create: protectedProcedure
+  create: customAdminProcedure
     .input(z.object({
       address: z.string(),
       label: z.string().optional(),
@@ -701,8 +726,8 @@ const contractsRouter = router({
       await db.insert(contractAddresses).values(input);
 
       await db.insert(auditLogs).values({
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.name || "Admin",
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
         action: "CREATE_CONTRACT_ADDRESS",
         description: `Added contract address: ${input.address}`,
         newValue: input,
@@ -711,7 +736,7 @@ const contractsRouter = router({
       return { success: true };
     }),
 
-  delete: protectedProcedure
+  delete: customAdminProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ input, ctx }) => {
       const db = await getDb();
@@ -719,8 +744,8 @@ const contractsRouter = router({
       await db.delete(contractAddresses).where(eq(contractAddresses.id, input.id));
 
       await db.insert(auditLogs).values({
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.name || "Admin",
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
         action: "DELETE_CONTRACT_ADDRESS",
         targetId: String(input.id),
       });
@@ -731,7 +756,7 @@ const contractsRouter = router({
 
 // ─── Audit Logs Router ────────────────────────────────────────────────────────
 const auditLogsRouter = router({
-  list: protectedProcedure
+  list: customAdminProcedure
     .input(z.object({
       page: z.number().default(1),
       pageSize: z.number().default(20),
@@ -757,13 +782,13 @@ const auditLogsRouter = router({
 
 // ─── Settings Router ──────────────────────────────────────────────────────────
 const settingsRouter = router({
-  list: protectedProcedure.query(async () => {
+  list: customAdminProcedure.query(async () => {
     const db = await getDb();
     if (!db) return [];
     return db.select().from(systemSettings).orderBy(systemSettings.category, systemSettings.key);
   }),
 
-  set: protectedProcedure
+  set: customAdminProcedure
     .input(z.object({
       key: z.string(),
       value: z.string(),
@@ -779,17 +804,17 @@ const settingsRouter = router({
         value: input.value,
         description: input.description,
         category: input.category || "general",
-        updatedBy: ctx.user?.id,
+        updatedBy: ctx.adminUser?.id,
       }).onDuplicateKeyUpdate({
         set: {
           value: input.value,
-          updatedBy: ctx.user?.id,
+          updatedBy: ctx.adminUser?.id,
         },
       });
 
       await db.insert(auditLogs).values({
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.name || "Admin",
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
         action: "UPDATE_SETTING",
         targetType: "system_setting",
         targetId: input.key,
@@ -799,13 +824,13 @@ const settingsRouter = router({
       return { success: true };
     }),
 
-  listExchangeConfigs: protectedProcedure.query(async () => {
+  listExchangeConfigs: customAdminProcedure.query(async () => {
     const db = await getDb();
     if (!db) return [];
     return db.select().from(exchangeConfigs).orderBy(exchangeConfigs.name);
   }),
 
-  createExchangeConfig: protectedProcedure
+  createExchangeConfig: customAdminProcedure
     .input(z.object({
       name: z.string(),
       fromCurrency: z.string(),

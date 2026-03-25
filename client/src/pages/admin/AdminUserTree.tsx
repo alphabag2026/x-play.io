@@ -1,5 +1,6 @@
 import { trpc } from "@/lib/trpc";
 import { Users, GitBranch } from "lucide-react";
+import { useI18n } from "@/i18n";
 
 interface TreeNode {
   uid: string;
@@ -40,6 +41,7 @@ function TreeNodeItem({ node, depth = 0 }: { node: TreeNode; depth?: number }) {
 }
 
 export default function AdminUserTree() {
+  const { t } = useI18n();
   const { data: users, isLoading } = trpc.botUsers.getTree.useQuery({});
   const tree = users ? buildTree(users as TreeNode[]) : [];
   return (
@@ -47,8 +49,8 @@ export default function AdminUserTree() {
       <div className="flex items-center gap-3">
         <GitBranch className="w-5 h-5 text-[oklch(0.65_0.22_25)]" />
         <div>
-          <h1 className="text-xl font-display font-bold text-white">User Tree</h1>
-          <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">Referral hierarchy visualization</p>
+          <h1 className="text-xl font-display font-bold text-white">{t.userTree.title}</h1>
+          <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">{t.userTree.subtitle}</p>
         </div>
       </div>
       <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-4">
@@ -57,7 +59,7 @@ export default function AdminUserTree() {
             <div className="w-6 h-6 border-2 border-[oklch(0.55_0.22_25)] border-t-transparent rounded-full animate-spin" />
           </div>
         ) : tree.length === 0 ? (
-          <div className="text-center py-12 text-[oklch(0.45_0.02_260)]">No users found</div>
+          <div className="text-center py-12 text-[oklch(0.45_0.02_260)]">{t.userTree.noTree}</div>
         ) : (
           <div className="space-y-1">
             {tree.map(node => <TreeNodeItem key={node.uid} node={node} />)}

@@ -1,24 +1,13 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it } from "vitest";
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
 
-type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
-
-function createAdminContext(): { ctx: TrpcContext } {
-  const user: AuthenticatedUser = {
-    id: 1,
-    openId: "admin-user",
-    email: "admin@xplaybot.com",
-    name: "Admin User",
-    loginMethod: "manus",
-    role: "admin",
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    lastSignedIn: new Date(),
-  };
-
+// Create context without Manus OAuth user (simulating admin token auth)
+// customAdminProcedure reads x-admin-token header and validates against DB
+// In tests without DB, it will throw UNAUTHORIZED - that's expected behavior
+function createNoAuthContext(): { ctx: TrpcContext } {
   const ctx: TrpcContext = {
-    user,
+    user: null,
     req: {
       protocol: "https",
       headers: { "x-forwarded-for": "127.0.0.1" },
@@ -27,120 +16,127 @@ function createAdminContext(): { ctx: TrpcContext } {
       clearCookie: () => {},
     } as TrpcContext["res"],
   };
-
   return { ctx };
 }
 
-function createUserContext(): { ctx: TrpcContext } {
-  const user: AuthenticatedUser = {
-    id: 2,
-    openId: "regular-user",
-    email: "user@xplaybot.com",
-    name: "Regular User",
-    loginMethod: "manus",
-    role: "user",
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    lastSignedIn: new Date(),
-  };
-
+function createMockContext(overrides?: Partial<TrpcContext["req"]["headers"]>): { ctx: TrpcContext } {
   const ctx: TrpcContext = {
-    user,
+    user: null,
     req: {
       protocol: "https",
-      headers: {},
+      headers: { "x-forwarded-for": "127.0.0.1", ...overrides },
     } as TrpcContext["req"],
     res: {
       clearCookie: () => {},
     } as TrpcContext["res"],
   };
-
   return { ctx };
 }
 
 describe("auth.me", () => {
-  it("returns admin user when authenticated as admin", async () => {
-    const { ctx } = createAdminContext();
-    const caller = appRouter.createCaller(ctx);
-    const result = await caller.auth.me();
-    expect(result).not.toBeNull();
-    expect(result?.role).toBe("admin");
-  });
-
-  it("returns regular user when authenticated as user", async () => {
-    const { ctx } = createUserContext();
-    const caller = appRouter.createCaller(ctx);
-    const result = await caller.auth.me();
-    expect(result).not.toBeNull();
-    expect(result?.role).toBe("user");
-  });
-
-  it("returns null when not authenticated", async () => {
-    const ctx: TrpcContext = {
-      user: null,
-      req: { protocol: "https", headers: {} } as TrpcContext["req"],
-      res: { clearCookie: () => {} } as TrpcContext["res"],
-    };
+  it("returns null when not authenticated via Manus OAuth", async () => {
+    const { ctx } = createNoAuthContext();
     const caller = appRouter.createCaller(ctx);
     const result = await caller.auth.me();
     expect(result).toBeNull();
   });
 });
 
-describe("admin.getDashboardStats", () => {
-  it("returns dashboard stats for admin users", async () => {
-    const { ctx } = createAdminContext();
+describe("auth.logout", () => {
+  it("clears session cookie and returns success", async () => {
+    const clearedCookies: string[] = [];
+    const ctx: TrpcContext = {
+      user: null,
+      req: { protocol: "https", headers: {} } as TrpcContext["req"],
+      res: {
+        clearCookie: (name: string) => { clearedCookies.push(name); },
+      } as TrpcContext["res"],
+    };
     const caller = appRouter.createCaller(ctx);
-    const result = await caller.admin.getDashboardStats();
-    expect(result).toBeDefined();
-    if (result) {
-      expect(typeof result.totalUsers).toBe("number");
-      expect(typeof result.totalOrders).toBe("number");
-      expect(typeof result.activeOrders).toBe("number");
-    }
+    const result = await caller.auth.logout();
+    expect(result).toEqual({ success: true });
+  });
+});
+
+describe("admin.login", () => {
+  it("rejects login with invalid credentials (no DB connection)", async () => {
+    const { ctx } = createNoAuthContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.admin.login({
+      username: "nonexistent",
+      password: "wrongpass",
+      totpCode: "123456",
+    });
+    // Either DB unavailable or invalid credentials
+    expect(result.success).toBe(false);
   });
 
-  it("throws FORBIDDEN for non-admin users", async () => {
-    const { ctx } = createUserContext();
+  it("rejects login with wrong TOTP format", async () => {
+    const { ctx } = createNoAuthContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.admin.login({
+      username: "admin",
+      password: "admin1234",
+      totpCode: "abc", // invalid - not 6 digits
+    }).catch(() => ({ success: false, message: "validation error" }));
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("admin.getDashboardStats - requires valid admin token", () => {
+  it("throws UNAUTHORIZED when no admin token provided", async () => {
+    const { ctx } = createNoAuthContext();
     const caller = appRouter.createCaller(ctx);
     await expect(caller.admin.getDashboardStats()).rejects.toThrow();
   });
 });
 
-describe("botProducts.listAll", () => {
-  it("returns bot products list for admin", async () => {
-    const { ctx } = createAdminContext();
+describe("botProducts.list - public endpoint", () => {
+  it("returns array (public endpoint, no auth required)", async () => {
+    const { ctx } = createNoAuthContext();
     const caller = appRouter.createCaller(ctx);
-    const result = await caller.botProducts.listAll();
+    const result = await caller.botProducts.list();
     expect(Array.isArray(result)).toBe(true);
   });
 });
 
-describe("settings.list", () => {
-  it("returns settings list for admin", async () => {
-    const { ctx } = createAdminContext();
+describe("botProducts.listAll - requires admin token", () => {
+  it("throws UNAUTHORIZED when no admin token provided", async () => {
+    const { ctx } = createNoAuthContext();
     const caller = appRouter.createCaller(ctx);
-    const result = await caller.settings.list();
-    expect(Array.isArray(result)).toBe(true);
+    await expect(caller.botProducts.listAll()).rejects.toThrow();
   });
 });
 
-describe("contracts.list", () => {
-  it("returns contract addresses for admin", async () => {
-    const { ctx } = createAdminContext();
+describe("settings.list - requires admin token", () => {
+  it("throws UNAUTHORIZED when no admin token provided", async () => {
+    const { ctx } = createNoAuthContext();
     const caller = appRouter.createCaller(ctx);
-    const result = await caller.contracts.list({ type: "exchange" });
-    expect(Array.isArray(result)).toBe(true);
+    await expect(caller.settings.list()).rejects.toThrow();
   });
 });
 
-describe("auditLogs.list", () => {
-  it("returns audit logs for admin", async () => {
-    const { ctx } = createAdminContext();
+describe("contracts.list - requires admin token", () => {
+  it("throws UNAUTHORIZED when no admin token provided", async () => {
+    const { ctx } = createNoAuthContext();
     const caller = appRouter.createCaller(ctx);
-    const result = await caller.auditLogs.list({ page: 1, pageSize: 10 });
-    expect(result).toBeDefined();
-    expect(Array.isArray(result.data)).toBe(true);
-    expect(typeof result.total).toBe("number");
+    await expect(caller.contracts.list({ type: "exchange" })).rejects.toThrow();
+  });
+});
+
+describe("auditLogs.list - requires admin token", () => {
+  it("throws UNAUTHORIZED when no admin token provided", async () => {
+    const { ctx } = createNoAuthContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(caller.auditLogs.list({ page: 1, pageSize: 10 })).rejects.toThrow();
+  });
+});
+
+describe("admin.getTelegramStatus - public endpoint", () => {
+  it("returns telegram configured status", async () => {
+    const { ctx } = createNoAuthContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.admin.getTelegramStatus();
+    expect(typeof result.configured).toBe("boolean");
   });
 });

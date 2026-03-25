@@ -74,3 +74,20 @@
 ## 버그 수정
 
 - [x] 사이드 메뉴 클릭 시 Manus OAuth 페이지로 이동하는 버그 수정 (wouter Link → 해시 네비게이션)
+
+## 다국어 지원 (i18n)
+
+- [x] i18n 컨텍스트 및 훅 구현 (useTranslation)
+- [x] 한국어(ko) 번역 파일 생성
+- [x] 중국어 간체(zh) 번역 파일 생성
+- [x] 일본어(ja) 번역 파일 생성
+- [x] 영어(en) 번역 파일 생성 (기본값)
+- [x] AdminLayout 사이드바 메뉴 다국어 적용
+- [x] 대시보드 페이지 다국어 적용
+- [x] 모든 백오피스 페이지 다국어 적용
+- [x] 언어 전환 드롭다운 UI (국기 아이콘 포함)
+- [x] 선택 언어 localStorage 저장 및 복원
+
+## 버그 수정 (2차)
+
+- [x] 로그인 후 몇 초 뒤 Manus OAuth 화면으로 자동 리다이렉트되는 버그 수정 (모든 admin 라우터를 X-Admin-Token 기반 customAdminProcedure로 변경, main.tsx에서 /admin 경로 OAuth 리다이렉트 제외)

@@ -4,8 +4,10 @@ import { Shield, Key, Smartphone, CheckCircle, AlertCircle, Eye, EyeOff } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { useI18n } from "@/i18n";
 
 export default function AdminSecurity() {
+  const { t } = useI18n();
   const [setupStep, setSetupStep] = useState<"password" | "qr" | "verify" | "done">("password");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -21,30 +23,30 @@ export default function AdminSecurity() {
         setTotpSecret(data.secret || null);
         setSetupStep("qr");
       } else {
-        toast.error("Failed to get QR code. Check credentials.");
+        toast.error(t.common.error);
       }
     },
-    onError: () => toast.error("Error fetching QR code"),
+    onError: () => toast.error(t.common.error),
   });
 
   const enableTotp = trpc.admin.enableTotp.useMutation({
     onSuccess: (data) => {
       if (data.success) {
-        toast.success("2FA enabled successfully!");
+        toast.success(t.security.twoFAEnabled);
         setSetupStep("done");
       } else {
-        toast.error(data.message || "Failed to enable 2FA");
+        toast.error(data.message || t.common.error);
       }
     },
-    onError: () => toast.error("Error enabling 2FA"),
+    onError: () => toast.error(t.common.error),
   });
 
   const telegramStatus = trpc.admin.getTelegramStatus.useQuery();
 
   const sendTestNotification = trpc.admin.sendTestNotification.useMutation({
     onSuccess: (data) => {
-      if (data.success) toast.success("Test notification sent!");
-      else toast.error("Failed to send notification");
+      if (data.success) toast.success(t.common.success);
+      else toast.error(t.common.error);
     },
   });
 
@@ -55,10 +57,8 @@ export default function AdminSecurity() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-display font-bold text-white">Security Settings</h1>
-        <p className="text-[oklch(0.55_0.02_260)] text-sm mt-1">
-          Configure 2FA authentication and notification settings
-        </p>
+        <h1 className="text-2xl font-display font-bold text-white">{t.security.title}</h1>
+        <p className="text-[oklch(0.55_0.02_260)] text-sm mt-1">{t.security.subtitle}</p>
       </div>
 
       <div className="grid lg:grid-cols-2 gap-6">
@@ -70,40 +70,40 @@ export default function AdminSecurity() {
             </div>
             <div>
               <h2 className="text-base font-display font-semibold text-white">Google Authenticator 2FA</h2>
-              <p className="text-xs text-[oklch(0.5_0.02_260)]">Set up two-factor authentication</p>
+              <p className="text-xs text-[oklch(0.5_0.02_260)]">{t.security.scanQR}</p>
             </div>
           </div>
 
           {setupStep === "done" ? (
             <div className="text-center py-8">
               <CheckCircle className="w-16 h-16 text-green-400 mx-auto mb-4" />
-              <h3 className="text-lg font-display font-semibold text-white mb-2">2FA Enabled!</h3>
+              <h3 className="text-lg font-display font-semibold text-white mb-2">{t.security.twoFAEnabled}</h3>
               <p className="text-sm text-[oklch(0.55_0.02_260)]">
-                Your account is now protected with Google Authenticator.
+                {t.security.setupSuccess}
               </p>
             </div>
           ) : setupStep === "password" ? (
             <div className="space-y-4">
               <p className="text-sm text-[oklch(0.6_0.02_260)]">
-                Enter your admin credentials to get the QR code for Google Authenticator setup.
+                {t.security.enterCode}
               </p>
               <div>
-                <label className="text-xs text-[oklch(0.55_0.02_260)] mb-1.5 block">Admin Username</label>
+                <label className="text-xs text-[oklch(0.55_0.02_260)] mb-1.5 block">{t.security.newUsername}</label>
                 <Input
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Enter username"
+                  placeholder={t.common.username}
                   className="bg-[oklch(0.1_0.02_260)] border-[oklch(0.22_0.035_260)] text-white"
                 />
               </div>
               <div>
-                <label className="text-xs text-[oklch(0.55_0.02_260)] mb-1.5 block">Password</label>
+                <label className="text-xs text-[oklch(0.55_0.02_260)] mb-1.5 block">{t.common.password}</label>
                 <div className="relative">
                   <Input
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter password"
+                    placeholder={t.common.password}
                     className="bg-[oklch(0.1_0.02_260)] border-[oklch(0.22_0.035_260)] text-white pr-10"
                   />
                   <button
@@ -120,7 +120,7 @@ export default function AdminSecurity() {
                 disabled={!username || !password || getTotpQR.isPending}
                 className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.5_0.22_25)] text-white"
               >
-                {getTotpQR.isPending ? "Loading..." : "Get QR Code"}
+                {getTotpQR.isPending ? t.common.loading : t.security.scanQR}
               </Button>
             </div>
           ) : setupStep === "qr" ? (
@@ -128,7 +128,7 @@ export default function AdminSecurity() {
               <div className="flex items-start gap-2 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
                 <AlertCircle className="w-4 h-4 text-blue-400 mt-0.5 flex-shrink-0" />
                 <p className="text-xs text-blue-300">
-                  Scan this QR code with Google Authenticator, then enter the 6-digit code below to verify and enable 2FA.
+                  {t.security.scanQR}
                 </p>
               </div>
               {qrCode && (
@@ -143,7 +143,7 @@ export default function AdminSecurity() {
                 </div>
               )}
               <div>
-                <label className="text-xs text-[oklch(0.55_0.02_260)] mb-1.5 block">Verification Code (6 digits)</label>
+                <label className="text-xs text-[oklch(0.55_0.02_260)] mb-1.5 block">{t.security.enterCode}</label>
                 <Input
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -157,13 +157,13 @@ export default function AdminSecurity() {
                 disabled={totpCode.length !== 6 || enableTotp.isPending}
                 className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.5_0.22_25)] text-white"
               >
-                {enableTotp.isPending ? "Verifying..." : "Enable 2FA"}
+                {enableTotp.isPending ? t.common.loading : t.security.enable2FA}
               </Button>
               <button
                 onClick={() => setSetupStep("password")}
                 className="w-full text-xs text-[oklch(0.5_0.02_260)] hover:text-white transition-colors"
               >
-                ← Back
+                ← {t.common.back}
               </button>
             </div>
           ) : null}
@@ -222,7 +222,7 @@ export default function AdminSecurity() {
                   disabled={!testChatId || sendTestNotification.isPending}
                   className="w-full bg-blue-600 hover:bg-blue-700 text-white"
                 >
-                  {sendTestNotification.isPending ? "Sending..." : "Send Test Notification"}
+                  {sendTestNotification.isPending ? t.common.loading : "Send Test Notification"}
                 </Button>
               </>
             )}

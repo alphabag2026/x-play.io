@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -7,9 +6,10 @@ import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Zap, Lock, Eye, EyeOff, Shield } from "lucide-react";
 import { setAdminSession } from "./AdminLayout";
+import { useI18n, LanguageSwitcher } from "@/i18n";
 
 export default function AdminLogin() {
-  const [, navigate] = useLocation();
+  const { t } = useI18n();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");
@@ -24,18 +24,17 @@ export default function AdminLogin() {
           username: data.username || username,
           role: data.role || "admin",
         });
-        toast.success("로그인 성공! 대시보드로 이동합니다.");
-        // Use window.location for reliable navigation after session storage
+        toast.success(t.login.loginButton + " ✓");
         setTimeout(() => {
           window.location.href = "/#/admin/dashboard";
         }, 300);
       } else {
-        toast.error(data.message || "Login failed");
+        toast.error(data.message || t.common.error);
       }
       setIsLoading(false);
     },
     onError: (err) => {
-      toast.error(err.message || "Login failed");
+      toast.error(err.message || t.common.error);
       setIsLoading(false);
     },
   });
@@ -43,7 +42,7 @@ export default function AdminLogin() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!username || !password || !totpCode) {
-      toast.error("Please fill in all fields");
+      toast.error(t.common.error);
       return;
     }
     setIsLoading(true);
@@ -56,14 +55,19 @@ export default function AdminLogin() {
       <div className="absolute inset-0 bg-grid opacity-20 pointer-events-none" />
       <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] rounded-full bg-[oklch(0.55_0.22_25/0.06)] blur-[80px] pointer-events-none" />
 
+      {/* Language switcher top-right */}
+      <div className="absolute top-4 right-4 z-10">
+        <LanguageSwitcher />
+      </div>
+
       <div className="relative w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-red-600 to-red-800 mb-4 glow-red">
             <Zap className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-2xl font-display font-bold text-white">XPlayBot</h1>
-          <p className="text-[oklch(0.55_0.02_260)] text-sm mt-1">Management System</p>
+          <h1 className="text-2xl font-display font-bold text-white">{t.login.title}</h1>
+          <p className="text-[oklch(0.55_0.02_260)] text-sm mt-1">{t.login.subtitle}</p>
         </div>
 
         {/* Login Card */}
@@ -76,14 +80,14 @@ export default function AdminLogin() {
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="username" className="text-[oklch(0.75_0.02_260)] text-sm">
-                Username
+                {t.login.username}
               </Label>
               <Input
                 id="username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Enter username"
+                placeholder={t.login.username}
                 className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white placeholder:text-[oklch(0.4_0.02_260)] focus:border-[oklch(0.55_0.22_25)] focus:ring-[oklch(0.55_0.22_25/0.2)]"
                 autoComplete="username"
               />
@@ -91,7 +95,7 @@ export default function AdminLogin() {
 
             <div className="space-y-2">
               <Label htmlFor="password" className="text-[oklch(0.75_0.02_260)] text-sm">
-                Password
+                {t.login.password}
               </Label>
               <div className="relative">
                 <Input
@@ -99,7 +103,7 @@ export default function AdminLogin() {
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter password"
+                  placeholder={t.login.password}
                   className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white placeholder:text-[oklch(0.4_0.02_260)] focus:border-[oklch(0.55_0.22_25)] pr-10"
                   autoComplete="current-password"
                 />
@@ -116,14 +120,14 @@ export default function AdminLogin() {
             <div className="space-y-2">
               <Label htmlFor="totp" className="text-[oklch(0.75_0.02_260)] text-sm flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5 text-[oklch(0.55_0.22_25)]" />
-                Google Authenticator Code
+                {t.login.totpCode}
               </Label>
               <Input
                 id="totp"
                 type="text"
                 value={totpCode}
                 onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                placeholder="6-digit code"
+                placeholder={t.login.totpPlaceholder}
                 className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white placeholder:text-[oklch(0.4_0.02_260)] focus:border-[oklch(0.55_0.22_25)] font-mono text-center text-lg tracking-widest"
                 maxLength={6}
                 autoComplete="one-time-code"
@@ -138,17 +142,17 @@ export default function AdminLogin() {
               {isLoading ? (
                 <div className="flex items-center gap-2">
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Verifying...
+                  {t.login.loggingIn}
                 </div>
               ) : (
-                "Login to Dashboard"
+                t.login.loginButton
               )}
             </Button>
           </form>
         </div>
 
         <p className="text-center text-xs text-[oklch(0.4_0.02_260)] mt-6">
-          XPlayBot Management System v2.0 — Authorized Access Only
+          {t.login.footer}
         </p>
       </div>
     </div>
