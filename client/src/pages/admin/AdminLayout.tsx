@@ -116,6 +116,11 @@ export function clearAdminSession() {
   try { localStorage.removeItem("xplaybot_admin_session"); } catch {}
 }
 
+// Hash-based navigation helper - sets window.location.hash for SPA routing
+function hashNavigate(href: string) {
+  window.location.hash = href;
+}
+
 function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () => void; username: string }) {
   const [location] = useLocation();
   const [, navigate] = useLocation();
@@ -145,7 +150,7 @@ function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () =
       `}>
         {/* Logo */}
         <div className="flex items-center justify-between p-5 border-b border-[oklch(0.2_0.03_260)]">
-          <Link href="/admin/dashboard" className="flex items-center gap-2">
+          <button onClick={() => hashNavigate("/admin/dashboard")} className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-600 to-red-800 flex items-center justify-center">
               <Zap className="w-4 h-4 text-white" />
             </div>
@@ -153,7 +158,7 @@ function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () =
               <div className="text-sm font-display font-bold text-white">XPlayBot</div>
               <div className="text-xs text-[oklch(0.45_0.02_260)]">Management</div>
             </div>
-          </Link>
+          </button>
           <button onClick={onClose} className="lg:hidden text-[oklch(0.5_0.02_260)] hover:text-white">
             <X className="w-5 h-5" />
           </button>
@@ -169,22 +174,21 @@ function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () =
               {group.items.map((item) => {
                 const isActive = location === item.href || location.startsWith(item.href + "/");
                 return (
-                  <Link key={item.href} href={item.href}>
-                    <div
-                      onClick={onClose}
-                      className={`
-                        flex items-center gap-3 px-3 py-2.5 rounded-lg mb-0.5 transition-all duration-150 cursor-pointer
-                        ${isActive
-                          ? "bg-[oklch(0.55_0.22_25/0.15)] text-white border border-[oklch(0.55_0.22_25/0.3)]"
-                          : "text-[oklch(0.65_0.02_260)] hover:bg-[oklch(0.16_0.028_260)] hover:text-white"
-                        }
-                      `}
-                    >
-                      <span className={isActive ? "text-[oklch(0.65_0.22_25)]" : ""}>{item.icon}</span>
-                      <span className="text-sm font-medium">{item.label}</span>
-                      {isActive && <ChevronRight className="w-3 h-3 ml-auto text-[oklch(0.55_0.22_25)]" />}
-                    </div>
-                  </Link>
+                  <button
+                    key={item.href}
+                    onClick={() => { hashNavigate(item.href); onClose(); }}
+                    className={`
+                      w-full flex items-center gap-3 px-3 py-2.5 rounded-lg mb-0.5 transition-all duration-150 cursor-pointer text-left
+                      ${isActive
+                        ? "bg-[oklch(0.55_0.22_25/0.15)] text-white border border-[oklch(0.55_0.22_25/0.3)]"
+                        : "text-[oklch(0.65_0.02_260)] hover:bg-[oklch(0.16_0.028_260)] hover:text-white"
+                      }
+                    `}
+                  >
+                    <span className={isActive ? "text-[oklch(0.65_0.22_25)]" : ""}>{item.icon}</span>
+                    <span className="text-sm font-medium">{item.label}</span>
+                    {isActive && <ChevronRight className="w-3 h-3 ml-auto text-[oklch(0.55_0.22_25)]" />}
+                  </button>
                 );
               })}
             </div>
