@@ -22,40 +22,57 @@ import AdminSettings from "./pages/admin/AdminSettings";
 import AdminLogin from "./pages/admin/AdminLogin";
 import AdminSecurity from "./pages/admin/AdminSecurity";
 
+// Wrap each admin page with AdminLayout
+function withAdminLayout(Component: React.ComponentType) {
+  return function WrappedAdmin() {
+    return (
+      <AdminLayout>
+        <Component />
+      </AdminLayout>
+    );
+  };
+}
+
+const AdminDashboardPage = withAdminLayout(AdminDashboard);
+const AdminUsersPage = withAdminLayout(AdminUsers);
+const AdminUserTreePage = withAdminLayout(AdminUserTree);
+const AdminExchangeOrdersPage = withAdminLayout(AdminExchangeOrders);
+const AdminArbitrageOrdersPage = withAdminLayout(AdminArbitrageOrders);
+const AdminBotProductsPage = withAdminLayout(AdminBotProducts);
+const AdminRedemptionReviewPage = withAdminLayout(AdminRedemptionReview);
+const AdminDailyReportsPage = withAdminLayout(AdminDailyReports);
+const AdminContractAddressesPage = withAdminLayout(AdminContractAddresses);
+const AdminArbitrageAddressesPage = withAdminLayout(AdminArbitrageAddresses);
+const AdminAuditLogsPage = withAdminLayout(AdminAuditLogs);
+const AdminExchangeConfigPage = withAdminLayout(AdminExchangeConfig);
+const AdminSettingsPage = withAdminLayout(AdminSettings);
+const AdminSecurityPage = withAdminLayout(AdminSecurity);
+
 function Router() {
   return (
     <Switch>
       {/* Public Site */}
       <Route path="/" component={Home} />
 
-      {/* Admin Login */}
+      {/* Admin Login - NO layout wrapper */}
       <Route path="/admin/login" component={AdminLogin} />
 
-      {/* Admin Routes */}
-      <Route path="/admin">
-        {() => (
-          <AdminLayout>
-            <Switch>
-              <Route path="/admin" component={AdminDashboard} />
-              <Route path="/admin/dashboard" component={AdminDashboard} />
-              <Route path="/admin/users" component={AdminUsers} />
-              <Route path="/admin/user-tree" component={AdminUserTree} />
-              <Route path="/admin/exchange-orders" component={AdminExchangeOrders} />
-              <Route path="/admin/arbitrage-orders" component={AdminArbitrageOrders} />
-              <Route path="/admin/bot-products" component={AdminBotProducts} />
-              <Route path="/admin/redemption-review" component={AdminRedemptionReview} />
-              <Route path="/admin/daily-reports" component={AdminDailyReports} />
-              <Route path="/admin/contract-addresses" component={AdminContractAddresses} />
-              <Route path="/admin/arbitrage-addresses" component={AdminArbitrageAddresses} />
-              <Route path="/admin/audit-logs" component={AdminAuditLogs} />
-              <Route path="/admin/exchange-config" component={AdminExchangeConfig} />
-              <Route path="/admin/settings" component={AdminSettings} />
-              <Route path="/admin/security" component={AdminSecurity} />
-              <Route component={NotFound} />
-            </Switch>
-          </AdminLayout>
-        )}
-      </Route>
+      {/* Admin Routes - each individually wrapped with AdminLayout */}
+      <Route path="/admin" component={AdminDashboardPage} />
+      <Route path="/admin/dashboard" component={AdminDashboardPage} />
+      <Route path="/admin/users" component={AdminUsersPage} />
+      <Route path="/admin/user-tree" component={AdminUserTreePage} />
+      <Route path="/admin/exchange-orders" component={AdminExchangeOrdersPage} />
+      <Route path="/admin/arbitrage-orders" component={AdminArbitrageOrdersPage} />
+      <Route path="/admin/bot-products" component={AdminBotProductsPage} />
+      <Route path="/admin/redemption-review" component={AdminRedemptionReviewPage} />
+      <Route path="/admin/daily-reports" component={AdminDailyReportsPage} />
+      <Route path="/admin/contract-addresses" component={AdminContractAddressesPage} />
+      <Route path="/admin/arbitrage-addresses" component={AdminArbitrageAddressesPage} />
+      <Route path="/admin/audit-logs" component={AdminAuditLogsPage} />
+      <Route path="/admin/exchange-config" component={AdminExchangeConfigPage} />
+      <Route path="/admin/settings" component={AdminSettingsPage} />
+      <Route path="/admin/security" component={AdminSecurityPage} />
 
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />

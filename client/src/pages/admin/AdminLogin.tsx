@@ -24,8 +24,11 @@ export default function AdminLogin() {
           username: data.username || username,
           role: data.role || "admin",
         });
-        toast.success("Login successful");
-        navigate("/admin/dashboard");
+        toast.success("로그인 성공! 대시보드로 이동합니다.");
+        // Use window.location for reliable navigation after session storage
+        setTimeout(() => {
+          window.location.href = "/admin/dashboard";
+        }, 500);
       } else {
         toast.error(data.message || "Login failed");
       }

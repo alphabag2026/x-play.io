@@ -197,7 +197,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     setSession(s);
     setChecked(true);
     if (!s) {
-      navigate("/admin/login");
+      window.location.href = "/admin/login";
     }
   }, []);
 
