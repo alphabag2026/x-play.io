@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { homeTranslations, homeLangOptions, type HomeLang } from "@/i18n/homeTranslations";
 import { toast } from "sonner";
+import { useAccount } from "wagmi";
+import { WalletConnectModal, WalletStatus } from "@/components/WalletConnectModal";
 
 // ─── Smooth Scroll Helper ──────────────────────────────────────────────────────
 function scrollToSection(id: string) {
@@ -90,8 +92,10 @@ function LangSwitcher({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang
 function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => void }) {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [, navigate] = useLocation();
   const t = homeTranslations[lang].nav;
+  const { isConnected } = useAccount();
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -113,6 +117,7 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
   };
 
   return (
+    <>
     <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
       scrolled ? "bg-[oklch(0.08_0.015_260/0.95)] backdrop-blur-xl border-b border-[oklch(0.22_0.035_260)]" : "bg-transparent"
     }`}>
@@ -150,13 +155,17 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
             >
               {t.admin}
             </Button>
-            <Button
-              size="sm"
-              onClick={() => toast.info(t.connectWallet, { description: "Web3 wallet integration coming soon." })}
-              className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-0 glow-red"
-            >
-              {t.connectWallet}
-            </Button>
+            {isConnected ? (
+              <WalletStatus />
+            ) : (
+              <Button
+                size="sm"
+                onClick={() => setWalletModalOpen(true)}
+                className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-0 glow-red"
+              >
+                {t.connectWallet}
+              </Button>
+            )}
           </div>
 
           {/* Mobile Menu Toggle */}
@@ -193,19 +202,27 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
                 >
                   {t.adminLogin}
                 </Button>
-                <Button
-                  size="sm"
-                  onClick={() => { toast.info(t.connectWallet, { description: "Web3 wallet integration coming soon." }); setIsOpen(false); }}
-                  className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white border-0"
-                >
-                  {t.connectWallet}
-                </Button>
+                {isConnected ? (
+                  <div className="px-2">
+                    <WalletStatus onDisconnect={() => setIsOpen(false)} />
+                  </div>
+                ) : (
+                  <Button
+                    size="sm"
+                    onClick={() => { setWalletModalOpen(true); setIsOpen(false); }}
+                    className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white border-0"
+                  >
+                    {t.connectWallet}
+                  </Button>
+                )}
               </div>
             </div>
           </div>
         )}
       </div>
     </nav>
+    <WalletConnectModal open={walletModalOpen} onClose={() => setWalletModalOpen(false)} />
+    </>
   );
 }
 

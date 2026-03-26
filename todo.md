@@ -111,3 +111,13 @@
 
 - [x] 네비게이션 메뉴(제품/특징/FAQ/가이드) 클릭 불가 버그 수정 (href 앵커 → scrollIntoView 방식으로 변경)
 - [x] 지갑 연결 버튼 클릭 불가 버그 수정 (onClick toast 추가)
+
+## Web3 지갑 연결 기능
+
+- [x] wagmi + viem + WalletConnect 라이브러리 설치
+- [x] WalletConnect ProjectID 시크릿 등록
+- [x] Web3 프로바이더 설정 (wagmi config - 다중 체인 지원)
+- [x] 지갑 연결 모달 구현 (MetaMask, WalletConnect, TokenPocket, Binance, Trust Wallet, OKX Wallet, Gate Wallet)
+- [x] 네비게이션 지갑 연결 버튼 연동 (연결 상태 표시: 주소 축약형)
+- [x] 지갑 연결 해제 기능
+- [x] 연결된 지갑 주소 및 체인 정보 표시
