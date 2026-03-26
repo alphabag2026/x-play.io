@@ -4,7 +4,7 @@ import { getDb } from "../db";
 import {
   botUsers, botProducts, exchangeOrders, rewardDistributions, redemptionReviews,
 } from "../../drizzle/schema";
-import { eq, desc, and, sum } from "drizzle-orm";
+import { eq, desc, and, sum, count } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { TRPCError } from "@trpc/server";
 
@@ -379,5 +379,118 @@ export const walletRouter = router({
       });
 
       return { success: true, message: "Redemption request submitted for review" };
+    }),
+
+  // Get my community (direct referrals + their stats)
+  getMyCommunity: walletProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      // Direct referrals
+      const directRefs = await db.select({
+        uid: botUsers.uid,
+        nickname: botUsers.nickname,
+        walletAddress: botUsers.walletAddress,
+        level: botUsers.level,
+        createdAt: botUsers.createdAt,
+        isActive: botUsers.isActive,
+      }).from(botUsers)
+        .where(eq(botUsers.referrerUid, ctx.walletUser.uid))
+        .orderBy(desc(botUsers.createdAt));
+
+      // For each direct referral, get their order volume and sub-referrals count
+      const refStats = await Promise.all(directRefs.map(async (ref) => {
+        const orders = await db.select({ total: sum(exchangeOrders.amount) })
+          .from(exchangeOrders)
+          .where(eq(exchangeOrders.userUid, ref.uid));
+        const subCount = await db.select({ count: count() })
+          .from(botUsers)
+          .where(eq(botUsers.referrerUid, ref.uid));
+        return {
+          ...ref,
+          totalVolume: orders[0]?.total ?? "0",
+          subReferrals: subCount[0]?.count ?? 0,
+        };
+      }));
+
+      // Summary
+      const totalMembers = directRefs.length;
+      const activeMembers = directRefs.filter(r => r.isActive).length;
+      const totalTeamVolume = refStats.reduce((acc, r) => acc + parseFloat(r.totalVolume || "0"), 0);
+
+      // Referral earnings
+      const refEarnings = await db.select({ total: sum(rewardDistributions.amount) })
+        .from(rewardDistributions)
+        .where(and(
+          eq(rewardDistributions.userUid, ctx.walletUser.uid),
+          eq(rewardDistributions.type, "referral")
+        ));
+
+      return {
+        members: refStats,
+        summary: {
+          totalMembers,
+          activeMembers,
+          totalTeamVolume: totalTeamVolume.toFixed(2),
+          referralEarnings: refEarnings[0]?.total ?? "0",
+        },
+      };
+    }),
+
+  // Get detailed earnings breakdown
+  getEarningsBreakdown: walletProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      // Daily earnings
+      const dailyTotal = await db.select({ total: sum(rewardDistributions.amount) })
+        .from(rewardDistributions)
+        .where(and(
+          eq(rewardDistributions.userUid, ctx.walletUser.uid),
+          eq(rewardDistributions.type, "daily")
+        ));
+
+      // Referral earnings
+      const referralTotal = await db.select({ total: sum(rewardDistributions.amount) })
+        .from(rewardDistributions)
+        .where(and(
+          eq(rewardDistributions.userUid, ctx.walletUser.uid),
+          eq(rewardDistributions.type, "referral")
+        ));
+
+      // Bonus earnings
+      const bonusTotal = await db.select({ total: sum(rewardDistributions.amount) })
+        .from(rewardDistributions)
+        .where(and(
+          eq(rewardDistributions.userUid, ctx.walletUser.uid),
+          eq(rewardDistributions.type, "bonus")
+        ));
+
+      // Recent 30 earnings
+      const recent = await db.select({
+        id: rewardDistributions.id,
+        amount: rewardDistributions.amount,
+        type: rewardDistributions.type,
+        status: rewardDistributions.status,
+        createdAt: rewardDistributions.createdAt,
+        orderId: rewardDistributions.orderId,
+      }).from(rewardDistributions)
+        .where(eq(rewardDistributions.userUid, ctx.walletUser.uid))
+        .orderBy(desc(rewardDistributions.createdAt))
+        .limit(30);
+
+      return {
+        daily: dailyTotal[0]?.total ?? "0",
+        referral: referralTotal[0]?.total ?? "0",
+        bonus: bonusTotal[0]?.total ?? "0",
+        total: (
+          parseFloat(dailyTotal[0]?.total ?? "0") +
+          parseFloat(referralTotal[0]?.total ?? "0") +
+          parseFloat(bonusTotal[0]?.total ?? "0")
+        ).toFixed(4),
+        recent,
+      };
     }),
 });

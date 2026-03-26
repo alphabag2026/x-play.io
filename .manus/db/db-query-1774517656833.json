@@ -1,0 +1,73 @@
+{
+  "query": "DESCRIBE admin_sessions; SELECT * FROM admin_sessions LIMIT 5;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user ZhmXq2fuwbq2e6E.dc8b36d1b002 --database PXokMdspU6JqhQBBpgZpDu --execute DESCRIBE admin_sessions; SELECT * FROM admin_sessions LIMIT 5;",
+  "rows": [
+    {
+      "Field": "id",
+      "Type": "int",
+      "Null": "NO",
+      "Key": "PRI",
+      "Default": "NULL",
+      "Extra": "auto_increment"
+    },
+    {
+      "Field": "userId",
+      "Type": "int",
+      "Null": "NO",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "sessionToken",
+      "Type": "varchar(256)",
+      "Null": "NO",
+      "Key": "UNI",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "ipAddress",
+      "Type": "varchar(50)",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "userAgent",
+      "Type": "text",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "expiresAt",
+      "Type": "timestamp",
+      "Null": "NO",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "createdAt",
+      "Type": "timestamp",
+      "Null": "NO",
+      "Key": "",
+      "Default": "CURRENT_TIMESTAMP",
+      "Extra": ""
+    }
+  ],
+  "messages": [
+    "id\tuserId\tsessionToken\tipAddress\tuserAgent\texpiresAt\tcreatedAt",
+    "1\t1\ty10-YIpTSp3eRUFmuasK-W_YwS1og0mAZO7U1j53lSftx1Crls-Y2nhUFz-jlmcu\t42.117.251.118,162.158.88.51\tMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36\t2026-03-26 08:25:13\t2026-03-25 08:25:12",
+    "2\t1\tNRmynwV9BVPVnWzCfy6Fdz5D4U4FRhJjzhqlSxEby0pWXlXp4wIxM6PF7qwNvkjf\t42.117.251.118,162.158.88.51\tMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36\t2026-03-26 08:28:57\t2026-03-25 08:28:56",
+    "3\t1\tav_u36eJpuXcD3Vk-QJiZXP5xnIXkGOCDuQS__5uEU51nTcgnCBxFfUP5FLMhoYE\t42.117.251.118,172.71.124.18\tMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36\t2026-03-26 08:49:53\t2026-03-25 08:49:53",
+    "4\t1\tTivZr-1FTYdhbbC22ZtObaeA3dau4eWFBV_mQdw4lfVsmGeM5Ovfqdb1R84916ZL\t13.212.165.238, 172.16.0.35\tcurl/7.81.0\t2026-03-26 08:51:15\t2026-03-25 08:51:14",
+    "5\t1\tBdb743i7wciYToCz6sFVFxJi3KgGZnUeTCxrX-zGv2D7ciLXYhzeKWE6IzHHAsWn\t143.14.254.134,104.22.17.87\tcurl/7.81.0\t2026-03-26 08:56:52\t2026-03-25 08:56:51"
+  ],
+  "stdout": "Field\tType\tNull\tKey\tDefault\tExtra\nid\tint\tNO\tPRI\tNULL\tauto_increment\nuserId\tint\tNO\t\tNULL\t\nsessionToken\tvarchar(256)\tNO\tUNI\tNULL\t\nipAddress\tvarchar(50)\tYES\t\tNULL\t\nuserAgent\ttext\tYES\t\tNULL\t\nexpiresAt\ttimestamp\tNO\t\tNULL\t\ncreatedAt\ttimestamp\tNO\t\tCURRENT_TIMESTAMP\t\nid\tuserId\tsessionToken\tipAddress\tuserAgent\texpiresAt\tcreatedAt\n1\t1\ty10-YIpTSp3eRUFmuasK-W_YwS1og0mAZO7U1j53lSftx1Crls-Y2nhUFz-jlmcu\t42.117.251.118,162.158.88.51\tMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36\t2026-03-26 08:25:13\t2026-03-25 08:25:12\n2\t1\tNRmynwV9BVPVnWzCfy6Fdz5D4U4FRhJjzhqlSxEby0pWXlXp4wIxM6PF7qwNvkjf\t42.117.251.118,162.158.88.51\tMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36\t2026-03-26 08:28:57\t2026-03-25 08:28:56\n3\t1\tav_u36eJpuXcD3Vk-QJiZXP5xnIXkGOCDuQS__5uEU51nTcgnCBxFfUP5FLMhoYE\t42.117.251.118,172.71.124.18\tMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36\t2026-03-26 08:49:53\t2026-03-25 08:49:53\n4\t1\tTivZr-1FTYdhbbC22ZtObaeA3dau4eWFBV_mQdw4lfVsmGeM5Ovfqdb1R84916ZL\t13.212.165.238, 172.16.0.35\tcurl/7.81.0\t2026-03-26 08:51:15\t2026-03-25 08:51:14\n5\t1\tBdb743i7wciYToCz6sFVFxJi3KgGZnUeTCxrX-zGv2D7ciLXYhzeKWE6IzHHAsWn\t143.14.254.134,104.22.17.87\tcurl/7.81.0\t2026-03-26 08:56:52\t2026-03-25 08:56:51\n",
+  "stderr": "",
+  "execution_time_ms": 1768
+}

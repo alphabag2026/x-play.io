@@ -1,0 +1,23 @@
+{
+  "query": "SHOW TABLES; SELECT * FROM admin_accounts LIMIT 5;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user ZhmXq2fuwbq2e6E.dc8b36d1b002 --database PXokMdspU6JqhQBBpgZpDu --execute SHOW TABLES; SELECT * FROM admin_accounts LIMIT 5;",
+  "returncode": 1,
+  "logs": [
+    "Tables_in_PXokMdspU6JqhQBBpgZpDu",
+    "__drizzle_migrations",
+    "admin_sessions",
+    "arbitrage_orders",
+    "audit_logs",
+    "bot_products",
+    "bot_users",
+    "contract_addresses",
+    "daily_reports",
+    "exchange_configs",
+    "exchange_orders",
+    "redemption_reviews",
+    "reward_distributions",
+    "system_settings",
+    "users",
+    "ERROR 1146 (42S02) at line 1: Table 'pxokmdspu6jqhqbbpgzpdu.admin_accounts' doesn't exist"
+  ]
+}
