@@ -23,6 +23,7 @@ import AdminExchangeConfig from "./pages/admin/AdminExchangeConfig";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminLogin from "./pages/admin/AdminLogin";
 import AdminSecurity from "./pages/admin/AdminSecurity";
+import UserDashboard from "./pages/UserDashboard";
 
 // Wrap each admin page with AdminLayout
 function withAdminLayout(Component: React.ComponentType) {
@@ -55,6 +56,7 @@ function AppRoutes() {
     <Switch>
       {/* Public Site */}
       <Route path="/" component={Home} />
+      <Route path="/dashboard" component={UserDashboard} />
 
       {/* Admin Login - NO layout wrapper */}
       <Route path="/admin/login" component={AdminLogin} />

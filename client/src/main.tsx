@@ -44,6 +44,15 @@ queryClient.getMutationCache().subscribe(event => {
   }
 });
 
+// Wallet session token injector
+function getWalletToken(): string {
+  try {
+    return localStorage.getItem("xplaybot_wallet_token") || "";
+  } catch {
+    return "";
+  }
+}
+
 // Admin session token injector - reads from cookie/localStorage and adds to headers
 function getAdminToken(): string {
   try {
@@ -77,6 +86,10 @@ const trpcClient = trpc.createClient({
         const headers: Record<string, string> = {};
         if (adminToken) {
           headers["x-admin-token"] = adminToken;
+        }
+        const walletToken = getWalletToken();
+        if (walletToken) {
+          headers["x-wallet-token"] = walletToken;
         }
         return globalThis.fetch(input, {
           ...(init ?? {}),

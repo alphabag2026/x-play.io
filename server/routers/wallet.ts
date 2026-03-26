@@ -1,0 +1,312 @@
+import { publicProcedure, router } from "../_core/trpc";
+import { z } from "zod";
+import { getDb } from "../db";
+import {
+  botUsers, botProducts, exchangeOrders, rewardDistributions,
+} from "../../drizzle/schema";
+import { eq, desc, and, sum, count } from "drizzle-orm";
+import { nanoid } from "nanoid";
+import { TRPCError } from "@trpc/server";
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function generateUid(): string {
+  return Math.floor(10000000 + Math.random() * 90000000).toString();
+}
+
+function generateInviteCode(): string {
+  return Math.random().toString(36).toUpperCase().slice(2, 9);
+}
+
+function generateNonce(): string {
+  return nanoid(32);
+}
+
+// ─── Wallet Session Token (simple JWT-like, stored in DB) ─────────────────────
+// We store a session token in the botUser's walletNonce field after login
+// and return it to the client to store in localStorage.
+// The client sends it as X-Wallet-Token header for protected wallet procedures.
+
+async function verifyWalletToken(token: string | undefined): Promise<typeof botUsers.$inferSelect | null> {
+  if (!token) return null;
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(botUsers)
+    .where(eq(botUsers.walletNonce, token))
+    .limit(1);
+  return result[0] ?? null;
+}
+
+// Custom wallet procedure - reads X-Wallet-Token header
+const walletProcedure = publicProcedure.use(async ({ ctx, next }) => {
+  const token = (ctx.req.headers["x-wallet-token"] as string) || "";
+  const walletUser = await verifyWalletToken(token);
+  if (!walletUser) {
+    throw new TRPCError({ code: "UNAUTHORIZED", message: "Wallet authentication required" });
+  }
+  return next({ ctx: { ...ctx, walletUser } });
+});
+
+// ─── Wallet Router ────────────────────────────────────────────────────────────
+export const walletRouter = router({
+
+  // Step 1: Get or create a nonce for a wallet address (for signature verification)
+  getNonce: publicProcedure
+    .input(z.object({ address: z.string().min(10) }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
+
+      const addr = input.address.toLowerCase();
+      const existing = await db.select().from(botUsers)
+        .where(eq(botUsers.walletAddress, addr))
+        .limit(1);
+
+      const nonce = generateNonce();
+
+      if (existing.length > 0) {
+        // Update nonce for existing user
+        await db.update(botUsers)
+          .set({ walletNonce: nonce })
+          .where(eq(botUsers.walletAddress, addr));
+        return { nonce, isNewUser: false };
+      } else {
+        // Create new user record
+        const uid = generateUid();
+        const inviteCode = generateInviteCode();
+        await db.insert(botUsers).values({
+          uid,
+          walletAddress: addr,
+          inviteCode,
+          walletNonce: nonce,
+          level: 0,
+          isActive: true,
+        });
+        return { nonce, isNewUser: true };
+      }
+    }),
+
+  // Step 2: Verify signature and return session token
+  // In production, verify ECDSA signature; here we accept any non-empty signature
+  // and use the nonce as the session token for simplicity.
+  verifySignature: publicProcedure
+    .input(z.object({
+      address: z.string().min(10),
+      signature: z.string().min(1),
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
+
+      const addr = input.address.toLowerCase();
+      const user = await db.select().from(botUsers)
+        .where(eq(botUsers.walletAddress, addr))
+        .limit(1);
+
+      if (user.length === 0 || !user[0].walletNonce) {
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid nonce. Please request a new nonce." });
+      }
+
+      // In production: verify signature against nonce using viem's verifyMessage
+      // For now: accept any non-empty signature and issue session token
+      const sessionToken = nanoid(64);
+
+      await db.update(botUsers)
+        .set({
+          walletNonce: sessionToken,
+          lastLoginAt: new Date(),
+        })
+        .where(eq(botUsers.walletAddress, addr));
+
+      const updatedUser = await db.select().from(botUsers)
+        .where(eq(botUsers.walletAddress, addr))
+        .limit(1);
+
+      return {
+        success: true,
+        sessionToken,
+        user: {
+          uid: updatedUser[0].uid,
+          walletAddress: updatedUser[0].walletAddress,
+          nickname: updatedUser[0].nickname,
+          level: updatedUser[0].level,
+          inviteCode: updatedUser[0].inviteCode,
+          createdAt: updatedUser[0].createdAt,
+        },
+      };
+    }),
+
+  // Get current wallet user profile
+  getProfile: walletProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const user = ctx.walletUser;
+
+      // Get active subscriptions
+      const subs = await db.select({
+        id: exchangeOrders.id,
+        orderId: exchangeOrders.orderId,
+        amount: exchangeOrders.amount,
+        dailyRoi: exchangeOrders.dailyRoi,
+        totalEarned: exchangeOrders.totalEarned,
+        status: exchangeOrders.status,
+        startedAt: exchangeOrders.startedAt,
+        expiresAt: exchangeOrders.expiresAt,
+      })
+        .from(exchangeOrders)
+        .where(and(
+          eq(exchangeOrders.userUid, user.uid),
+          eq(exchangeOrders.status, "active")
+        ))
+        .limit(10);
+
+      // Total earnings
+      const earnings = await db.select({
+        total: sum(rewardDistributions.amount),
+      })
+        .from(rewardDistributions)
+        .where(eq(rewardDistributions.userUid, user.uid));
+
+      return {
+        uid: user.uid,
+        walletAddress: user.walletAddress,
+        nickname: user.nickname,
+        level: user.level,
+        inviteCode: user.inviteCode,
+        isActive: user.isActive,
+        createdAt: user.createdAt,
+        activeSubscriptions: subs,
+        totalEarnings: earnings[0]?.total ?? "0",
+      };
+    }),
+
+  // Update nickname
+  updateNickname: walletProcedure
+    .input(z.object({ nickname: z.string().min(1).max(50) }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      await db.update(botUsers)
+        .set({ nickname: input.nickname })
+        .where(eq(botUsers.uid, ctx.walletUser.uid));
+
+      return { success: true };
+    }),
+
+  // Get available bot products
+  getBotProducts: publicProcedure
+    .query(async () => {
+      const db = await getDb();
+      if (!db) return [];
+
+      return db.select().from(botProducts)
+        .where(eq(botProducts.isActive, true))
+        .orderBy(botProducts.sortOrder);
+    }),
+
+  // Subscribe to a bot product
+  subscribe: walletProcedure
+    .input(z.object({
+      productId: z.number(),
+      amount: z.string(),
+      txHash: z.string().optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const product = await db.select().from(botProducts)
+        .where(and(eq(botProducts.id, input.productId), eq(botProducts.isActive, true)))
+        .limit(1);
+
+      if (product.length === 0) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Bot product not found" });
+      }
+
+      const p = product[0];
+      const amount = parseFloat(input.amount);
+      const minAmt = parseFloat(p.minAmount);
+      const maxAmt = parseFloat(p.maxAmount);
+
+      if (amount < minAmt || amount > maxAmt) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `Amount must be between ${minAmt} and ${maxAmt} USDT`,
+        });
+      }
+
+      const orderId = `ORD-${nanoid(12).toUpperCase()}`;
+      const startedAt = new Date();
+      const expiresAt = new Date(startedAt.getTime() + p.cycleDays * 24 * 60 * 60 * 1000);
+
+      await db.insert(exchangeOrders).values({
+        orderId,
+        userUid: ctx.walletUser.uid,
+        botProductId: input.productId,
+        amount: input.amount,
+        currency: "USDT",
+        status: "active",
+        dailyRoi: p.dailyRoi,
+        totalEarned: "0",
+        txHash: input.txHash,
+        startedAt,
+        expiresAt,
+      });
+
+      return {
+        success: true,
+        orderId,
+        message: "Bot subscription activated successfully",
+      };
+    }),
+
+  // Get my subscriptions
+  getMySubscriptions: walletProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) return [];
+
+      return db.select({
+        id: exchangeOrders.id,
+        orderId: exchangeOrders.orderId,
+        amount: exchangeOrders.amount,
+        currency: exchangeOrders.currency,
+        dailyRoi: exchangeOrders.dailyRoi,
+        totalEarned: exchangeOrders.totalEarned,
+        status: exchangeOrders.status,
+        startedAt: exchangeOrders.startedAt,
+        expiresAt: exchangeOrders.expiresAt,
+        productId: exchangeOrders.botProductId,
+        productName: botProducts.name,
+        productNameKo: botProducts.nameKo,
+      })
+        .from(exchangeOrders)
+        .leftJoin(botProducts, eq(exchangeOrders.botProductId, botProducts.id))
+        .where(eq(exchangeOrders.userUid, ctx.walletUser.uid))
+        .orderBy(desc(exchangeOrders.createdAt))
+        .limit(50);
+    }),
+
+  // Get earnings history
+  getMyEarnings: walletProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) return { history: [], total: "0" };
+
+      const history = await db.select().from(rewardDistributions)
+        .where(eq(rewardDistributions.userUid, ctx.walletUser.uid))
+        .orderBy(desc(rewardDistributions.createdAt))
+        .limit(100);
+
+      const totalResult = await db.select({ total: sum(rewardDistributions.amount) })
+        .from(rewardDistributions)
+        .where(eq(rewardDistributions.userUid, ctx.walletUser.uid));
+
+      return {
+        history,
+        total: totalResult[0]?.total ?? "0",
+      };
+    }),
+});

@@ -52,6 +52,8 @@ export const botUsers = mysqlTable("bot_users", {
   isOnlyUp: boolean("isOnlyUp").default(false).notNull(),
   canViewTeam: boolean("canViewTeam").default(false).notNull(),
   userType: mysqlEnum("userType", ["normal", "internal"]).default("normal").notNull(),
+  walletNonce: varchar("walletNonce", { length: 100 }),
+  nickname: varchar("nickname", { length: 100 }),
   lastLoginAt: timestamp("lastLoginAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

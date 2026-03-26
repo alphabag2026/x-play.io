@@ -1,0 +1,9 @@
+{
+  "query": "\nINSERT INTO bot_products (name, nameKo, description, minAmount, maxAmount, dailyRoi, cycleDays, totalRoi, type, isActive, sortOrder, createdAt, updatedAt)\nVALUES\n  ('Sprint Bot', '스프린트 봇', 'Entry-level arbitrage bot for beginners. Stable daily returns with low risk.', '100.00000000', '999.00000000', '0.5000', 30, '15.0000', 'sprint', 1, 1, NOW(), NOW()),\n  ('Velocity Bot', '벨로시티 봇', 'Mid-tier bot with enhanced arbitrage algorithms. Higher returns for experienced investors.', '1000.00000000', '4999.00000000', '0.8000', 45, '36.0000', 'velocity', 1, 2, NOW(), NOW()),\n  ('Turbo Bot', '터보 봇', 'Advanced high-frequency trading bot. Maximum returns for large capital deployment.', '5000.00000000', '50000.00000000', '1.2000', 60, '72.0000', 'custom', 1, 3, NOW(), NOW());\n",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user ZhmXq2fuwbq2e6E.dc8b36d1b002 --database PXokMdspU6JqhQBBpgZpDu --execute \nINSERT INTO bot_products (name, nameKo, description, minAmount, maxAmount, dailyRoi, cycleDays, totalRoi, type, isActive, sortOrder, createdAt, updatedAt)\nVALUES\n  ('Sprint Bot', '스프린트 봇', 'Entry-level arbitrage bot for beginners. Stable daily returns with low risk.', '100.00000000', '999.00000000', '0.5000', 30, '15.0000', 'sprint', 1, 1, NOW(), NOW()),\n  ('Velocity Bot', '벨로시티 봇', 'Mid-tier bot with enhanced arbitrage algorithms. Higher returns for experienced investors.', '1000.00000000', '4999.00000000', '0.8000', 45, '36.0000', 'velocity', 1, 2, NOW(), NOW()),\n  ('Turbo Bot', '터보 봇', 'Advanced high-frequency trading bot. Maximum returns for large capital deployment.', '5000.00000000', '50000.00000000', '1.2000', 60, '72.0000', 'custom', 1, 3, NOW(), NOW());\n",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1507
+}

@@ -1,0 +1,43 @@
+{
+  "query": "SELECT id, name, nameKo, dailyRoi, cycleDays, totalRoi, minAmount, maxAmount, isActive FROM bot_products ORDER BY sortOrder;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user ZhmXq2fuwbq2e6E.dc8b36d1b002 --database PXokMdspU6JqhQBBpgZpDu --execute SELECT id, name, nameKo, dailyRoi, cycleDays, totalRoi, minAmount, maxAmount, isActive FROM bot_products ORDER BY sortOrder;",
+  "rows": [
+    {
+      "id": "1",
+      "name": "Sprint Bot",
+      "nameKo": "스프린트 봇",
+      "dailyRoi": "0.5000",
+      "cycleDays": "30",
+      "totalRoi": "15.0000",
+      "minAmount": "100.00000000",
+      "maxAmount": "999.00000000",
+      "isActive": "1"
+    },
+    {
+      "id": "2",
+      "name": "Velocity Bot",
+      "nameKo": "벨로시티 봇",
+      "dailyRoi": "0.8000",
+      "cycleDays": "45",
+      "totalRoi": "36.0000",
+      "minAmount": "1000.00000000",
+      "maxAmount": "4999.00000000",
+      "isActive": "1"
+    },
+    {
+      "id": "3",
+      "name": "Turbo Bot",
+      "nameKo": "터보 봇",
+      "dailyRoi": "1.2000",
+      "cycleDays": "60",
+      "totalRoi": "72.0000",
+      "minAmount": "5000.00000000",
+      "maxAmount": "50000.00000000",
+      "isActive": "1"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tname\tnameKo\tdailyRoi\tcycleDays\ttotalRoi\tminAmount\tmaxAmount\tisActive\n1\tSprint Bot\t스프린트 봇\t0.5000\t30\t15.0000\t100.00000000\t999.00000000\t1\n2\tVelocity Bot\t벨로시티 봇\t0.8000\t45\t36.0000\t1000.00000000\t4999.00000000\t1\n3\tTurbo Bot\t터보 봇\t1.2000\t60\t72.0000\t5000.00000000\t50000.00000000\t1\n",
+  "stderr": "",
+  "execution_time_ms": 1522
+}

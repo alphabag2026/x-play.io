@@ -13,6 +13,7 @@ import { eq, desc, like, and, or, count, sql, gte, lte } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { hashPassword, verifyPassword, generateTotpSecret, generateQRCode, verifyTotp } from "./totp";
 import { broadcastNewOrder, broadcastNewUser, broadcastRedemptionRequest, broadcastOrderUpdate } from "./realtime";
+import { walletRouter } from "./routers/wallet";
 import { notifyAdminNewUser, notifyAdminRedemptionRequest, notifyAdminLargeOrder, notifyRedemptionStatus, isTelegramConfigured, sendMessage } from "./telegram";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -869,6 +870,7 @@ export const appRouter = router({
   contracts: contractsRouter,
   auditLogs: auditLogsRouter,
   settings: settingsRouter,
+  wallet: walletRouter,
 });
 
 export type AppRouter = typeof appRouter;

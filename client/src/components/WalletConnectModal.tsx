@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2, X, Copy, CheckCircle, LogOut, ChevronDown } from "lucide-react";
 import { CHAIN_NAMES } from "@/lib/wagmi";
 import { toast } from "sonner";
+import { useLocation } from "wouter";
 
 // ─── Wallet icons (SVG inline) ─────────────────────────────────────────────────
 const WALLET_ICONS: Record<string, string> = {
@@ -38,11 +39,13 @@ interface WalletConnectModalProps {
 }
 
 export function WalletConnectModal({ open, onClose }: WalletConnectModalProps) {
+  const [, navigate] = useLocation();
   const { connectors, connect, isPending, variables } = useConnect({
     mutation: {
       onSuccess() {
         toast.success("지갑이 연결되었습니다!");
         onClose();
+        navigate("/dashboard");
       },
       onError(error) {
         toast.error("연결 실패: " + (error.message || "알 수 없는 오류"));

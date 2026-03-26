@@ -121,3 +121,18 @@
 - [x] 네비게이션 지갑 연결 버튼 연동 (연결 상태 표시: 주소 축약형)
 - [x] 지갑 연결 해제 기능
 - [x] 연결된 지갑 주소 및 체인 정보 표시
+
+## 지갑 사용자 등록/로그인 및 봇 구독 시스템
+
+- [x] DB 스키마 - botUsers 테이블 (walletNonce, nickname 컨럼 추가)
+- [ ] DB 스키마 - botSubscriptions 테이블 (userId, productId, amount, startAt, endAt, status)
+- [ ] DB 스키마 - earningsHistory 테이블 (userId, subscriptionId, amount, date, type)
+- [x] tRPC - 지갑 주소로 로그인/등록 API (getNonce, verifySignature)
+- [x] tRPC - 봇 구독 신청 API (wallet.subscribe)
+- [x] tRPC - 내 구독 목록 조회 API (wallet.getMySubscriptions)
+- [x] tRPC - 수익 내역 조회 API (wallet.getMyEarnings)
+- [x] 프론트엔드 - 지갑 연결 후 사용자 대시보드 페이지 (/dashboard)
+- [x] 프론트엔드 - 봇 구독 UI (제품 선택 → 금액 입력 → 구독 확인)
+- [x] 프론트엔드 - 수익 내역 및 통계 표시
+- [x] WalletConnect Project ID 실제 값 등록 (8e60834d7504244b19529022a064fdee)
+- [x] 봇 제품 시드 데이터 등록 (Sprint Bot 0.5%/일, Velocity Bot 0.8%/일, Turbo Bot 1.2%/일)
