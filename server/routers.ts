@@ -320,6 +320,37 @@ const adminRouter = router({
       pendingRewards: pendingRewards?.sum ?? "0",
     };
   }),
+
+  getChartData: customAdminProcedure.query(async () => {
+    const db = await getDb();
+    if (!db) return [];
+    const result = [];
+    for (let i = 6; i >= 0; i--) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      const startOfDay = new Date(date);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(date);
+      endOfDay.setHours(23, 59, 59, 999);
+      const startTs = startOfDay.getTime();
+      const endTs = endOfDay.getTime();
+      const [newUsers] = await db.select({ count: count() }).from(botUsers)
+        .where(and(gte(botUsers.createdAt, startOfDay), lte(botUsers.createdAt, endOfDay)));
+      const [newOrders] = await db.select({ count: count() }).from(exchangeOrders)
+        .where(and(gte(exchangeOrders.createdAt, startOfDay), lte(exchangeOrders.createdAt, endOfDay)));
+      const [dayAmount] = await db.select({
+        sum: sql<string>`COALESCE(SUM(amount), 0)`
+      }).from(exchangeOrders)
+        .where(and(gte(exchangeOrders.createdAt, startOfDay), lte(exchangeOrders.createdAt, endOfDay)));
+      result.push({
+        date: `${(date.getMonth() + 1).toString().padStart(2, '0')}/${date.getDate().toString().padStart(2, '0')}`,
+        users: newUsers?.count ?? 0,
+        orders: newOrders?.count ?? 0,
+        amount: parseFloat(dayAmount?.sum ?? "0"),
+      });
+    }
+    return result;
+  }),
 });
 
 // ─── Bot Users Router (custom admin token auth) ───────────────────────────────
@@ -471,7 +502,7 @@ const botUsersRouter = router({
       const db = await getDb();
       if (!db) return [];
 
-      const allUsers = await db.select({
+       const allUsers = await db.select({
         uid: botUsers.uid,
         referrerUid: botUsers.referrerUid,
         level: botUsers.level,
@@ -479,12 +510,57 @@ const botUsersRouter = router({
         country: botUsers.country,
         createdAt: botUsers.createdAt,
       }).from(botUsers).limit(200);
-
       return allUsers;
     }),
-});
 
-// ─── Exchange Orders Router ───────────────────────────────────────────────────
+  setIsReturned: customAdminProcedure
+    .input(z.object({ uid: z.string(), isReturned: z.boolean() }))
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      await db.update(botUsers).set({ isReturned: input.isReturned }).where(eq(botUsers.uid, input.uid));
+      await db.insert(auditLogs).values({
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
+        action: "SET_USER_RETURNED",
+        targetType: "bot_user",
+        targetId: input.uid,
+        description: `Set user ${input.uid} isReturned to ${input.isReturned}`,
+        newValue: { isReturned: input.isReturned },
+      });
+      return { success: true };
+    }),
+
+  getDetail: customAdminProcedure
+    .input(z.object({ uid: z.string() }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return null;
+      const [user] = await db.select().from(botUsers).where(eq(botUsers.uid, input.uid)).limit(1);
+      if (!user) return null;
+      const orders = await db.select().from(exchangeOrders)
+        .where(eq(exchangeOrders.userUid, input.uid))
+        .orderBy(desc(exchangeOrders.createdAt)).limit(20);
+      const rewards = await db.select().from(rewardDistributions)
+        .where(eq(rewardDistributions.userUid, input.uid))
+        .orderBy(desc(rewardDistributions.createdAt)).limit(20);
+      const [totalInvested] = await db.select({
+        sum: sql<string>`COALESCE(SUM(amount), 0)`
+      }).from(exchangeOrders).where(eq(exchangeOrders.userUid, input.uid));
+      const [totalEarned] = await db.select({
+        sum: sql<string>`COALESCE(SUM(amount), 0)`
+      }).from(rewardDistributions)
+        .where(and(eq(rewardDistributions.userUid, input.uid), eq(rewardDistributions.status, "distributed")));
+      return {
+        user: { ...user, walletAddress: user.walletAddress, receiveAddress: user.receiveAddress },
+        orders,
+        rewards,
+        totalInvested: totalInvested?.sum ?? "0",
+        totalEarned: totalEarned?.sum ?? "0",
+      };
+    }),
+});
+// ─── Exchange Orders Routerr ───────────────────────────────────────────────────
 const exchangeOrdersRouter = router({
   list: customAdminProcedure
     .input(z.object({

@@ -1,20 +1,10 @@
 import { useState, useCallback } from "react";
 import { trpc } from "@/lib/trpc";
-import { Users, ShoppingCart, TrendingUp, DollarSign, Activity, Clock, BarChart3, ArrowUpRight, Wifi, WifiOff, Bell } from "lucide-react";
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
+import { Users, ShoppingCart, TrendingUp, DollarSign, Activity, Clock, BarChart3, ArrowUpRight, Wifi, WifiOff, Bell, PieChart } from "lucide-react";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LineChart, Line, Legend } from "recharts";
 import { useRealtime, LiveOrder, LiveUser } from "@/hooks/useRealtime";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
-
-const mockChartData = [
-  { date: "03/19", users: 12, orders: 8, amount: 4500 },
-  { date: "03/20", users: 18, orders: 14, amount: 7200 },
-  { date: "03/21", users: 9, orders: 6, amount: 3100 },
-  { date: "03/22", users: 25, orders: 20, amount: 11000 },
-  { date: "03/23", users: 31, orders: 24, amount: 14500 },
-  { date: "03/24", users: 22, orders: 17, amount: 9800 },
-  { date: "03/25", users: 28, orders: 21, amount: 12300 },
-];
 
 function StatCard({
   title, value, subtitle, icon, trend, color, live
@@ -68,10 +58,23 @@ function LiveFeedItem({ type, message, time }: { type: "order" | "user" | "redem
   );
 }
 
+const tooltipStyle = {
+  contentStyle: {
+    background: "oklch(0.14 0.025 260)",
+    border: "1px solid oklch(0.25 0.04 260)",
+    borderRadius: "8px",
+    color: "white",
+    fontSize: "12px",
+  }
+};
+
 export default function AdminDashboard() {
   const { t } = useI18n();
   const { data: stats, isLoading } = trpc.admin.getDashboardStats.useQuery(undefined, {
     refetchInterval: 30000,
+  });
+  const { data: chartData, isLoading: chartLoading } = trpc.admin.getChartData.useQuery(undefined, {
+    refetchInterval: 60000,
   });
 
   const [liveFeed, setLiveFeed] = useState<Array<{ type: "order" | "user" | "redemption"; message: string; time: string }>>([]);
@@ -99,6 +102,17 @@ export default function AdminDashboard() {
 
   // Merge live stats with fetched stats
   const displayStats = liveStats || stats;
+
+  // Fallback chart data if API returns empty
+  const displayChartData = (chartData && chartData.length > 0) ? chartData : [
+    { date: "D-6", users: 0, orders: 0, amount: 0 },
+    { date: "D-5", users: 0, orders: 0, amount: 0 },
+    { date: "D-4", users: 0, orders: 0, amount: 0 },
+    { date: "D-3", users: 0, orders: 0, amount: 0 },
+    { date: "D-2", users: 0, orders: 0, amount: 0 },
+    { date: "D-1", users: 0, orders: 0, amount: 0 },
+    { date: "Today", users: 0, orders: 0, amount: 0 },
+  ];
 
   return (
     <div className="space-y-6">
@@ -174,51 +188,92 @@ export default function AdminDashboard() {
         />
       </div>
 
-      {/* Charts + Live Feed */}
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* User Growth Chart */}
+      {/* Charts Row 1: User Growth + Volume */}
+      <div className="grid lg:grid-cols-2 gap-6">
+        {/* User Growth Chart - Real Data */}
         <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5">
           <div className="flex items-center justify-between mb-5">
             <div>
               <h3 className="text-sm font-display font-semibold text-white">{t.dashboard.userGrowth}</h3>
-              <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">{t.dashboard.last7days}</p>
+              <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">
+                {t.dashboard.last7days}
+                {chartLoading && <span className="ml-2 text-[oklch(0.45_0.02_260)]">Loading...</span>}
+              </p>
             </div>
             <BarChart3 className="w-4 h-4 text-[oklch(0.5_0.02_260)]" />
           </div>
-          <ResponsiveContainer width="100%" height={180}>
-            <AreaChart data={mockChartData}>
+          <ResponsiveContainer width="100%" height={200}>
+            <AreaChart data={displayChartData}>
               <defs>
                 <linearGradient id="userGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="oklch(0.55 0.22 25)" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="oklch(0.55 0.22 25)" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#a78bfa" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#a78bfa" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="orderGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#7dd3fc" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#7dd3fc" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.22 0.035 260)" />
               <XAxis dataKey="date" tick={{ fill: "oklch(0.5 0.02 260)", fontSize: 10 }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fill: "oklch(0.5 0.02 260)", fontSize: 10 }} axisLine={false} tickLine={false} />
-              <Tooltip contentStyle={{ background: "oklch(0.14 0.025 260)", border: "1px solid oklch(0.25 0.04 260)", borderRadius: "8px", color: "white", fontSize: "12px" }} />
-              <Area type="monotone" dataKey="users" stroke="oklch(0.55 0.22 25)" fill="url(#userGradient)" strokeWidth={2} />
+              <Tooltip {...tooltipStyle} />
+              <Legend wrapperStyle={{ fontSize: "11px", color: "oklch(0.6 0.02 260)" }} />
+              <Area type="monotone" dataKey="users" name="신규 사용자" stroke="#a78bfa" fill="url(#userGradient)" strokeWidth={2} />
+              <Area type="monotone" dataKey="orders" name="신규 주문" stroke="#7dd3fc" fill="url(#orderGradient)" strokeWidth={2} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
 
-        {/* Volume Chart */}
+        {/* Volume Chart - Real Data */}
         <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5">
           <div className="flex items-center justify-between mb-5">
             <div>
               <h3 className="text-sm font-display font-semibold text-white">{t.dashboard.tradingVolume}</h3>
-              <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">{t.dashboard.last7daysUSDT}</p>
+              <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">
+                {t.dashboard.last7daysUSDT}
+                {chartLoading && <span className="ml-2 text-[oklch(0.45_0.02_260)]">Loading...</span>}
+              </p>
             </div>
             <Activity className="w-4 h-4 text-[oklch(0.5_0.02_260)]" />
           </div>
-          <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={mockChartData}>
+          <ResponsiveContainer width="100%" height={200}>
+            <BarChart data={displayChartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.22 0.035 260)" />
               <XAxis dataKey="date" tick={{ fill: "oklch(0.5 0.02 260)", fontSize: 10 }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fill: "oklch(0.5 0.02 260)", fontSize: 10 }} axisLine={false} tickLine={false} />
-              <Tooltip contentStyle={{ background: "oklch(0.14 0.025 260)", border: "1px solid oklch(0.25 0.04 260)", borderRadius: "8px", color: "white", fontSize: "12px" }} />
-              <Bar dataKey="amount" fill="oklch(0.55 0.22 25)" radius={[4, 4, 0, 0]} opacity={0.8} />
+              <Tooltip {...tooltipStyle} formatter={(value: number) => [`$${value.toLocaleString()}`, "거래량"]} />
+              <Bar dataKey="amount" name="거래량 (USDT)" fill="#f59e0b" radius={[4, 4, 0, 0]} opacity={0.85} />
             </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* Charts Row 2: Combined Line Chart + Live Feed */}
+      <div className="grid lg:grid-cols-3 gap-6">
+        {/* Combined Trend Chart */}
+        <div className="lg:col-span-2 bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h3 className="text-sm font-display font-semibold text-white flex items-center gap-2">
+                <PieChart className="w-4 h-4 text-[oklch(0.65_0.22_25)]" />
+                종합 트렌드 (7일)
+              </h3>
+              <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">사용자 · 주문 · 거래량 통합 추이</p>
+            </div>
+          </div>
+          <ResponsiveContainer width="100%" height={200}>
+            <LineChart data={displayChartData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.22 0.035 260)" />
+              <XAxis dataKey="date" tick={{ fill: "oklch(0.5 0.02 260)", fontSize: 10 }} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="left" tick={{ fill: "oklch(0.5 0.02 260)", fontSize: 10 }} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="right" orientation="right" tick={{ fill: "oklch(0.5 0.02 260)", fontSize: 10 }} axisLine={false} tickLine={false} />
+              <Tooltip {...tooltipStyle} />
+              <Legend wrapperStyle={{ fontSize: "11px", color: "oklch(0.6 0.02 260)" }} />
+              <Line yAxisId="left" type="monotone" dataKey="users" name="사용자" stroke="#a78bfa" strokeWidth={2} dot={{ fill: "#a78bfa", r: 3 }} />
+              <Line yAxisId="left" type="monotone" dataKey="orders" name="주문" stroke="#7dd3fc" strokeWidth={2} dot={{ fill: "#7dd3fc", r: 3 }} />
+              <Line yAxisId="right" type="monotone" dataKey="amount" name="거래량" stroke="#34d399" strokeWidth={2} dot={{ fill: "#34d399", r: 3 }} />
+            </LineChart>
           </ResponsiveContainer>
         </div>
 
@@ -234,7 +289,7 @@ export default function AdminDashboard() {
             </div>
             {connected && <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />}
           </div>
-          <div className="space-y-0 max-h-[180px] overflow-y-auto">
+          <div className="space-y-0 max-h-[200px] overflow-y-auto">
             {liveFeed.length === 0 ? (
               <div className="text-center py-8 text-[oklch(0.45_0.02_260)] text-sm">
                 {connected ? t.dashboard.waitingForEvents : "Connecting to live feed..."}

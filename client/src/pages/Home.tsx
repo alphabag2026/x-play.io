@@ -13,7 +13,7 @@ import {
   Menu, X, ExternalLink, CheckCircle, ArrowRight,
   Bot, Cpu, Activity, BarChart3, Lock, Star, ChevronDown,
   Gamepad2, Bitcoin, Target, Dice5, Sparkles, Brain,
-  ChevronUp, Coins, Trophy, Flame
+  ChevronUp, Coins, Trophy, Flame, Play, DollarSign, Eye
 } from "lucide-react";
 import { homeTranslations, homeLangOptions, type HomeLang } from "@/i18n/homeTranslations";
 import { toast } from "sonner";
@@ -21,6 +21,23 @@ import { useAccount } from "wagmi";
 import { WalletConnectModal, WalletStatus } from "@/components/WalletConnectModal";
 
 const XPLAY_LOGO = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/xplay-logo_cd3b128c.png";
+
+// ─── CDN Image URLs ─────────────────────────────────────────────────────────────
+const IMG_HERO_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/hero-bg_6c1cd530.jpg";
+const IMG_BOT_SPRINT = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/bot-sprint_c6c5f248.png";
+const IMG_BOT_VELOCITY = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/bot-velocity_7b041e04.png";
+const IMG_BOT_TURBO = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/bot-turbo_b4fc8735.png";
+const IMG_GAME_BANNER = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/game-banner_b8226198.jpg";
+const IMG_FUTURE_PRED = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/future-prediction_6b760464.jpg";
+const IMG_BITCOIN_HASH = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/bitcoin-hash_c3f4bc69.jpg";
+const IMG_SPORTS = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/sports-prediction_0286b3ca.jpg";
+const IMG_SLOTS = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/slots-game_5ecdf96b.jpg";
+const IMG_FEATURES_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/features-bg_4ac4553b.jpg";
+const IMG_REFERRAL = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/referral-banner_96764e38.jpg";
+const IMG_STATS_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/stats-bg_435dba53.jpg";
+const IMG_SECURITY = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/security-banner_389d45d6.jpg";
+const IMG_AI_BRAIN = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/ai-brain_477f2d31.png";
+const IMG_DASHBOARD = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/dashboard-preview_1e4af166.jpg";
 
 // ─── Smooth Scroll Helper ──────────────────────────────────────────────────────
 function scrollToSection(id: string) {
@@ -257,74 +274,95 @@ function HeroSection({ lang }: { lang: HomeLang }) {
 
   return (
     <section id="hero" className="relative min-h-screen flex items-center justify-center overflow-hidden pt-16">
-      {/* Background layers */}
-      <div className="absolute inset-0" style={{
-        background: "radial-gradient(ellipse 80% 60% at 50% 0%, #1a0a3e 0%, #080612 60%, #080612 100%)"
-      }} />
-      <div className="absolute inset-0 opacity-20" style={{
-        backgroundImage: "linear-gradient(#2a1f4e 1px, transparent 1px), linear-gradient(90deg, #2a1f4e 1px, transparent 1px)",
-        backgroundSize: "60px 60px"
-      }} />
+      {/* Hero background image */}
+      <div className="absolute inset-0">
+        <img src={IMG_HERO_BG} alt="" className="w-full h-full object-cover opacity-35" />
+        <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, #080612cc 0%, #080612aa 40%, #080612ee 80%, #080612 100%)" }} />
+      </div>
       {/* Glow orbs */}
       <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full blur-[120px] opacity-20" style={{ background: "#7c5cbf" }} />
       <div className="absolute top-1/3 right-1/4 w-80 h-80 rounded-full blur-[100px] opacity-15" style={{ background: "#4f8ef7" }} />
-      <div className="absolute bottom-1/4 left-1/2 w-64 h-64 rounded-full blur-[80px] opacity-10" style={{ background: "#00d4ff" }} />
       <FloatingParticles />
-
-      <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl text-center">
-        {/* Badge */}
-        <div className="inline-flex items-center gap-2 mb-8 px-5 py-2 rounded-full border text-sm font-medium"
-          style={{ borderColor: "#7c5cbf50", background: "#7c5cbf15", color: "#c4b0f0" }}>
-          <Sparkles className="w-4 h-4" />
-          {ht.badge}
+      <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
+        <div className="grid lg:grid-cols-2 gap-12 items-center">
+          {/* Left: Text content */}
+          <div className="text-left">
+            <div className="inline-flex items-center gap-2 mb-6 px-5 py-2 rounded-full border text-sm font-medium"
+              style={{ borderColor: "#7c5cbf50", background: "#7c5cbf15", color: "#c4b0f0" }}>
+              <Sparkles className="w-4 h-4" />{ht.badge}
+            </div>
+            <div className="flex items-center gap-3 mb-6">
+              <img src={XPLAY_LOGO} alt="XPlay" className="w-14 h-14 object-contain drop-shadow-[0_0_20px_#7c5cbf80]" />
+              <span className="font-black text-2xl" style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>XPlayBot</span>
+            </div>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold mb-6 leading-tight tracking-tight">
+              <span className="text-white">{ht.line1}</span>
+              <br />
+              <span style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa, #7c5cbf)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{ht.line2}</span>
+              <br />
+              <span className="text-white">{ht.line3}</span>
+            </h1>
+            <p className="text-lg max-w-xl mb-8 leading-relaxed" style={{ color: "#9080c0" }}>{ht.desc}</p>
+            <div className="flex flex-col sm:flex-row gap-3 mb-10">
+              <Button size="lg" onClick={() => scrollToSection("products")}
+                className="px-8 py-6 text-base font-semibold text-white border-0"
+                style={{ background: "linear-gradient(135deg, #7c5cbf, #4f8ef7)", boxShadow: "0 0 30px #7c5cbf50" }}>
+                <Bot className="w-5 h-5 mr-2" />
+                {lang === "ko" ? "AI 봇 시작하기" : lang === "zh" ? "开始AI机器人" : lang === "ja" ? "AIボットを始める" : "Start AI Bot"}
+              </Button>
+              <Button variant="outline" size="lg" onClick={() => scrollToSection("games")}
+                className="px-8 py-6 text-base border-[#3a2a6e] text-[#b8a8e8] hover:bg-[#7c5cbf]/10 hover:text-white hover:border-[#7c5cbf]">
+                <Gamepad2 className="w-5 h-5 mr-2" />
+                {lang === "ko" ? "게임 탐색" : lang === "zh" ? "探索游戏" : lang === "ja" ? "ゲームを探す" : "Explore Games"}
+              </Button>
+            </div>
+            {/* Live stats bar */}
+            <div className="flex items-center gap-6 flex-wrap">
+              {[
+                { icon: "users", label: lang === "ko" ? "활성 사용자" : "Active Users", value: "12,847" },
+                { icon: "dollar", label: lang === "ko" ? "총 수익 지급" : "Total Paid", value: "$4.2M" },
+                { icon: "activity", label: lang === "ko" ? "가동률" : "Uptime", value: "99.9%" },
+              ].map((stat) => (
+                <div key={stat.label} className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "#7c5cbf20", color: "#a78bfa" }}>
+                    {stat.icon === "users" ? <Users className="w-4 h-4" /> : stat.icon === "dollar" ? <DollarSign className="w-4 h-4" /> : <Activity className="w-4 h-4" />}
+                  </div>
+                  <div>
+                    <div className="text-white font-bold text-sm">{stat.value}</div>
+                    <div className="text-xs" style={{ color: "#6050a0" }}>{stat.label}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          {/* Right: Dashboard preview image */}
+          <div className="hidden lg:block relative">
+            <div className="relative rounded-2xl overflow-hidden border border-[#3a2a6e] shadow-[0_0_60px_#7c5cbf30]">
+              <img src={IMG_DASHBOARD} alt="Dashboard Preview" className="w-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#080612] via-transparent to-transparent" />
+            </div>
+            <div className="absolute -top-4 -right-4 px-4 py-2 rounded-xl border text-sm font-bold text-white"
+              style={{ background: "linear-gradient(135deg, #7c5cbf, #4f8ef7)", borderColor: "#7c5cbf50" }}>
+              🔥 {lang === "ko" ? "실시간 운영중" : "Live Now"}
+            </div>
+            <div className="absolute -bottom-4 -left-4 px-4 py-3 rounded-xl border"
+              style={{ background: "#12091f", borderColor: "#3a2a6e" }}>
+              <div className="text-green-400 font-bold text-lg">+1.2% / {lang === "ko" ? "일" : "day"}</div>
+              <div className="text-xs" style={{ color: "#6050a0" }}>{lang === "ko" ? "터보봇 수익률" : "Turbo Bot ROI"}</div>
+            </div>
+          </div>
         </div>
-
-        {/* XPlay Logo */}
-        <div className="flex items-center justify-center gap-4 mb-8">
-          <img src={XPLAY_LOGO} alt="XPlay" className="w-20 h-20 object-contain drop-shadow-[0_0_30px_#7c5cbf80]" />
-        </div>
-
-        {/* Headline */}
-        <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold mb-6 leading-tight tracking-tight">
-          <span className="text-white">{ht.line1}</span>
-          <br />
-          <span style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa, #7c5cbf)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
-            {ht.line2}
-          </span>
-          <br />
-          <span className="text-white">{ht.line3}</span>
-        </h1>
-
-        <p className="text-lg sm:text-xl max-w-3xl mx-auto mb-10 leading-relaxed" style={{ color: "#9080c0" }}>
-          {ht.desc}
-        </p>
-
-        {/* CTA Buttons */}
-        <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-16">
-          <Button size="lg" onClick={() => scrollToSection("products")}
-            className="px-8 py-6 text-base font-semibold text-white border-0"
-            style={{ background: "linear-gradient(135deg, #7c5cbf, #4f8ef7)", boxShadow: "0 0 30px #7c5cbf50" }}>
-            <Bot className="w-5 h-5 mr-2" />
-            {lang === "ko" ? "AI 봇 시작하기" : lang === "zh" ? "开始AI机器人" : lang === "ja" ? "AIボットを始める" : "Start AI Bot"}
-          </Button>
-          <Button variant="outline" size="lg" onClick={() => scrollToSection("games")}
-            className="px-8 py-6 text-base border-[#3a2a6e] text-[#b8a8e8] hover:bg-[#7c5cbf]/10 hover:text-white hover:border-[#7c5cbf]">
-            <Gamepad2 className="w-5 h-5 mr-2" />
-            {lang === "ko" ? "게임 탐색" : lang === "zh" ? "探索游戏" : lang === "ja" ? "ゲームを探す" : "Explore Games"}
-          </Button>
-        </div>
-
-        {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
+        {/* Stats row */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mt-16">
           {[
-            { label: t.stats.totalUsers, value: 467, suffix: "+" },
-            { label: t.stats.totalVolume, value: 104327, prefix: "$", suffix: "" },
-            { label: t.stats.dailyRoi, value: 1.5, suffix: "%" },
-            { label: t.stats.countries, value: 12, suffix: "+" },
+            { label: t.stats.totalUsers, value: 12847, suffix: "+" },
+            { label: t.stats.totalVolume, value: 42, prefix: "$", suffix: "M+" },
+            { label: t.stats.dailyRoi, value: 1.2, suffix: "%" },
+            { label: t.stats.countries, value: 48, suffix: "+" },
           ].map((stat) => (
-            <div key={stat.label} className="rounded-xl p-4 backdrop-blur-sm border"
+            <div key={stat.label} className="rounded-xl p-4 border text-center"
               style={{ background: "#12091f80", borderColor: "#2a1f4e" }}>
-              <div className="text-2xl sm:text-3xl font-bold mb-1"
+              <div className="text-2xl font-bold mb-1"
                 style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
                 <AnimatedCounter end={stat.value} suffix={stat.suffix} prefix={stat.prefix || ""} />
               </div>
@@ -333,16 +371,10 @@ function HeroSection({ lang }: { lang: HomeLang }) {
           ))}
         </div>
       </div>
-
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 animate-bounce">
-        <div className="w-px h-8 bg-gradient-to-b from-[#7c5cbf] to-transparent" />
-        <div className="w-2 h-2 rounded-full bg-[#7c5cbf]" />
-      </div>
     </section>
   );
 }
-
-// ─── Profit Flow Section (AI봇 → 게임 수익 극대화 구조) ───────────────────────
+// ─── Profit Flow Sectionn (AI봇 → 게임 수익 극대화 구조) ───────────────────────
 function ProfitFlowSection({ lang }: { lang: HomeLang }) {
   const texts = {
     ko: {
@@ -390,7 +422,10 @@ function ProfitFlowSection({ lang }: { lang: HomeLang }) {
 
   return (
     <section className="py-24 relative overflow-hidden">
-      <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, #080612 0%, #0e0820 50%, #080612 100%)" }} />
+      <div className="absolute inset-0">
+        <img src={IMG_GAME_BANNER} alt="" className="w-full h-full object-cover opacity-10" />
+        <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, #080612 0%, #0e0820 50%, #080612 100%)" }} />
+      </div>
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[400px] rounded-full blur-[150px] opacity-10" style={{ background: "#7c5cbf" }} />
 
       <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
@@ -420,6 +455,21 @@ function ProfitFlowSection({ lang }: { lang: HomeLang }) {
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-xs font-bold text-white"
                   style={{ background: "linear-gradient(135deg, #7c5cbf, #4f8ef7)" }}>
                   {lang === "ko" ? "핵심" : lang === "zh" ? "核心" : lang === "ja" ? "コア" : "CORE"}
+                </div>
+              )}
+              {i === 0 && (
+                <div className="w-full h-24 rounded-xl overflow-hidden mb-4 border border-[#7c5cbf30]">
+                  <img src={IMG_AI_BRAIN} alt="AI" className="w-full h-full object-cover opacity-80" />
+                </div>
+              )}
+              {i === 1 && (
+                <div className="w-full h-24 rounded-xl overflow-hidden mb-4 border border-[#4f8ef730]">
+                  <img src={IMG_SLOTS} alt="Games" className="w-full h-full object-cover opacity-80" />
+                </div>
+              )}
+              {i === 2 && (
+                <div className="w-full h-24 rounded-xl overflow-hidden mb-4 border border-[#34d39930]">
+                  <img src={IMG_STATS_BG} alt="Stats" className="w-full h-full object-cover opacity-80" />
                 </div>
               )}
               <div className="text-4xl mb-4">{step.icon}</div>
@@ -454,6 +504,7 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
   const products = [
     {
       id: "sprint", name: "Sprint Bot", nameKo: "스프린트 봇",
+      image: IMG_BOT_SPRINT,
       icon: <Zap className="w-8 h-8" />,
       badge: t.popular,
       minAmount: "100", maxAmount: "999",
@@ -467,6 +518,7 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
     },
     {
       id: "velocity", name: "Velocity Bot", nameKo: "벨로시티 봇",
+      image: IMG_BOT_VELOCITY,
       icon: <Cpu className="w-8 h-8" />,
       badge: t.premium,
       minAmount: "1,000", maxAmount: "4,999",
@@ -480,6 +532,7 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
     },
     {
       id: "turbo", name: "Turbo Bot", nameKo: "터보 봇",
+      image: IMG_BOT_TURBO,
       icon: <Flame className="w-8 h-8" />,
       badge: lang === "ko" ? "VIP" : "VIP",
       minAmount: "5,000", maxAmount: "50,000",
@@ -516,15 +569,23 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
         <div className="grid md:grid-cols-3 gap-6">
           {products.map((product) => (
             <div key={product.id}
-              className={`relative bg-gradient-to-br ${product.gradient} border ${product.border} ${product.glow} rounded-2xl p-8 transition-all duration-300 hover:-translate-y-1`}>
-              <div className="flex items-start justify-between mb-6">
-                <div className="p-3 rounded-xl border" style={{ color: product.accentColor, background: `${product.accentColor}15`, borderColor: `${product.accentColor}30` }}>
+              className={`relative bg-gradient-to-br ${product.gradient} border ${product.border} ${product.glow} rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1`}>
+              {/* Bot image header */}
+              <div className="relative h-40 overflow-hidden">
+                <img src={product.image} alt={product.name} className="w-full h-full object-cover opacity-80" />
+                <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#0d1228]" />
+                <span className={`absolute top-3 right-3 px-3 py-1 rounded-full text-xs font-medium border ${product.badgeStyle}`}>{product.badge}</span>
+              </div>
+              <div className="p-8">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 rounded-xl border" style={{ color: product.accentColor, background: `${product.accentColor}15`, borderColor: `${product.accentColor}30` }}>
                   {product.icon}
                 </div>
-                <span className={`px-3 py-1 rounded-full text-xs font-medium border ${product.badgeStyle}`}>{product.badge}</span>
+                <div>
+                  <h3 className="text-xl font-bold text-white">{product.name}</h3>
+                  <p className="text-xs" style={{ color: "#6050a0" }}>{product.nameKo}</p>
+                </div>
               </div>
-              <h3 className="text-2xl font-bold text-white mb-1">{product.name}</h3>
-              <p className="text-sm mb-6" style={{ color: "#6050a0" }}>{product.nameKo}</p>
               <div className="grid grid-cols-3 gap-3 mb-6 p-4 rounded-xl border" style={{ background: "#08061280", borderColor: "#2a1f4e" }}>
                 <div className="text-center">
                   <div className="text-xl font-bold" style={{ color: product.accentColor }}>{product.dailyRoi}</div>
@@ -555,6 +616,7 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
                 style={{ background: `linear-gradient(135deg, ${product.accentColor}80, ${product.accentColor}40)`, border: `1px solid ${product.accentColor}40` }}>
                 {t.getStarted} <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
+              </div>
             </div>
           ))}
         </div>
@@ -574,9 +636,9 @@ function GamesSection({ lang }: { lang: HomeLang }) {
       comingSoon: "출시 예정",
       live: "라이브",
       games: [
-        { icon: <Target className="w-8 h-8" />, name: "미래예측 게임", desc: "암호화폐 가격 방향을 예측하여 수익 창출. AI 봇 수익으로 베팅하면 수익이 배가됩니다.", tag: "라이브", color: "#a78bfa" },
-        { icon: <Bitcoin className="w-8 h-8" />, name: "비트코인 해시 게임", desc: "비트코인 블록 해시값을 기반으로 한 공정한 게임. 완전 투명하고 조작 불가능한 결과.", tag: "라이브", color: "#f59e0b" },
-        { icon: <Dice5 className="w-8 h-8" />, name: "크립토 슬롯", desc: "블록체인 기반 슬롯머신. 스마트 컨트랙트로 완전 공정한 결과를 보장합니다.", tag: "출시 예정", color: "#34d399" },
+        { icon: <Target className="w-8 h-8" />, name: "미래예측 게임", desc: "암호화폐 가격 방향을 예측하여 수익 창출. AI 봇 수익으로 베팅하면 수익이 배가됩니다.", tag: "라이브", color: "#a78bfa", image: IMG_FUTURE_PRED },
+        { icon: <Bitcoin className="w-8 h-8" />, name: "비트코인 해시 게임", desc: "비트코인 블록 해시값을 기반으로 한 공정한 게임. 완전 투명하고 조작 불가능한 결과.", tag: "라이브", color: "#f59e0b", image: IMG_BITCOIN_HASH },
+        { icon: <Dice5 className="w-8 h-8" />, name: "크립토 슬롯", desc: "블록체인 기반 슬롯머신. 스마트 컨트랙트로 완전 공정한 결과를 보장합니다.", tag: "출시 예정", color: "#34d399", image: IMG_SLOTS },
         { icon: <Trophy className="w-8 h-8" />, name: "토너먼트", desc: "전 세계 플레이어와 경쟁하는 주간 토너먼트. 상위 입상자에게 특별 보너스 지급.", tag: "출시 예정", color: "#fb923c" },
         { icon: <Coins className="w-8 h-8" />, name: "스테이킹 게임", desc: "XPlay 토큰을 스테이킹하고 게임 수익의 일부를 자동으로 배분받는 패시브 수익 게임.", tag: "출시 예정", color: "#7dd3fc" },
         { icon: <Brain className="w-8 h-8" />, name: "AI 대전", desc: "AI와 1:1 전략 대결. AI의 패턴을 분석하고 예측하여 수익을 획득하는 고급 게임.", tag: "출시 예정", color: "#c084fc" },
@@ -590,9 +652,9 @@ function GamesSection({ lang }: { lang: HomeLang }) {
       comingSoon: "Coming Soon",
       live: "Live",
       games: [
-        { icon: <Target className="w-8 h-8" />, name: "Prediction Game", desc: "Predict crypto price directions to earn. Bet with bot profits to double your gains.", tag: "Live", color: "#a78bfa" },
-        { icon: <Bitcoin className="w-8 h-8" />, name: "Bitcoin Hash Game", desc: "Fair game based on Bitcoin block hash values. Fully transparent and manipulation-proof results.", tag: "Live", color: "#f59e0b" },
-        { icon: <Dice5 className="w-8 h-8" />, name: "Crypto Slots", desc: "Blockchain-based slot machine. Smart contracts guarantee completely fair outcomes.", tag: "Coming Soon", color: "#34d399" },
+        { icon: <Target className="w-8 h-8" />, name: "Prediction Game", desc: "Predict crypto price directions to earn. Bet with bot profits to double your gains.", tag: "Live", color: "#a78bfa", image: IMG_FUTURE_PRED },
+        { icon: <Bitcoin className="w-8 h-8" />, name: "Bitcoin Hash Game", desc: "Fair game based on Bitcoin block hash values. Fully transparent and manipulation-proof results.", tag: "Live", color: "#f59e0b", image: IMG_BITCOIN_HASH },
+        { icon: <Dice5 className="w-8 h-8" />, name: "Crypto Slots", desc: "Blockchain-based slot machine. Smart contracts guarantee completely fair outcomes.", tag: "Coming Soon", color: "#34d399", image: IMG_SLOTS },
         { icon: <Trophy className="w-8 h-8" />, name: "Tournament", desc: "Weekly tournaments competing with players worldwide. Special bonuses for top finishers.", tag: "Coming Soon", color: "#fb923c" },
         { icon: <Coins className="w-8 h-8" />, name: "Staking Game", desc: "Stake XPlay tokens and automatically receive a portion of game profits as passive income.", tag: "Coming Soon", color: "#7dd3fc" },
         { icon: <Brain className="w-8 h-8" />, name: "AI Battle", desc: "1v1 strategic battle against AI. Analyze and predict AI patterns to win advanced game rewards.", tag: "Coming Soon", color: "#c084fc" },
@@ -606,9 +668,9 @@ function GamesSection({ lang }: { lang: HomeLang }) {
       comingSoon: "即将推出",
       live: "上线",
       games: [
-        { icon: <Target className="w-8 h-8" />, name: "预测游戏", desc: "预测加密货币价格方向以获取收益。用机器人收益下注，收益翻倍。", tag: "上线", color: "#a78bfa" },
-        { icon: <Bitcoin className="w-8 h-8" />, name: "比特币哈希游戏", desc: "基于比特币区块哈希值的公平游戏。完全透明，无法操纵的结果。", tag: "上线", color: "#f59e0b" },
-        { icon: <Dice5 className="w-8 h-8" />, name: "加密老虎机", desc: "基于区块链的老虎机。智能合约保证完全公平的结果。", tag: "即将推出", color: "#34d399" },
+        { icon: <Target className="w-8 h-8" />, name: "预测游戏", desc: "预测加密货币价格方向以获取收益。用机器人收益下注，收益翻倍。", tag: "上线", color: "#a78bfa", image: IMG_FUTURE_PRED },
+        { icon: <Bitcoin className="w-8 h-8" />, name: "比特币哈希游戏", desc: "基于比特币区块哈希值的公平游戏。完全透明，无法操纵的结果。", tag: "上线", color: "#f59e0b", image: IMG_BITCOIN_HASH },
+        { icon: <Dice5 className="w-8 h-8" />, name: "加密老虎机", desc: "基于区块链的老虎机。智能合约保证完全公平的结果。", tag: "即将推出", color: "#34d399", image: IMG_SLOTS },
         { icon: <Trophy className="w-8 h-8" />, name: "锦标赛", desc: "与全球玩家竞争的每周锦标赛。为前几名颁发特别奖励。", tag: "即将推出", color: "#fb923c" },
         { icon: <Coins className="w-8 h-8" />, name: "质押游戏", desc: "质押XPlay代币并自动获得游戏收益的一部分作为被动收入。", tag: "即将推出", color: "#7dd3fc" },
         { icon: <Brain className="w-8 h-8" />, name: "AI对战", desc: "与AI进行1v1策略对决。分析并预测AI模式以赢取高级游戏奖励。", tag: "即将推出", color: "#c084fc" },
@@ -622,9 +684,9 @@ function GamesSection({ lang }: { lang: HomeLang }) {
       comingSoon: "近日公開",
       live: "ライブ",
       games: [
-        { icon: <Target className="w-8 h-8" />, name: "未来予測ゲーム", desc: "暗号通貨の価格方向を予測して収益を獲得。ボット収益でベットすると収益が倍増します。", tag: "ライブ", color: "#a78bfa" },
-        { icon: <Bitcoin className="w-8 h-8" />, name: "ビットコインハッシュゲーム", desc: "ビットコインブロックハッシュ値に基づく公正なゲーム。完全透明で操作不可能な結果。", tag: "ライブ", color: "#f59e0b" },
-        { icon: <Dice5 className="w-8 h-8" />, name: "クリプトスロット", desc: "ブロックチェーンベースのスロットマシン。スマートコントラクトで完全公正な結果を保証。", tag: "近日公開", color: "#34d399" },
+        { icon: <Target className="w-8 h-8" />, name: "未来予測ゲーム", desc: "暗号通貨の価格方向を予測して収益を獲得。ボット収益でベットすると収益が倍増します。", tag: "ライブ", color: "#a78bfa", image: IMG_FUTURE_PRED },
+        { icon: <Bitcoin className="w-8 h-8" />, name: "ビットコインハッシュゲーム", desc: "ビットコインブロックハッシュ値に基づく公正なゲーム。完全透明で操作不可能な結果。", tag: "ライブ", color: "#f59e0b", image: IMG_BITCOIN_HASH },
+        { icon: <Dice5 className="w-8 h-8" />, name: "クリプトスロット", desc: "ブロックチェーンベースのスロットマシン。スマートコントラクトで完全公正な結果を保証。", tag: "近日公開", color: "#34d399", image: IMG_SLOTS },
         { icon: <Trophy className="w-8 h-8" />, name: "トーナメント", desc: "世界中のプレイヤーと競う週次トーナメント。上位入賞者に特別ボーナスを進呈。", tag: "近日公開", color: "#fb923c" },
         { icon: <Coins className="w-8 h-8" />, name: "ステーキングゲーム", desc: "XPlayトークンをステーキングしてゲーム収益の一部を自動的に受け取るパッシブ収益ゲーム。", tag: "近日公開", color: "#7dd3fc" },
         { icon: <Brain className="w-8 h-8" />, name: "AIバトル", desc: "AIとの1v1戦略対決。AIのパターンを分析・予測して高度なゲーム報酬を獲得。", tag: "近日公開", color: "#c084fc" },
@@ -659,13 +721,25 @@ function GamesSection({ lang }: { lang: HomeLang }) {
               style={{ background: "#12091f", borderColor: "#2a1f4e" }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = `${game.color}60`; (e.currentTarget as HTMLElement).style.boxShadow = `0 0 30px ${game.color}20`; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "#2a1f4e"; (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}>
+              {/* Game image */}
+              {game.image && (
+                <div className="relative h-32 -mx-6 -mt-6 mb-4 overflow-hidden rounded-t-2xl">
+                  <img src={game.image} alt={game.name} className="w-full h-full object-cover opacity-70" />
+                  <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#12091f]" />
+                  <span className={`absolute top-2 right-2 px-2.5 py-1 rounded-full text-xs font-medium border ${game.tag === tx.live || game.tag === "Live" || game.tag === "上线" || game.tag === "ライブ" ? "text-green-400 bg-green-400/10 border-green-400/30" : "text-[#9080c0] bg-[#2a1f4e]/50 border-[#3a2a6e]"}`}>
+                    {game.tag}
+                  </span>
+                </div>
+              )}
               <div className="flex items-start justify-between mb-4">
                 <div className="p-3 rounded-xl border" style={{ color: game.color, background: `${game.color}15`, borderColor: `${game.color}30` }}>
                   {game.icon}
                 </div>
-                <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${game.tag === tx.live || game.tag === "Live" || game.tag === "上线" || game.tag === "ライブ" ? "text-green-400 bg-green-400/10 border-green-400/30" : "text-[#9080c0] bg-[#2a1f4e]/50 border-[#3a2a6e]"}`}>
-                  {game.tag}
-                </span>
+                {!game.image && (
+                  <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${game.tag === tx.live || game.tag === "Live" || game.tag === "上线" || game.tag === "ライブ" ? "text-green-400 bg-green-400/10 border-green-400/30" : "text-[#9080c0] bg-[#2a1f4e]/50 border-[#3a2a6e]"}`}>
+                    {game.tag}
+                  </span>
+                )}
               </div>
               <h3 className="text-lg font-bold text-white mb-2">{game.name}</h3>
               <p className="text-sm leading-relaxed" style={{ color: "#7060a8" }}>{game.desc}</p>
@@ -692,7 +766,10 @@ function FeaturesSection({ lang }: { lang: HomeLang }) {
 
   return (
     <section id="features" className="py-24 relative">
-      <div className="absolute inset-0" style={{ background: "#0e0820" }} />
+      <div className="absolute inset-0">
+        <img src={IMG_FEATURES_BG} alt="" className="w-full h-full object-cover opacity-15" />
+        <div className="absolute inset-0" style={{ background: "#0e0820cc" }} />
+      </div>
       <div className="relative container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
         <div className="text-center mb-16">
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
@@ -750,7 +827,11 @@ function LiveFeedSection({ lang }: { lang: HomeLang }) {
 
   return (
     <section className="py-24 relative overflow-hidden">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
+      <div className="absolute inset-0">
+        <img src={IMG_STATS_BG} alt="" className="w-full h-full object-cover opacity-8" />
+        <div className="absolute inset-0" style={{ background: "#080612e8" }} />
+      </div>
+      <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
         <div className="flex items-center justify-between mb-8">
           <div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white">
@@ -791,7 +872,10 @@ function FAQSection({ lang }: { lang: HomeLang }) {
   const t = homeTranslations[lang].faq;
   return (
     <section id="faq" className="py-24 relative">
-      <div className="absolute inset-0" style={{ background: "#0a0618" }} />
+      <div className="absolute inset-0">
+        <img src={IMG_SECURITY} alt="" className="w-full h-full object-cover opacity-8" />
+        <div className="absolute inset-0" style={{ background: "#0a0618e8" }} />
+      </div>
       <div className="relative container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
         <div className="text-center mb-16">
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
