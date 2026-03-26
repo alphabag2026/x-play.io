@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
 import { useLocation } from "wouter";
+import { Copy, Share2, Users, Gift } from "lucide-react";
 
 const WALLET_TOKEN_KEY = "xplaybot_wallet_token";
 
@@ -217,9 +218,21 @@ export default function UserDashboard() {
                   <span className="text-gray-500">레벨</span>
                   <Badge className="bg-red-900/50 text-red-300 text-xs">Lv.{profile?.level ?? 0}</Badge>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between items-center">
                   <span className="text-gray-500">초대코드</span>
-                  <span className="text-yellow-400 font-mono text-xs">{profile?.inviteCode}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-yellow-400 font-mono text-xs">{profile?.inviteCode}</span>
+                    <button
+                      onClick={() => {
+                        const inviteUrl = `${window.location.origin}/#/?ref=${profile?.inviteCode}`;
+                        navigator.clipboard.writeText(inviteUrl).then(() => toast.success("초대 링크 복사 완료!"));
+                      }}
+                      className="text-gray-500 hover:text-yellow-400 transition-colors p-0.5 rounded"
+                      title="초대 링크 복사"
+                    >
+                      <Copy className="w-3 h-3" />
+                    </button>
+                  </div>
                 </div>
               </div>
             </CardContent>
@@ -261,6 +274,57 @@ export default function UserDashboard() {
             </Card>
           </div>
         </div>
+
+        {/* Referral Section */}
+        <Card className="bg-gradient-to-br from-[#1a0a3e] to-[#0d1228] border-[#7c5cbf]/40">
+          <CardContent className="py-6">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-xl bg-[#7c5cbf]/20 border border-[#7c5cbf]/40 flex items-center justify-center">
+                  <Gift className="w-6 h-6 text-[#a78bfa]" />
+                </div>
+                <div>
+                  <h3 className="text-white font-bold text-base">친구 초대하고 보너스 받기</h3>
+                  <p className="text-[#9080c0] text-sm mt-0.5">친구가 봇을 구독하면 수익의 5%를 추천 보너스로 받습니다</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="flex-1 sm:w-64 bg-[#08061280] border border-[#2a1f4e] rounded-lg px-3 py-2">
+                  <p className="text-[#6050a0] text-xs mb-0.5">내 초대 링크</p>
+                  <p className="text-yellow-400 font-mono text-xs truncate">
+                    {window.location.origin}/#/?ref={profile?.inviteCode}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const inviteUrl = `${window.location.origin}/#/?ref=${profile?.inviteCode}`;
+                    navigator.clipboard.writeText(inviteUrl).then(() => toast.success("✅ 초대 링크가 복사되었습니다!"));
+                  }}
+                  className="bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] text-white border-0 shrink-0"
+                >
+                  <Copy className="w-4 h-4 mr-1.5" />복사
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const inviteUrl = `${window.location.origin}/#/?ref=${profile?.inviteCode}`;
+                    const text = `XPlay AI 봇으로 수익을 창출하세요! 🤖\n내 초대 링크: ${inviteUrl}`;
+                    if (navigator.share) {
+                      navigator.share({ title: 'XPlay 초대', text, url: inviteUrl });
+                    } else {
+                      window.open(`https://t.me/share/url?url=${encodeURIComponent(inviteUrl)}&text=${encodeURIComponent(text)}`, '_blank');
+                    }
+                  }}
+                  className="border-[#3a2a6e] text-[#b8a8e8] hover:bg-[#7c5cbf]/10 shrink-0"
+                >
+                  <Share2 className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Bot Products */}
         <div>

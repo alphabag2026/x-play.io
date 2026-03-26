@@ -11,19 +11,21 @@ import {
 import {
   Zap, Shield, TrendingUp, Users, Globe, ChevronRight,
   Menu, X, ExternalLink, CheckCircle, ArrowRight,
-  Bot, Cpu, Activity, BarChart3, Lock, Star, ChevronDown
+  Bot, Cpu, Activity, BarChart3, Lock, Star, ChevronDown,
+  Gamepad2, Bitcoin, Target, Dice5, Sparkles, Brain,
+  ChevronUp, Coins, Trophy, Flame
 } from "lucide-react";
 import { homeTranslations, homeLangOptions, type HomeLang } from "@/i18n/homeTranslations";
 import { toast } from "sonner";
 import { useAccount } from "wagmi";
 import { WalletConnectModal, WalletStatus } from "@/components/WalletConnectModal";
 
+const XPLAY_LOGO = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/xplay-logo_cd3b128c.png";
+
 // ─── Smooth Scroll Helper ──────────────────────────────────────────────────────
 function scrollToSection(id: string) {
   const el = document.getElementById(id);
-  if (el) {
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 // ─── Language Hook ─────────────────────────────────────────────────────────────
@@ -32,12 +34,7 @@ function useHomeLang() {
     const saved = localStorage.getItem("xplaybot-lang") as HomeLang | null;
     return saved && ["en", "ko", "zh", "ja"].includes(saved) ? saved : "ko";
   });
-
-  const setLang = (l: HomeLang) => {
-    localStorage.setItem("xplaybot-lang", l);
-    setLangState(l);
-  };
-
+  const setLang = (l: HomeLang) => { localStorage.setItem("xplaybot-lang", l); setLangState(l); };
   const t = homeTranslations[lang];
   return { lang, setLang, t };
 }
@@ -47,39 +44,24 @@ function LangSwitcher({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const current = homeLangOptions.find((o) => o.code === lang)!;
-
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
+    const handler = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
-
   return (
     <div ref={ref} className="relative">
-      <button
-        onClick={() => setOpen(!open)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[oklch(0.35_0.1_25)] text-[oklch(0.8_0.02_260)] hover:border-[oklch(0.55_0.22_25)] hover:text-white transition-all text-sm"
-      >
+      <button onClick={() => setOpen(!open)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#3a2a6e] text-[#b8a8e8] hover:border-[#7c5cbf] hover:text-white transition-all text-sm">
         <span>{current.flag}</span>
         <span className="hidden sm:inline">{current.label}</span>
         <ChevronDown className="w-3 h-3 opacity-60" />
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-36 bg-[oklch(0.12_0.022_260)] border border-[oklch(0.25_0.035_260)] rounded-xl shadow-2xl z-50 overflow-hidden">
+        <div className="absolute right-0 top-full mt-2 w-36 bg-[#0d0a1a] border border-[#2a1f4e] rounded-xl shadow-2xl z-50 overflow-hidden">
           {homeLangOptions.map((opt) => (
-            <button
-              key={opt.code}
-              onClick={() => { setLang(opt.code); setOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-sm transition-colors ${
-                lang === opt.code
-                  ? "bg-[oklch(0.55_0.22_25/0.2)] text-white"
-                  : "text-[oklch(0.7_0.02_260)] hover:bg-[oklch(0.18_0.025_260)] hover:text-white"
-              }`}
-            >
-              <span className="text-base">{opt.flag}</span>
-              <span>{opt.label}</span>
+            <button key={opt.code} onClick={() => { setLang(opt.code); setOpen(false); }}
+              className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-sm transition-colors ${lang === opt.code ? "bg-[#7c5cbf]/20 text-white" : "text-[#9080c0] hover:bg-[#1a1230] hover:text-white"}`}>
+              <span className="text-base">{opt.flag}</span><span>{opt.label}</span>
             </button>
           ))}
         </div>
@@ -105,6 +87,7 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
 
   const navItems = [
     { key: "products", label: t.products },
+    { key: "games", label: lang === "ko" ? "게임" : lang === "zh" ? "游戏" : lang === "ja" ? "ゲーム" : "Games" },
     { key: "features", label: t.features },
     { key: "faq", label: t.faq },
     { key: "guide", label: t.guide },
@@ -118,27 +101,20 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
 
   return (
     <>
-    <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-      scrolled ? "bg-[oklch(0.08_0.015_260/0.95)] backdrop-blur-xl border-b border-[oklch(0.22_0.035_260)]" : "bg-transparent"
-    }`}>
+    <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? "bg-[#080612]/95 backdrop-blur-xl border-b border-[#2a1f4e]" : "bg-transparent"}`}>
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
         <div className="flex items-center justify-between h-16">
-          {/* Logo */}
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-500 to-red-700 flex items-center justify-center glow-red">
-              <Zap className="w-5 h-5 text-white" />
-            </div>
-            <span className="font-display text-xl font-bold text-gradient-red">XPlayBot</span>
+          {/* XPlay Logo */}
+          <div className="flex items-center gap-2 cursor-pointer" onClick={() => scrollToSection("hero")}>
+            <img src={XPLAY_LOGO} alt="XPlay" className="w-9 h-9 object-contain" />
+            <span className="font-bold text-xl bg-gradient-to-r from-[#7dd3fc] via-[#a78bfa] to-[#7c5cbf] bg-clip-text text-transparent">XPlay</span>
           </div>
 
           {/* Desktop Menu */}
-          <div className="hidden md:flex items-center gap-8">
+          <div className="hidden md:flex items-center gap-7">
             {navItems.map((item) => (
-              <button
-                key={item.key}
-                onClick={(e) => handleNavClick(e, item.key)}
-                className="text-sm text-[oklch(0.7_0.02_260)] hover:text-white transition-colors duration-200 bg-transparent border-0 cursor-pointer"
-              >
+              <button key={item.key} onClick={(e) => handleNavClick(e, item.key)}
+                className="text-sm text-[#9080c0] hover:text-white transition-colors duration-200 bg-transparent border-0 cursor-pointer">
                 {item.label}
               </button>
             ))}
@@ -147,71 +123,41 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
           {/* CTA Buttons */}
           <div className="hidden md:flex items-center gap-3">
             <LangSwitcher lang={lang} setLang={setLang} />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate("/admin/login")}
-              className="border-[oklch(0.35_0.1_25)] text-[oklch(0.8_0.02_260)] hover:bg-[oklch(0.55_0.22_25/0.1)] hover:text-white hover:border-[oklch(0.55_0.22_25)]"
-            >
+            <Button variant="outline" size="sm" onClick={() => navigate("/admin/login")}
+              className="border-[#3a2a6e] text-[#b8a8e8] hover:bg-[#7c5cbf]/10 hover:text-white hover:border-[#7c5cbf]">
               {t.admin}
             </Button>
-            {isConnected ? (
-              <WalletStatus />
-            ) : (
-              <Button
-                size="sm"
-                onClick={() => setWalletModalOpen(true)}
-                className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-0 glow-red"
-              >
+            {isConnected ? <WalletStatus /> : (
+              <Button size="sm" onClick={() => setWalletModalOpen(true)}
+                className="bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] hover:from-[#9b7fd4] hover:to-[#6ba3f9] text-white border-0 shadow-[0_0_20px_#7c5cbf50]">
                 {t.connectWallet}
               </Button>
             )}
           </div>
 
-          {/* Mobile Menu Toggle */}
-          <button
-            className="md:hidden text-white p-2"
-            onClick={() => setIsOpen(!isOpen)}
-          >
+          {/* Mobile Toggle */}
+          <button className="md:hidden text-white p-2" onClick={() => setIsOpen(!isOpen)}>
             {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
         </div>
 
         {/* Mobile Menu */}
         {isOpen && (
-          <div className="md:hidden py-4 border-t border-[oklch(0.22_0.035_260)]">
+          <div className="md:hidden py-4 border-t border-[#2a1f4e]">
             <div className="flex flex-col gap-4">
               {navItems.map((item) => (
-                <button
-                  key={item.key}
-                  onClick={(e) => handleNavClick(e, item.key)}
-                  className="text-sm text-[oklch(0.7_0.02_260)] hover:text-white px-2 bg-transparent border-0 cursor-pointer text-left"
-                >
+                <button key={item.key} onClick={(e) => handleNavClick(e, item.key)}
+                  className="text-sm text-[#9080c0] hover:text-white px-2 bg-transparent border-0 cursor-pointer text-left">
                   {item.label}
                 </button>
               ))}
               <div className="flex flex-col gap-2 pt-2">
-                <div className="px-2">
-                  <LangSwitcher lang={lang} setLang={setLang} />
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => { navigate("/admin/login"); setIsOpen(false); }}
-                  className="w-full border-[oklch(0.35_0.1_25)] text-[oklch(0.8_0.02_260)]"
-                >
-                  {t.adminLogin}
-                </Button>
-                {isConnected ? (
-                  <div className="px-2">
-                    <WalletStatus onDisconnect={() => setIsOpen(false)} />
-                  </div>
-                ) : (
-                  <Button
-                    size="sm"
-                    onClick={() => { setWalletModalOpen(true); setIsOpen(false); }}
-                    className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white border-0"
-                  >
+                <div className="px-2"><LangSwitcher lang={lang} setLang={setLang} /></div>
+                <Button variant="outline" size="sm" onClick={() => { navigate("/admin/login"); setIsOpen(false); }}
+                  className="w-full border-[#3a2a6e] text-[#b8a8e8]">{t.adminLogin}</Button>
+                {isConnected ? <div className="px-2"><WalletStatus onDisconnect={() => setIsOpen(false)} /></div> : (
+                  <Button size="sm" onClick={() => { setWalletModalOpen(true); setIsOpen(false); }}
+                    className="w-full bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] text-white border-0">
                     {t.connectWallet}
                   </Button>
                 )}
@@ -231,107 +177,271 @@ function AnimatedCounter({ end, suffix = "", prefix = "" }: { end: number; suffi
   const [count, setCount] = useState(0);
   const ref = useRef<HTMLSpanElement>(null);
   const hasAnimated = useRef(false);
-
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !hasAnimated.current) {
-          hasAnimated.current = true;
-          let start = 0;
-          const duration = 2000;
-          const step = end / (duration / 16);
-          const timer = setInterval(() => {
-            start += step;
-            if (start >= end) {
-              setCount(end);
-              clearInterval(timer);
-            } else {
-              setCount(Math.floor(start));
-            }
-          }, 16);
-        }
-      },
-      { threshold: 0.5 }
-    );
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !hasAnimated.current) {
+        hasAnimated.current = true;
+        let start = 0;
+        const step = end / (2000 / 16);
+        const timer = setInterval(() => {
+          start += step;
+          if (start >= end) { setCount(end); clearInterval(timer); }
+          else setCount(Math.floor(start));
+        }, 16);
+      }
+    }, { threshold: 0.5 });
     if (ref.current) observer.observe(ref.current);
     return () => observer.disconnect();
   }, [end]);
+  return <span ref={ref}>{prefix}{count.toLocaleString()}{suffix}</span>;
+}
 
+// ─── Floating Particle ─────────────────────────────────────────────────────────
+function FloatingParticles() {
   return (
-    <span ref={ref}>
-      {prefix}{count.toLocaleString()}{suffix}
-    </span>
+    <div className="absolute inset-0 overflow-hidden pointer-events-none">
+      {Array.from({ length: 20 }).map((_, i) => (
+        <div key={i} className="absolute rounded-full opacity-20 animate-pulse"
+          style={{
+            width: `${Math.random() * 4 + 2}px`,
+            height: `${Math.random() * 4 + 2}px`,
+            left: `${Math.random() * 100}%`,
+            top: `${Math.random() * 100}%`,
+            background: i % 2 === 0 ? "#7c5cbf" : "#4f8ef7",
+            animationDelay: `${Math.random() * 3}s`,
+            animationDuration: `${Math.random() * 3 + 2}s`,
+          }}
+        />
+      ))}
+    </div>
   );
 }
 
 // ─── Hero Section ──────────────────────────────────────────────────────────────
 function HeroSection({ lang }: { lang: HomeLang }) {
   const t = homeTranslations[lang].hero;
+  const [, navigate] = useLocation();
+
+  const heroTexts = {
+    ko: {
+      badge: "🤖 AI 자동화 봇 × 게임 수익 극대화",
+      line1: "AI 봇이 버는 수익으로",
+      line2: "XPlay 게임에서",
+      line3: "더 크게 불려라",
+      desc: "자동화된 AI 차익거래 봇이 24시간 수익을 창출하고, 그 수익으로 미래예측·비트코인 해시·다양한 게임에서 수익을 극대화하는 새로운 Web3 수익 생태계.",
+    },
+    en: {
+      badge: "🤖 AI Automation Bot × Game Profit Maximization",
+      line1: "Earn with AI Bots,",
+      line2: "Multiply with",
+      line3: "XPlay Games",
+      desc: "AI arbitrage bots generate profits 24/7. Use those earnings in XPlay's prediction games, Bitcoin hash games, and more to maximize your returns in a new Web3 ecosystem.",
+    },
+    zh: {
+      badge: "🤖 AI 自动化机器人 × 游戏收益最大化",
+      line1: "AI机器人赚取收益",
+      line2: "在XPlay游戏中",
+      line3: "成倍增长",
+      desc: "自动化AI套利机器人24小时创造收益，利用这些收益在未来预测、比特币哈希等各种游戏中最大化收益，开创全新的Web3收益生态系统。",
+    },
+    ja: {
+      badge: "🤖 AI自動化ボット × ゲーム収益最大化",
+      line1: "AIボットで稼いで",
+      line2: "XPlayゲームで",
+      line3: "さらに増やす",
+      desc: "自動化AIアービトラージボットが24時間収益を生み出し、その収益で未来予測・ビットコインハッシュ・各種ゲームで収益を最大化する新しいWeb3収益エコシステム。",
+    },
+  };
+
+  const ht = heroTexts[lang];
 
   return (
-    <section className="relative min-h-screen flex items-center justify-center overflow-hidden pt-16">
-      <div className="absolute inset-0 bg-grid opacity-30" />
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[oklch(0.08_0.015_260/0.5)] to-[oklch(0.08_0.015_260)]" />
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-[oklch(0.55_0.22_25/0.08)] blur-[100px] pointer-events-none" />
+    <section id="hero" className="relative min-h-screen flex items-center justify-center overflow-hidden pt-16">
+      {/* Background layers */}
+      <div className="absolute inset-0" style={{
+        background: "radial-gradient(ellipse 80% 60% at 50% 0%, #1a0a3e 0%, #080612 60%, #080612 100%)"
+      }} />
+      <div className="absolute inset-0 opacity-20" style={{
+        backgroundImage: "linear-gradient(#2a1f4e 1px, transparent 1px), linear-gradient(90deg, #2a1f4e 1px, transparent 1px)",
+        backgroundSize: "60px 60px"
+      }} />
+      {/* Glow orbs */}
+      <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full blur-[120px] opacity-20" style={{ background: "#7c5cbf" }} />
+      <div className="absolute top-1/3 right-1/4 w-80 h-80 rounded-full blur-[100px] opacity-15" style={{ background: "#4f8ef7" }} />
+      <div className="absolute bottom-1/4 left-1/2 w-64 h-64 rounded-full blur-[80px] opacity-10" style={{ background: "#00d4ff" }} />
+      <FloatingParticles />
 
       <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl text-center">
-        <Badge className="mb-6 bg-[oklch(0.55_0.22_25/0.15)] text-[oklch(0.75_0.22_25)] border border-[oklch(0.55_0.22_25/0.3)] px-4 py-1.5 text-xs font-medium tracking-wider uppercase">
-          {t.badge}
-        </Badge>
+        {/* Badge */}
+        <div className="inline-flex items-center gap-2 mb-8 px-5 py-2 rounded-full border text-sm font-medium"
+          style={{ borderColor: "#7c5cbf50", background: "#7c5cbf15", color: "#c4b0f0" }}>
+          <Sparkles className="w-4 h-4" />
+          {ht.badge}
+        </div>
 
-        <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-display font-bold mb-6 leading-tight">
-          <span className="text-white">{t.title1}</span>
+        {/* XPlay Logo */}
+        <div className="flex items-center justify-center gap-4 mb-8">
+          <img src={XPLAY_LOGO} alt="XPlay" className="w-20 h-20 object-contain drop-shadow-[0_0_30px_#7c5cbf80]" />
+        </div>
+
+        {/* Headline */}
+        <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold mb-6 leading-tight tracking-tight">
+          <span className="text-white">{ht.line1}</span>
           <br />
-          <span className="text-gradient-red">{t.title2}</span>
+          <span style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa, #7c5cbf)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+            {ht.line2}
+          </span>
           <br />
-          <span className="text-white">{t.title3}</span>
+          <span className="text-white">{ht.line3}</span>
         </h1>
 
-        <p className="text-lg sm:text-xl text-[oklch(0.65_0.02_260)] max-w-2xl mx-auto mb-10 leading-relaxed font-body">
-          {t.desc}
+        <p className="text-lg sm:text-xl max-w-3xl mx-auto mb-10 leading-relaxed" style={{ color: "#9080c0" }}>
+          {ht.desc}
         </p>
 
+        {/* CTA Buttons */}
         <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-16">
-          <Button
-            size="lg"
-            onClick={() => scrollToSection("products")}
-            className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-0 glow-red px-8 py-6 text-base font-semibold"
-          >
-            <Zap className="w-5 h-5 mr-2" />
-            {t.startTrading}
+          <Button size="lg" onClick={() => scrollToSection("products")}
+            className="px-8 py-6 text-base font-semibold text-white border-0"
+            style={{ background: "linear-gradient(135deg, #7c5cbf, #4f8ef7)", boxShadow: "0 0 30px #7c5cbf50" }}>
+            <Bot className="w-5 h-5 mr-2" />
+            {lang === "ko" ? "AI 봇 시작하기" : lang === "zh" ? "开始AI机器人" : lang === "ja" ? "AIボットを始める" : "Start AI Bot"}
           </Button>
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={() => scrollToSection("guide")}
-            className="border-[oklch(0.35_0.1_25)] text-[oklch(0.8_0.02_260)] hover:bg-[oklch(0.55_0.22_25/0.1)] hover:text-white hover:border-[oklch(0.55_0.22_25)] px-8 py-6 text-base"
-          >
-            <ExternalLink className="w-5 h-5 mr-2" />
-            {t.viewDocs}
+          <Button variant="outline" size="lg" onClick={() => scrollToSection("games")}
+            className="px-8 py-6 text-base border-[#3a2a6e] text-[#b8a8e8] hover:bg-[#7c5cbf]/10 hover:text-white hover:border-[#7c5cbf]">
+            <Gamepad2 className="w-5 h-5 mr-2" />
+            {lang === "ko" ? "게임 탐색" : lang === "zh" ? "探索游戏" : lang === "ja" ? "ゲームを探す" : "Explore Games"}
           </Button>
         </div>
 
-        {/* Stats Row */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 max-w-4xl mx-auto">
+        {/* Stats */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
           {[
             { label: t.stats.totalUsers, value: 467, suffix: "+" },
             { label: t.stats.totalVolume, value: 104327, prefix: "$", suffix: "" },
             { label: t.stats.dailyRoi, value: 1.5, suffix: "%" },
             { label: t.stats.countries, value: 12, suffix: "+" },
           ].map((stat) => (
-            <div key={stat.label} className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-4 backdrop-blur-sm">
-              <div className="text-2xl sm:text-3xl font-display font-bold text-gradient-red">
+            <div key={stat.label} className="rounded-xl p-4 backdrop-blur-sm border"
+              style={{ background: "#12091f80", borderColor: "#2a1f4e" }}>
+              <div className="text-2xl sm:text-3xl font-bold mb-1"
+                style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
                 <AnimatedCounter end={stat.value} suffix={stat.suffix} prefix={stat.prefix || ""} />
               </div>
-              <div className="text-xs text-[oklch(0.55_0.02_260)] mt-1 font-body">{stat.label}</div>
+              <div className="text-xs" style={{ color: "#6050a0" }}>{stat.label}</div>
             </div>
           ))}
         </div>
       </div>
 
       <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 animate-bounce">
-        <div className="w-px h-8 bg-gradient-to-b from-[oklch(0.55_0.22_25)] to-transparent" />
-        <div className="w-2 h-2 rounded-full bg-[oklch(0.55_0.22_25)]" />
+        <div className="w-px h-8 bg-gradient-to-b from-[#7c5cbf] to-transparent" />
+        <div className="w-2 h-2 rounded-full bg-[#7c5cbf]" />
+      </div>
+    </section>
+  );
+}
+
+// ─── Profit Flow Section (AI봇 → 게임 수익 극대화 구조) ───────────────────────
+function ProfitFlowSection({ lang }: { lang: HomeLang }) {
+  const texts = {
+    ko: {
+      badge: "수익 극대화 구조",
+      title: "AI 봇 수익을",
+      highlight: " 게임으로 불려라",
+      subtitle: "XPlay의 독자적인 2단계 수익 구조: AI 자동화 봇이 안정적 기반 수익을 만들고, 그 수익을 XPlay 게임 생태계에서 더욱 극대화합니다.",
+      step1: { icon: "🤖", title: "STEP 1: AI 봇 자동 수익", desc: "Sprint Bot · Velocity Bot · Turbo Bot이 24시간 차익거래를 실행하여 일 0.5~1.2%의 안정적 수익을 자동 창출합니다." },
+      step2: { icon: "🎮", title: "STEP 2: XPlay 게임 수익 극대화", desc: "AI 봇 수익을 미래예측 게임, 비트코인 해시 게임, 슬롯 등 다양한 XPlay 게임에 투입하여 수익을 기하급수적으로 증폭합니다." },
+      step3: { icon: "💰", title: "STEP 3: 복리 수익 재투자", desc: "게임 수익을 다시 AI 봇에 재투자하는 복리 구조로 시간이 지날수록 자산이 가속 성장합니다." },
+      cta: "지금 시작하기",
+    },
+    en: {
+      badge: "Profit Maximization Structure",
+      title: "Turn Bot Profits into",
+      highlight: " Game Gains",
+      subtitle: "XPlay's unique 2-stage profit structure: AI bots generate stable base income, then amplify it through XPlay's game ecosystem.",
+      step1: { icon: "🤖", title: "STEP 1: AI Bot Auto Profits", desc: "Sprint, Velocity & Turbo Bots run arbitrage 24/7, generating 0.5–1.2% daily returns automatically." },
+      step2: { icon: "🎮", title: "STEP 2: Maximize via XPlay Games", desc: "Deploy bot profits into prediction games, Bitcoin hash games, slots and more to exponentially amplify your returns." },
+      step3: { icon: "💰", title: "STEP 3: Compound Reinvestment", desc: "Reinvest game profits back into AI bots for a compounding cycle that accelerates wealth growth over time." },
+      cta: "Get Started Now",
+    },
+    zh: {
+      badge: "收益最大化结构",
+      title: "将机器人收益转化为",
+      highlight: "游戏收益",
+      subtitle: "XPlay独特的两阶段收益结构：AI机器人产生稳定基础收益，然后通过XPlay游戏生态系统进一步放大。",
+      step1: { icon: "🤖", title: "第一步：AI机器人自动收益", desc: "Sprint、Velocity和Turbo机器人全天候运行套利，每日自动产生0.5-1.2%的稳定收益。" },
+      step2: { icon: "🎮", title: "第二步：通过XPlay游戏最大化", desc: "将机器人收益投入预测游戏、比特币哈希游戏、老虎机等，以指数级方式放大您的回报。" },
+      step3: { icon: "💰", title: "第三步：复利再投资", desc: "将游戏收益重新投入AI机器人，形成复利循环，随时间推移加速财富增长。" },
+      cta: "立即开始",
+    },
+    ja: {
+      badge: "収益最大化構造",
+      title: "ボット収益を",
+      highlight: "ゲームで増やす",
+      subtitle: "XPlay独自の2段階収益構造：AIボットが安定した基盤収益を生み出し、XPlayゲームエコシステムでさらに最大化します。",
+      step1: { icon: "🤖", title: "STEP 1: AIボット自動収益", desc: "Sprint・Velocity・Turbo Botが24時間アービトラージを実行し、日0.5〜1.2%の安定収益を自動創出します。" },
+      step2: { icon: "🎮", title: "STEP 2: XPlayゲームで最大化", desc: "ボット収益を未来予測ゲーム、ビットコインハッシュゲーム、スロットなどに投入して収益を指数関数的に増幅します。" },
+      step3: { icon: "💰", title: "STEP 3: 複利再投資", desc: "ゲーム収益をAIボットに再投資する複利構造で、時間とともに資産が加速成長します。" },
+      cta: "今すぐ始める",
+    },
+  };
+  const tx = texts[lang];
+
+  return (
+    <section className="py-24 relative overflow-hidden">
+      <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, #080612 0%, #0e0820 50%, #080612 100%)" }} />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[400px] rounded-full blur-[150px] opacity-10" style={{ background: "#7c5cbf" }} />
+
+      <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
+        <div className="text-center mb-16">
+          <div className="inline-flex items-center gap-2 mb-4 px-4 py-1.5 rounded-full border text-xs font-medium uppercase tracking-wider"
+            style={{ borderColor: "#7c5cbf50", background: "#7c5cbf15", color: "#c4b0f0" }}>
+            <Sparkles className="w-3.5 h-3.5" />{tx.badge}
+          </div>
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
+            {tx.title}
+            <span style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+              {tx.highlight}
+            </span>
+          </h2>
+          <p className="text-lg max-w-3xl mx-auto leading-relaxed" style={{ color: "#9080c0" }}>{tx.subtitle}</p>
+        </div>
+
+        {/* 3-step flow */}
+        <div className="grid md:grid-cols-3 gap-6 relative">
+          {/* connector lines */}
+          <div className="hidden md:block absolute top-12 left-1/3 right-1/3 h-px" style={{ background: "linear-gradient(90deg, #7c5cbf, #4f8ef7)" }} />
+
+          {[tx.step1, tx.step2, tx.step3].map((step, i) => (
+            <div key={i} className="relative rounded-2xl p-8 border transition-all duration-300 hover:scale-105"
+              style={{ background: i === 1 ? "linear-gradient(135deg, #1a0a3e, #0d1a3e)" : "#12091f", borderColor: i === 1 ? "#7c5cbf80" : "#2a1f4e", boxShadow: i === 1 ? "0 0 40px #7c5cbf30" : "none" }}>
+              {i === 1 && (
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-xs font-bold text-white"
+                  style={{ background: "linear-gradient(135deg, #7c5cbf, #4f8ef7)" }}>
+                  {lang === "ko" ? "핵심" : lang === "zh" ? "核心" : lang === "ja" ? "コア" : "CORE"}
+                </div>
+              )}
+              <div className="text-4xl mb-4">{step.icon}</div>
+              <h3 className="text-lg font-bold text-white mb-3">{step.title}</h3>
+              <p className="text-sm leading-relaxed" style={{ color: "#9080c0" }}>{step.desc}</p>
+              {i < 2 && (
+                <div className="md:hidden flex justify-center mt-6">
+                  <ChevronDown className="w-6 h-6" style={{ color: "#7c5cbf" }} />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* CTA */}
+        <div className="text-center mt-12">
+          <Button size="lg" onClick={() => scrollToSection("products")}
+            className="px-10 py-6 text-base font-semibold text-white border-0"
+            style={{ background: "linear-gradient(135deg, #7c5cbf, #4f8ef7)", boxShadow: "0 0 30px #7c5cbf40" }}>
+            <Zap className="w-5 h-5 mr-2" />{tx.cta}
+          </Button>
+        </div>
       </div>
     </section>
   );
@@ -343,38 +453,49 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
 
   const products = [
     {
-      id: "sprint",
-      name: "Sprint Bot",
-      nameKo: "스프린트 봇",
+      id: "sprint", name: "Sprint Bot", nameKo: "스프린트 봇",
       icon: <Zap className="w-8 h-8" />,
       badge: t.popular,
-      badgeColor: "bg-[oklch(0.55_0.22_25/0.2)] text-[oklch(0.75_0.22_25)] border-[oklch(0.55_0.22_25/0.3)]",
-      minAmount: "100",
-      maxAmount: "9,999",
-      dailyRoi: "1.5%",
-      cycleDays: 30,
-      totalRoi: "45%",
+      minAmount: "100", maxAmount: "999",
+      dailyRoi: "0.5%", cycleDays: 30, totalRoi: "15%",
       features: t.sprintFeatures,
-      color: "from-red-600/20 to-red-800/10",
-      borderColor: "border-red-500/30",
-      glowColor: "hover:border-red-500/60 hover:shadow-[0_0_30px_oklch(0.55_0.22_25/0.2)]",
+      gradient: "from-[#1a0a3e] to-[#0d1228]",
+      border: "border-[#7c5cbf]/40",
+      glow: "hover:shadow-[0_0_40px_#7c5cbf30] hover:border-[#7c5cbf]/70",
+      badgeStyle: "bg-[#7c5cbf]/20 text-[#c4b0f0] border-[#7c5cbf]/40",
+      accentColor: "#a78bfa",
     },
     {
-      id: "velocity",
-      name: "Velocity Bot",
-      nameKo: "벨로시티 봇",
+      id: "velocity", name: "Velocity Bot", nameKo: "벨로시티 봇",
       icon: <Cpu className="w-8 h-8" />,
       badge: t.premium,
-      badgeColor: "bg-orange-500/20 text-orange-400 border-orange-500/30",
-      minAmount: "10,000",
-      maxAmount: "99,999",
-      dailyRoi: "2.0%",
-      cycleDays: 60,
-      totalRoi: "120%",
+      minAmount: "1,000", maxAmount: "4,999",
+      dailyRoi: "0.8%", cycleDays: 45, totalRoi: "36%",
       features: t.velocityFeatures,
-      color: "from-orange-600/20 to-orange-800/10",
-      borderColor: "border-orange-500/30",
-      glowColor: "hover:border-orange-500/60 hover:shadow-[0_0_30px_oklch(0.65_0.2_45/0.2)]",
+      gradient: "from-[#0a1a3e] to-[#0d1228]",
+      border: "border-[#4f8ef7]/40",
+      glow: "hover:shadow-[0_0_40px_#4f8ef730] hover:border-[#4f8ef7]/70",
+      badgeStyle: "bg-[#4f8ef7]/20 text-[#93c5fd] border-[#4f8ef7]/40",
+      accentColor: "#7dd3fc",
+    },
+    {
+      id: "turbo", name: "Turbo Bot", nameKo: "터보 봇",
+      icon: <Flame className="w-8 h-8" />,
+      badge: lang === "ko" ? "VIP" : "VIP",
+      minAmount: "5,000", maxAmount: "50,000",
+      dailyRoi: "1.2%", cycleDays: 60, totalRoi: "72%",
+      features: lang === "ko"
+        ? ["고빈도 차익거래 알고리즘", "다중 거래소 동시 실행", "VIP 전용 지원", "우선 출금 처리"]
+        : lang === "zh"
+        ? ["高频套利算法", "多交易所同时执行", "VIP专属支持", "优先提款处理"]
+        : lang === "ja"
+        ? ["高頻度アービトラージアルゴリズム", "複数取引所同時実行", "VIP専用サポート", "優先出金処理"]
+        : ["High-frequency arbitrage algorithm", "Multi-exchange simultaneous execution", "VIP dedicated support", "Priority withdrawal processing"],
+      gradient: "from-[#1a0f0a] to-[#0d1228]",
+      border: "border-[#f97316]/40",
+      glow: "hover:shadow-[0_0_40px_#f9731630] hover:border-[#f97316]/70",
+      badgeStyle: "bg-[#f97316]/20 text-[#fdba74] border-[#f97316]/40",
+      accentColor: "#fb923c",
     },
   ];
 
@@ -382,70 +503,176 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
     <section id="products" className="py-24 relative">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
         <div className="text-center mb-16">
-          <Badge className="mb-4 bg-[oklch(0.55_0.22_25/0.15)] text-[oklch(0.75_0.22_25)] border border-[oklch(0.55_0.22_25/0.3)] px-4 py-1.5 text-xs uppercase tracking-wider">
-            {t.badge}
-          </Badge>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold text-white mb-4">
-            {t.title}<span className="text-gradient-red">{t.titleHighlight}</span>
+          <div className="inline-flex items-center gap-2 mb-4 px-4 py-1.5 rounded-full border text-xs font-medium uppercase tracking-wider"
+            style={{ borderColor: "#7c5cbf50", background: "#7c5cbf15", color: "#c4b0f0" }}>
+            <Bot className="w-3.5 h-3.5" />{t.badge}
+          </div>
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
+            {t.title}<span style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{t.titleHighlight}</span>
           </h2>
-          <p className="text-[oklch(0.65_0.02_260)] max-w-2xl mx-auto text-lg">
-            {t.subtitle}
-          </p>
+          <p className="text-lg max-w-2xl mx-auto" style={{ color: "#9080c0" }}>{t.subtitle}</p>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+        <div className="grid md:grid-cols-3 gap-6">
           {products.map((product) => (
-            <div
-              key={product.id}
-              className={`relative bg-gradient-to-br ${product.color} border ${product.borderColor} ${product.glowColor} rounded-2xl p-8 transition-all duration-300 hover-lift`}
-            >
+            <div key={product.id}
+              className={`relative bg-gradient-to-br ${product.gradient} border ${product.border} ${product.glow} rounded-2xl p-8 transition-all duration-300 hover:-translate-y-1`}>
               <div className="flex items-start justify-between mb-6">
-                <div className="text-[oklch(0.75_0.22_25)] p-3 rounded-xl bg-[oklch(0.55_0.22_25/0.1)] border border-[oklch(0.55_0.22_25/0.2)]">
+                <div className="p-3 rounded-xl border" style={{ color: product.accentColor, background: `${product.accentColor}15`, borderColor: `${product.accentColor}30` }}>
                   {product.icon}
                 </div>
-                <Badge className={`${product.badgeColor} border text-xs font-medium`}>
-                  {product.badge}
-                </Badge>
+                <span className={`px-3 py-1 rounded-full text-xs font-medium border ${product.badgeStyle}`}>{product.badge}</span>
               </div>
-
-              <h3 className="text-2xl font-display font-bold text-white mb-1">{product.name}</h3>
-              <p className="text-[oklch(0.55_0.02_260)] text-sm mb-6">{product.nameKo}</p>
-
-              <div className="grid grid-cols-3 gap-4 mb-6 p-4 bg-[oklch(0.08_0.015_260/0.5)] rounded-xl border border-[oklch(0.22_0.035_260)]">
+              <h3 className="text-2xl font-bold text-white mb-1">{product.name}</h3>
+              <p className="text-sm mb-6" style={{ color: "#6050a0" }}>{product.nameKo}</p>
+              <div className="grid grid-cols-3 gap-3 mb-6 p-4 rounded-xl border" style={{ background: "#08061280", borderColor: "#2a1f4e" }}>
                 <div className="text-center">
-                  <div className="text-xl font-display font-bold text-gradient-red">{product.dailyRoi}</div>
-                  <div className="text-xs text-[oklch(0.5_0.02_260)] mt-1">{t.dailyRoi}</div>
+                  <div className="text-xl font-bold" style={{ color: product.accentColor }}>{product.dailyRoi}</div>
+                  <div className="text-xs mt-1" style={{ color: "#5040a0" }}>{t.dailyRoi}</div>
                 </div>
-                <div className="text-center border-x border-[oklch(0.22_0.035_260)]">
-                  <div className="text-xl font-display font-bold text-white">{product.cycleDays}d</div>
-                  <div className="text-xs text-[oklch(0.5_0.02_260)] mt-1">{t.cycle}</div>
+                <div className="text-center border-x" style={{ borderColor: "#2a1f4e" }}>
+                  <div className="text-xl font-bold text-white">{product.cycleDays}d</div>
+                  <div className="text-xs mt-1" style={{ color: "#5040a0" }}>{t.cycle}</div>
                 </div>
                 <div className="text-center">
-                  <div className="text-xl font-display font-bold text-green-400">{product.totalRoi}</div>
-                  <div className="text-xs text-[oklch(0.5_0.02_260)] mt-1">{t.totalRoi}</div>
+                  <div className="text-xl font-bold text-green-400">{product.totalRoi}</div>
+                  <div className="text-xs mt-1" style={{ color: "#5040a0" }}>{t.totalRoi}</div>
                 </div>
               </div>
-
               <div className="flex items-center justify-between mb-6 text-sm">
-                <span className="text-[oklch(0.55_0.02_260)]">{t.investmentRange}</span>
+                <span style={{ color: "#6050a0" }}>{t.investmentRange}</span>
                 <span className="text-white font-medium">${product.minAmount} – ${product.maxAmount}</span>
               </div>
-
               <ul className="space-y-2 mb-8">
                 {product.features.map((feature) => (
-                  <li key={feature} className="flex items-center gap-2 text-sm text-[oklch(0.75_0.02_260)]">
-                    <CheckCircle className="w-4 h-4 text-[oklch(0.55_0.22_25)] flex-shrink-0" />
+                  <li key={feature} className="flex items-center gap-2 text-sm" style={{ color: "#b0a0d8" }}>
+                    <CheckCircle className="w-4 h-4 flex-shrink-0" style={{ color: product.accentColor }} />
                     {feature}
                   </li>
                 ))}
               </ul>
-
-              <Button
-                onClick={() => scrollToSection("guide")}
-                className="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-0 font-semibold"
-              >
+              <Button onClick={() => scrollToSection("guide")} className="w-full font-semibold text-white border-0"
+                style={{ background: `linear-gradient(135deg, ${product.accentColor}80, ${product.accentColor}40)`, border: `1px solid ${product.accentColor}40` }}>
                 {t.getStarted} <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ─── XPlay Games Section ───────────────────────────────────────────────────────
+function GamesSection({ lang }: { lang: HomeLang }) {
+  const texts = {
+    ko: {
+      badge: "XPlay 게임 생태계",
+      title: "AI 봇 수익을 게임으로",
+      highlight: " 더 크게",
+      subtitle: "미래예측부터 비트코인 해시까지 — XPlay의 다양한 게임으로 AI 봇 수익을 극대화하세요.",
+      comingSoon: "출시 예정",
+      live: "라이브",
+      games: [
+        { icon: <Target className="w-8 h-8" />, name: "미래예측 게임", desc: "암호화폐 가격 방향을 예측하여 수익 창출. AI 봇 수익으로 베팅하면 수익이 배가됩니다.", tag: "라이브", color: "#a78bfa" },
+        { icon: <Bitcoin className="w-8 h-8" />, name: "비트코인 해시 게임", desc: "비트코인 블록 해시값을 기반으로 한 공정한 게임. 완전 투명하고 조작 불가능한 결과.", tag: "라이브", color: "#f59e0b" },
+        { icon: <Dice5 className="w-8 h-8" />, name: "크립토 슬롯", desc: "블록체인 기반 슬롯머신. 스마트 컨트랙트로 완전 공정한 결과를 보장합니다.", tag: "출시 예정", color: "#34d399" },
+        { icon: <Trophy className="w-8 h-8" />, name: "토너먼트", desc: "전 세계 플레이어와 경쟁하는 주간 토너먼트. 상위 입상자에게 특별 보너스 지급.", tag: "출시 예정", color: "#fb923c" },
+        { icon: <Coins className="w-8 h-8" />, name: "스테이킹 게임", desc: "XPlay 토큰을 스테이킹하고 게임 수익의 일부를 자동으로 배분받는 패시브 수익 게임.", tag: "출시 예정", color: "#7dd3fc" },
+        { icon: <Brain className="w-8 h-8" />, name: "AI 대전", desc: "AI와 1:1 전략 대결. AI의 패턴을 분석하고 예측하여 수익을 획득하는 고급 게임.", tag: "출시 예정", color: "#c084fc" },
+      ],
+    },
+    en: {
+      badge: "XPlay Game Ecosystem",
+      title: "Amplify Bot Profits",
+      highlight: " Through Games",
+      subtitle: "From prediction games to Bitcoin hash — maximize your AI bot profits with XPlay's diverse game ecosystem.",
+      comingSoon: "Coming Soon",
+      live: "Live",
+      games: [
+        { icon: <Target className="w-8 h-8" />, name: "Prediction Game", desc: "Predict crypto price directions to earn. Bet with bot profits to double your gains.", tag: "Live", color: "#a78bfa" },
+        { icon: <Bitcoin className="w-8 h-8" />, name: "Bitcoin Hash Game", desc: "Fair game based on Bitcoin block hash values. Fully transparent and manipulation-proof results.", tag: "Live", color: "#f59e0b" },
+        { icon: <Dice5 className="w-8 h-8" />, name: "Crypto Slots", desc: "Blockchain-based slot machine. Smart contracts guarantee completely fair outcomes.", tag: "Coming Soon", color: "#34d399" },
+        { icon: <Trophy className="w-8 h-8" />, name: "Tournament", desc: "Weekly tournaments competing with players worldwide. Special bonuses for top finishers.", tag: "Coming Soon", color: "#fb923c" },
+        { icon: <Coins className="w-8 h-8" />, name: "Staking Game", desc: "Stake XPlay tokens and automatically receive a portion of game profits as passive income.", tag: "Coming Soon", color: "#7dd3fc" },
+        { icon: <Brain className="w-8 h-8" />, name: "AI Battle", desc: "1v1 strategic battle against AI. Analyze and predict AI patterns to win advanced game rewards.", tag: "Coming Soon", color: "#c084fc" },
+      ],
+    },
+    zh: {
+      badge: "XPlay游戏生态系统",
+      title: "通过游戏放大",
+      highlight: "机器人收益",
+      subtitle: "从预测游戏到比特币哈希——用XPlay多样化的游戏生态系统最大化您的AI机器人收益。",
+      comingSoon: "即将推出",
+      live: "上线",
+      games: [
+        { icon: <Target className="w-8 h-8" />, name: "预测游戏", desc: "预测加密货币价格方向以获取收益。用机器人收益下注，收益翻倍。", tag: "上线", color: "#a78bfa" },
+        { icon: <Bitcoin className="w-8 h-8" />, name: "比特币哈希游戏", desc: "基于比特币区块哈希值的公平游戏。完全透明，无法操纵的结果。", tag: "上线", color: "#f59e0b" },
+        { icon: <Dice5 className="w-8 h-8" />, name: "加密老虎机", desc: "基于区块链的老虎机。智能合约保证完全公平的结果。", tag: "即将推出", color: "#34d399" },
+        { icon: <Trophy className="w-8 h-8" />, name: "锦标赛", desc: "与全球玩家竞争的每周锦标赛。为前几名颁发特别奖励。", tag: "即将推出", color: "#fb923c" },
+        { icon: <Coins className="w-8 h-8" />, name: "质押游戏", desc: "质押XPlay代币并自动获得游戏收益的一部分作为被动收入。", tag: "即将推出", color: "#7dd3fc" },
+        { icon: <Brain className="w-8 h-8" />, name: "AI对战", desc: "与AI进行1v1策略对决。分析并预测AI模式以赢取高级游戏奖励。", tag: "即将推出", color: "#c084fc" },
+      ],
+    },
+    ja: {
+      badge: "XPlayゲームエコシステム",
+      title: "ゲームでボット収益を",
+      highlight: "さらに増やす",
+      subtitle: "予測ゲームからビットコインハッシュまで — XPlayの多様なゲームでAIボット収益を最大化しましょう。",
+      comingSoon: "近日公開",
+      live: "ライブ",
+      games: [
+        { icon: <Target className="w-8 h-8" />, name: "未来予測ゲーム", desc: "暗号通貨の価格方向を予測して収益を獲得。ボット収益でベットすると収益が倍増します。", tag: "ライブ", color: "#a78bfa" },
+        { icon: <Bitcoin className="w-8 h-8" />, name: "ビットコインハッシュゲーム", desc: "ビットコインブロックハッシュ値に基づく公正なゲーム。完全透明で操作不可能な結果。", tag: "ライブ", color: "#f59e0b" },
+        { icon: <Dice5 className="w-8 h-8" />, name: "クリプトスロット", desc: "ブロックチェーンベースのスロットマシン。スマートコントラクトで完全公正な結果を保証。", tag: "近日公開", color: "#34d399" },
+        { icon: <Trophy className="w-8 h-8" />, name: "トーナメント", desc: "世界中のプレイヤーと競う週次トーナメント。上位入賞者に特別ボーナスを進呈。", tag: "近日公開", color: "#fb923c" },
+        { icon: <Coins className="w-8 h-8" />, name: "ステーキングゲーム", desc: "XPlayトークンをステーキングしてゲーム収益の一部を自動的に受け取るパッシブ収益ゲーム。", tag: "近日公開", color: "#7dd3fc" },
+        { icon: <Brain className="w-8 h-8" />, name: "AIバトル", desc: "AIとの1v1戦略対決。AIのパターンを分析・予測して高度なゲーム報酬を獲得。", tag: "近日公開", color: "#c084fc" },
+      ],
+    },
+  };
+  const tx = texts[lang];
+
+  return (
+    <section id="games" className="py-24 relative overflow-hidden">
+      <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, #080612 0%, #0a0618 50%, #080612 100%)" }} />
+      <FloatingParticles />
+
+      <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
+        <div className="text-center mb-16">
+          <div className="inline-flex items-center gap-2 mb-4 px-4 py-1.5 rounded-full border text-xs font-medium uppercase tracking-wider"
+            style={{ borderColor: "#7c5cbf50", background: "#7c5cbf15", color: "#c4b0f0" }}>
+            <Gamepad2 className="w-3.5 h-3.5" />{tx.badge}
+          </div>
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
+            {tx.title}
+            <span style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+              {tx.highlight}
+            </span>
+          </h2>
+          <p className="text-lg max-w-2xl mx-auto" style={{ color: "#9080c0" }}>{tx.subtitle}</p>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {tx.games.map((game, i) => (
+            <div key={i} className="group relative rounded-2xl p-6 border transition-all duration-300 hover:-translate-y-1 cursor-pointer"
+              style={{ background: "#12091f", borderColor: "#2a1f4e" }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = `${game.color}60`; (e.currentTarget as HTMLElement).style.boxShadow = `0 0 30px ${game.color}20`; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "#2a1f4e"; (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}>
+              <div className="flex items-start justify-between mb-4">
+                <div className="p-3 rounded-xl border" style={{ color: game.color, background: `${game.color}15`, borderColor: `${game.color}30` }}>
+                  {game.icon}
+                </div>
+                <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${game.tag === tx.live || game.tag === "Live" || game.tag === "上线" || game.tag === "ライブ" ? "text-green-400 bg-green-400/10 border-green-400/30" : "text-[#9080c0] bg-[#2a1f4e]/50 border-[#3a2a6e]"}`}>
+                  {game.tag}
+                </span>
+              </div>
+              <h3 className="text-lg font-bold text-white mb-2">{game.name}</h3>
+              <p className="text-sm leading-relaxed" style={{ color: "#7060a8" }}>{game.desc}</p>
+              <div className="mt-4 flex items-center gap-1 text-xs font-medium" style={{ color: game.color }}>
+                <ChevronRight className="w-3.5 h-3.5" />
+                {lang === "ko" ? "자세히 보기" : lang === "zh" ? "了解更多" : lang === "ja" ? "詳細を見る" : "Learn More"}
+              </div>
             </div>
           ))}
         </div>
@@ -457,40 +684,34 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
 // ─── Features Section ──────────────────────────────────────────────────────────
 function FeaturesSection({ lang }: { lang: HomeLang }) {
   const t = homeTranslations[lang].features;
-
   const icons = [
-    <Shield className="w-6 h-6" />,
-    <Zap className="w-6 h-6" />,
-    <TrendingUp className="w-6 h-6" />,
-    <Users className="w-6 h-6" />,
-    <Globe className="w-6 h-6" />,
-    <Lock className="w-6 h-6" />,
+    <Shield className="w-6 h-6" />, <Zap className="w-6 h-6" />, <TrendingUp className="w-6 h-6" />,
+    <Users className="w-6 h-6" />, <Globe className="w-6 h-6" />, <Lock className="w-6 h-6" />,
   ];
+  const colors = ["#a78bfa", "#7dd3fc", "#34d399", "#fb923c", "#f472b6", "#60a5fa"];
 
   return (
     <section id="features" className="py-24 relative">
-      <div className="absolute inset-0 bg-[oklch(0.1_0.018_260/0.5)]" />
+      <div className="absolute inset-0" style={{ background: "#0e0820" }} />
       <div className="relative container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
         <div className="text-center mb-16">
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold text-white mb-4">
-            {t.title}<span className="text-gradient-red">{t.titleHighlight}</span>
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
+            {t.title}<span style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{t.titleHighlight}</span>
           </h2>
-          <p className="text-[oklch(0.65_0.02_260)] max-w-2xl mx-auto text-lg">
-            {t.subtitle}
-          </p>
+          <p className="text-lg max-w-2xl mx-auto" style={{ color: "#9080c0" }}>{t.subtitle}</p>
         </div>
-
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {t.items.map((feature, idx) => (
-            <div
-              key={feature.title}
-              className="group bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] hover:border-[oklch(0.55_0.22_25/0.4)] rounded-xl p-6 transition-all duration-300 hover-lift"
-            >
-              <div className="w-12 h-12 rounded-xl bg-[oklch(0.55_0.22_25/0.1)] border border-[oklch(0.55_0.22_25/0.2)] flex items-center justify-center text-[oklch(0.65_0.22_25)] mb-4 group-hover:bg-[oklch(0.55_0.22_25/0.2)] transition-colors">
+            <div key={feature.title} className="group rounded-xl p-6 border transition-all duration-300 hover:-translate-y-1"
+              style={{ background: "#12091f", borderColor: "#2a1f4e" }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = `${colors[idx]}50`; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "#2a1f4e"; }}>
+              <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 border"
+                style={{ color: colors[idx], background: `${colors[idx]}15`, borderColor: `${colors[idx]}30` }}>
                 {icons[idx]}
               </div>
-              <h3 className="text-lg font-display font-semibold text-white mb-2">{feature.title}</h3>
-              <p className="text-sm text-[oklch(0.6_0.02_260)] leading-relaxed">{feature.description}</p>
+              <h3 className="text-lg font-bold text-white mb-2">{feature.title}</h3>
+              <p className="text-sm leading-relaxed" style={{ color: "#7060a8" }}>{feature.description}</p>
             </div>
           ))}
         </div>
@@ -506,14 +727,14 @@ function LiveFeedSection({ lang }: { lang: HomeLang }) {
     { id: 1, user: "0x76ab****e7c2", amount: "1,250.00", type: "Sprint Bot", country: "🇰🇷", time: "2s ago" },
     { id: 2, user: "0xae8f****3b4a", amount: "5,000.00", type: "Velocity Bot", country: "🇻🇳", time: "15s ago" },
     { id: 3, user: "0x8c6c****ed49", amount: "800.00", type: "Sprint Bot", country: "🇰🇷", time: "32s ago" },
-    { id: 4, user: "0x0ea7****20af", amount: "12,500.00", type: "Velocity Bot", country: "🇺🇸", time: "1m ago" },
-    { id: 5, user: "0xe2b2****4bb6", amount: "3,200.00", type: "Sprint Bot", country: "🇯🇵", time: "2m ago" },
+    { id: 4, user: "0x0ea7****20af", amount: "12,500.00", type: "Turbo Bot", country: "🇺🇸", time: "1m ago" },
+    { id: 5, user: "0xe2b2****4bb6", amount: "3,200.00", type: "Velocity Bot", country: "🇯🇵", time: "2m ago" },
   ]);
 
   useEffect(() => {
     const interval = setInterval(() => {
       const countries = ["🇰🇷", "🇻🇳", "🇺🇸", "🇯🇵", "🇨🇳", "🇸🇬"];
-      const types = ["Sprint Bot", "Velocity Bot"];
+      const types = ["Sprint Bot", "Velocity Bot", "Turbo Bot", "미래예측 게임", "Bitcoin Hash"];
       const newTx = {
         id: Date.now(),
         user: `0x${Math.random().toString(16).slice(2, 6)}****${Math.random().toString(16).slice(2, 6)}`,
@@ -532,33 +753,30 @@ function LiveFeedSection({ lang }: { lang: HomeLang }) {
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h2 className="text-2xl sm:text-3xl font-display font-bold text-white">
-              {t.title}<span className="text-gradient-red">{t.titleHighlight}</span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white">
+              {t.title}<span style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{t.titleHighlight}</span>
             </h2>
-            <p className="text-[oklch(0.55_0.02_260)] text-sm mt-1">{t.subtitle}</p>
+            <p className="text-sm mt-1" style={{ color: "#6050a0" }}>{t.subtitle}</p>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
             <span className="text-green-400 text-sm font-medium">{t.liveLabel}</span>
           </div>
         </div>
-
         <div className="space-y-3">
           {transactions.map((tx) => (
-            <div
-              key={tx.id}
-              className="flex items-center justify-between bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl px-5 py-4 animate-slide-up"
-            >
+            <div key={tx.id} className="flex items-center justify-between rounded-xl px-5 py-4 border transition-all"
+              style={{ background: "#12091f80", borderColor: "#2a1f4e" }}>
               <div className="flex items-center gap-3">
                 <span className="text-2xl">{tx.country}</span>
                 <div>
                   <div className="text-sm font-medium text-white font-mono">{tx.user}</div>
-                  <div className="text-xs text-[oklch(0.5_0.02_260)]">{tx.type}</div>
+                  <div className="text-xs" style={{ color: "#6050a0" }}>{tx.type}</div>
                 </div>
               </div>
               <div className="text-right">
                 <div className="text-sm font-bold text-green-400">+${tx.amount}</div>
-                <div className="text-xs text-[oklch(0.5_0.02_260)]">{tx.time}</div>
+                <div className="text-xs" style={{ color: "#6050a0" }}>{tx.time}</div>
               </div>
             </div>
           ))}
@@ -571,33 +789,23 @@ function LiveFeedSection({ lang }: { lang: HomeLang }) {
 // ─── FAQ Section ──────────────────────────────────────────────────────────────
 function FAQSection({ lang }: { lang: HomeLang }) {
   const t = homeTranslations[lang].faq;
-
   return (
     <section id="faq" className="py-24 relative">
-      <div className="absolute inset-0 bg-[oklch(0.1_0.018_260/0.3)]" />
+      <div className="absolute inset-0" style={{ background: "#0a0618" }} />
       <div className="relative container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
         <div className="text-center mb-16">
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold text-white mb-4">
-            {t.title}<span className="text-gradient-red">{t.titleHighlight}</span>
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
+            {t.title}<span style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{t.titleHighlight}</span>
           </h2>
-          <p className="text-[oklch(0.65_0.02_260)] text-lg">
-            {t.subtitle}
-          </p>
+          <p className="text-lg" style={{ color: "#9080c0" }}>{t.subtitle}</p>
         </div>
-
         <Accordion type="single" collapsible className="space-y-3">
           {t.items.map((faq, i) => (
-            <AccordionItem
-              key={i}
-              value={`item-${i}`}
-              className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl px-6 data-[state=open]:border-[oklch(0.55_0.22_25/0.4)] transition-colors"
-            >
-              <AccordionTrigger className="text-white font-medium text-left hover:no-underline py-5 font-body">
-                {faq.q}
-              </AccordionTrigger>
-              <AccordionContent className="text-[oklch(0.65_0.02_260)] pb-5 leading-relaxed font-body">
-                {faq.a}
-              </AccordionContent>
+            <AccordionItem key={i} value={`item-${i}`}
+              className="rounded-xl px-6 border transition-colors"
+              style={{ background: "#12091f", borderColor: "#2a1f4e" }}>
+              <AccordionTrigger className="text-white font-medium text-left hover:no-underline py-5">{faq.q}</AccordionTrigger>
+              <AccordionContent className="pb-5 leading-relaxed" style={{ color: "#9080c0" }}>{faq.a}</AccordionContent>
             </AccordionItem>
           ))}
         </Accordion>
@@ -609,29 +817,32 @@ function FAQSection({ lang }: { lang: HomeLang }) {
 // ─── Guide Section ─────────────────────────────────────────────────────────────
 function GuideSection({ lang }: { lang: HomeLang }) {
   const t = homeTranslations[lang].guide;
-
   return (
     <section id="guide" className="py-24 relative">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
         <div className="text-center mb-16">
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold text-white mb-4">
-            {t.title}<span className="text-gradient-red">{t.titleHighlight}</span>
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
+            {t.title}<span style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{t.titleHighlight}</span>
           </h2>
-          <p className="text-[oklch(0.65_0.02_260)] text-lg max-w-2xl mx-auto">
-            {t.subtitle}
-          </p>
+          <p className="text-lg max-w-2xl mx-auto" style={{ color: "#9080c0" }}>{t.subtitle}</p>
         </div>
-
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {t.steps.map((step, i) => (
             <div key={i} className="relative">
               {i < t.steps.length - 1 && (
-                <div className="hidden lg:block absolute top-8 left-full w-full h-px bg-gradient-to-r from-[oklch(0.55_0.22_25/0.5)] to-transparent z-10" />
+                <div className="hidden lg:block absolute top-8 left-full w-full h-px z-10"
+                  style={{ background: "linear-gradient(90deg, #7c5cbf50, transparent)" }} />
               )}
-              <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] hover:border-[oklch(0.55_0.22_25/0.4)] rounded-xl p-6 transition-all duration-300 hover-lift">
-                <div className="text-4xl font-display font-bold text-gradient-red mb-4">0{i + 1}</div>
-                <h3 className="text-lg font-display font-semibold text-white mb-2">{step.title}</h3>
-                <p className="text-sm text-[oklch(0.6_0.02_260)] leading-relaxed">{step.desc}</p>
+              <div className="rounded-xl p-6 border transition-all duration-300 hover:-translate-y-1"
+                style={{ background: "#12091f", borderColor: "#2a1f4e" }}
+                onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "#7c5cbf60"; }}
+                onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "#2a1f4e"; }}>
+                <div className="text-4xl font-bold mb-4"
+                  style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+                  0{i + 1}
+                </div>
+                <h3 className="text-lg font-bold text-white mb-2">{step.title}</h3>
+                <p className="text-sm leading-relaxed" style={{ color: "#7060a8" }}>{step.desc}</p>
               </div>
             </div>
           ))}
@@ -645,49 +856,37 @@ function GuideSection({ lang }: { lang: HomeLang }) {
 function Footer({ lang }: { lang: HomeLang }) {
   const t = homeTranslations[lang].footer;
   const nav = homeTranslations[lang].nav;
-
   return (
-    <footer className="border-t border-[oklch(0.22_0.035_260)] py-12">
+    <footer className="border-t py-12" style={{ borderColor: "#2a1f4e" }}>
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
         <div className="grid md:grid-cols-4 gap-8 mb-8">
           <div className="md:col-span-2">
             <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-500 to-red-700 flex items-center justify-center">
-                <Zap className="w-5 h-5 text-white" />
-              </div>
-              <span className="font-display text-xl font-bold text-gradient-red">XPlayBot</span>
+              <img src={XPLAY_LOGO} alt="XPlay" className="w-8 h-8 object-contain" />
+              <span className="font-bold text-xl" style={{ background: "linear-gradient(135deg, #7dd3fc, #a78bfa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>XPlay</span>
             </div>
-            <p className="text-sm text-[oklch(0.55_0.02_260)] max-w-xs leading-relaxed">
-              {t.desc}
-            </p>
+            <p className="text-sm max-w-xs leading-relaxed" style={{ color: "#6050a0" }}>{t.desc}</p>
           </div>
-
           <div>
-            <h4 className="font-display font-semibold text-white mb-4 text-sm uppercase tracking-wider">{t.platform}</h4>
+            <h4 className="font-semibold text-white mb-4 text-sm uppercase tracking-wider">{t.platform}</h4>
             <ul className="space-y-2">
-              {["Sprint Bot", "Velocity Bot", nav.products, nav.guide].map((item) => (
-                <li key={item}>
-                  <a href="#" className="text-sm text-[oklch(0.55_0.02_260)] hover:text-white transition-colors">{item}</a>
-                </li>
+              {["Sprint Bot", "Velocity Bot", "Turbo Bot", nav.guide].map((item) => (
+                <li key={item}><a href="#" className="text-sm transition-colors" style={{ color: "#6050a0" }} onMouseEnter={(e) => (e.target as HTMLElement).style.color = "white"} onMouseLeave={(e) => (e.target as HTMLElement).style.color = "#6050a0"}>{item}</a></li>
               ))}
             </ul>
           </div>
-
           <div>
-            <h4 className="font-display font-semibold text-white mb-4 text-sm uppercase tracking-wider">{t.community}</h4>
+            <h4 className="font-semibold text-white mb-4 text-sm uppercase tracking-wider">{t.community}</h4>
             <ul className="space-y-2">
               {["Telegram", "Twitter", "Discord", "Support"].map((item) => (
-                <li key={item}>
-                  <a href="#" className="text-sm text-[oklch(0.55_0.02_260)] hover:text-white transition-colors">{item}</a>
-                </li>
+                <li key={item}><a href="#" className="text-sm transition-colors" style={{ color: "#6050a0" }} onMouseEnter={(e) => (e.target as HTMLElement).style.color = "white"} onMouseLeave={(e) => (e.target as HTMLElement).style.color = "#6050a0"}>{item}</a></li>
               ))}
             </ul>
           </div>
         </div>
-
-        <div className="border-t border-[oklch(0.22_0.035_260)] pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-[oklch(0.45_0.02_260)]">{t.copyright}</p>
-          <p className="text-xs text-[oklch(0.45_0.02_260)]">{t.disclaimer}</p>
+        <div className="border-t pt-8 flex flex-col sm:flex-row items-center justify-between gap-4" style={{ borderColor: "#2a1f4e" }}>
+          <p className="text-xs" style={{ color: "#4030a0" }}>{t.copyright}</p>
+          <p className="text-xs" style={{ color: "#4030a0" }}>{t.disclaimer}</p>
         </div>
       </div>
     </footer>
@@ -697,12 +896,13 @@ function Footer({ lang }: { lang: HomeLang }) {
 // ─── Main Export ───────────────────────────────────────────────────────────────
 export default function Home() {
   const { lang, setLang } = useHomeLang();
-
   return (
-    <div className="min-h-screen bg-[oklch(0.08_0.015_260)] text-white">
+    <div className="min-h-screen text-white" style={{ background: "#080612" }}>
       <Navbar lang={lang} setLang={setLang} />
       <HeroSection lang={lang} />
+      <ProfitFlowSection lang={lang} />
       <ProductsSection lang={lang} />
+      <GamesSection lang={lang} />
       <FeaturesSection lang={lang} />
       <LiveFeedSection lang={lang} />
       <FAQSection lang={lang} />
