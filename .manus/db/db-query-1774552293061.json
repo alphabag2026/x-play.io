@@ -1,0 +1,9 @@
+{
+  "query": "INSERT IGNORE INTO system_settings (`key`, `value`, `description`, `category`) VALUES ('deposit_address', '', 'USDT 입금 수령 주소 (TRC-20)', 'payment'), ('deposit_network', 'TRC-20', '입금 네트워크', 'payment'), ('payment_notice', '아래 주소로 정확한 금액의 USDT를 전송한 후, 트랜잭션 해시를 입력해 주세요.', '결제 안내 메시지', 'payment');",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user ZhmXq2fuwbq2e6E.dc8b36d1b002 --database PXokMdspU6JqhQBBpgZpDu --execute INSERT IGNORE INTO system_settings (`key`, `value`, `description`, `category`) VALUES ('deposit_address', '', 'USDT 입금 수령 주소 (TRC-20)', 'payment'), ('deposit_network', 'TRC-20', '입금 네트워크', 'payment'), ('payment_notice', '아래 주소로 정확한 금액의 USDT를 전송한 후, 트랜잭션 해시를 입력해 주세요.', '결제 안내 메시지', 'payment');",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1631
+}

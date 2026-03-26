@@ -351,6 +351,104 @@ const adminRouter = router({
     }
     return result;
   }),
+
+  // Get pending payment orders
+  getPendingPayments: customAdminProcedure
+    .query(async () => {
+      const db = await getDb();
+      if (!db) return [];
+      return db.select({
+        id: exchangeOrders.id,
+        orderId: exchangeOrders.orderId,
+        userUid: exchangeOrders.userUid,
+        amount: exchangeOrders.amount,
+        currency: exchangeOrders.currency,
+        txHash: exchangeOrders.txHash,
+        status: exchangeOrders.status,
+        createdAt: exchangeOrders.createdAt,
+        productName: botProducts.name,
+        productNameKo: botProducts.nameKo,
+        cycleDays: botProducts.cycleDays,
+        dailyRoi: exchangeOrders.dailyRoi,
+        nickname: botUsers.nickname,
+        walletAddress: botUsers.walletAddress,
+      })
+        .from(exchangeOrders)
+        .leftJoin(botProducts, eq(exchangeOrders.botProductId, botProducts.id))
+        .leftJoin(botUsers, eq(exchangeOrders.userUid, botUsers.uid))
+        .where(eq(exchangeOrders.status, "pending"))
+        .orderBy(desc(exchangeOrders.createdAt));
+    }),
+
+  // Approve payment - activate the order
+  approvePayment: customAdminProcedure
+    .input(z.object({ orderId: z.string() }))
+    .mutation(async ({ input }) => {
+      const { TRPCError } = await import("@trpc/server");
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const order = await db.select().from(exchangeOrders)
+        .where(and(eq(exchangeOrders.orderId, input.orderId), eq(exchangeOrders.status, "pending")))
+        .limit(1);
+
+      if (order.length === 0) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Pending order not found" });
+      }
+
+      const o = order[0];
+      // Get product for cycle days
+      const product = o.botProductId ? await db.select().from(botProducts).where(eq(botProducts.id, o.botProductId)).limit(1) : [];
+      const cycleDays = product.length > 0 ? product[0].cycleDays : 30;
+
+      const startedAt = new Date();
+      const expiresAt = new Date(startedAt.getTime() + cycleDays * 24 * 60 * 60 * 1000);
+
+      await db.update(exchangeOrders)
+        .set({ status: "active", startedAt, expiresAt })
+        .where(eq(exchangeOrders.orderId, input.orderId));
+
+      return { success: true, message: "Payment approved, bot activated" };
+    }),
+
+  // Reject payment - cancel the order
+  rejectPayment: customAdminProcedure
+    .input(z.object({ orderId: z.string(), reason: z.string().optional() }))
+    .mutation(async ({ input }) => {
+      const { TRPCError } = await import("@trpc/server");
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      await db.update(exchangeOrders)
+        .set({ status: "cancelled" })
+        .where(and(eq(exchangeOrders.orderId, input.orderId), eq(exchangeOrders.status, "pending")));
+
+      return { success: true, message: "Payment rejected" };
+    }),
+
+  // Update deposit address setting
+  updatePaymentSettings: customAdminProcedure
+    .input(z.object({
+      depositAddress: z.string().optional(),
+      network: z.string().optional(),
+      notice: z.string().optional(),
+    }))
+    .mutation(async ({ input }) => {
+      const { TRPCError } = await import("@trpc/server");
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      if (input.depositAddress !== undefined) {
+        await db.update(systemSettings).set({ value: input.depositAddress }).where(eq(systemSettings.key, "deposit_address"));
+      }
+      if (input.network !== undefined) {
+        await db.update(systemSettings).set({ value: input.network }).where(eq(systemSettings.key, "deposit_network"));
+      }
+      if (input.notice !== undefined) {
+        await db.update(systemSettings).set({ value: input.notice }).where(eq(systemSettings.key, "payment_notice"));
+      }
+      return { success: true };
+    }),
 });
 
 // ─── Bot Users Router (custom admin token auth) ───────────────────────────────

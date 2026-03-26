@@ -43,12 +43,17 @@ export default function UserDashboard() {
   const [editingNickname, setEditingNickname] = useState(false);
   const [receiveAddr, setReceiveAddr] = useState("");
   const [editingAddr, setEditingAddr] = useState(false);
+  const [paymentStep, setPaymentStep] = useState<"select" | "payment" | "txhash" | "done">("select");
+  const [pendingOrderId, setPendingOrderId] = useState("");
+  const [txHashInput, setTxHashInput] = useState("");
 
   const getNonce = trpc.wallet.getNonce.useMutation();
   const verifySignature = trpc.wallet.verifySignature.useMutation();
   const updateNickname = trpc.wallet.updateNickname.useMutation();
   const updateReceiveAddress = trpc.wallet.updateReceiveAddress.useMutation();
   const subscribe = trpc.wallet.subscribe.useMutation();
+  const submitPayment = trpc.wallet.submitPayment.useMutation();
+  const { data: paymentInfo } = trpc.wallet.getPaymentInfo.useQuery();
 
   const { data: profile, refetch: refetchProfile } = trpc.wallet.getProfile.useQuery(undefined, {
     enabled: !!walletToken, retry: false,
@@ -127,14 +132,32 @@ export default function UserDashboard() {
     if (!selectedProduct || !subscribeAmount) return;
     try {
       const result = await subscribe.mutateAsync({ productId: selectedProduct, amount: subscribeAmount });
-      toast.success(`구독 활성화 - 주문 ID: ${result.orderId}`);
-      setSelectedProduct(null);
-      setSubscribeAmount("");
-      await refetchSubs();
-      await refetchProfile();
+      setPendingOrderId(result.orderId);
+      setPaymentStep("payment");
+      toast.success("주문 생성 완료! 입금을 진행해 주세요.");
     } catch (err: unknown) {
-      toast.error(`구독 실패: ${err instanceof Error ? err.message : "구독 실패"}`);
+      toast.error(`주문 실패: ${err instanceof Error ? err.message : "주문 실패"}`);
     }
+  }
+
+  async function handleSubmitTxHash() {
+    if (!pendingOrderId || !txHashInput.trim()) return;
+    try {
+      await submitPayment.mutateAsync({ orderId: pendingOrderId, txHash: txHashInput.trim() });
+      setPaymentStep("done");
+      toast.success("결제 정보가 제출되었습니다. 관리자 확인 후 봇이 활성화됩니다.");
+      await refetchSubs();
+    } catch (err: unknown) {
+      toast.error(`제출 실패: ${err instanceof Error ? err.message : "제출 실패"}`);
+    }
+  }
+
+  function resetPaymentFlow() {
+    setPaymentStep("select");
+    setSelectedProduct(null);
+    setSubscribeAmount("");
+    setPendingOrderId("");
+    setTxHashInput("");
   }
 
   const shortAddr = address ? `${address.slice(0, 6)}...${address.slice(-4)}` : "";
@@ -343,76 +366,217 @@ export default function UserDashboard() {
       {/* ─── Slide Panels ─────────────────────────────────────────────────────── */}
 
       {/* Bot Subscribe Panel */}
-      <Sheet open={activePanel === "bot-subscribe"} onOpenChange={(open) => !open && setActivePanel(null)}>
+      <Sheet open={activePanel === "bot-subscribe"} onOpenChange={(open) => { if (!open) { setActivePanel(null); resetPaymentFlow(); } }}>
         <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto">
           <div className="sticky top-0 z-10 bg-[#0d0d18]/95 backdrop-blur-sm border-b border-gray-800/60 px-5 py-4">
             <SheetHeader>
               <SheetTitle className="text-white flex items-center gap-2">
-                <Bot className="w-5 h-5 text-[#a78bfa]" />봇 구독
+                {paymentStep !== "select" && (
+                  <button onClick={() => paymentStep === "payment" ? setPaymentStep("select") : paymentStep === "txhash" ? setPaymentStep("payment") : resetPaymentFlow()}
+                    className="mr-1 text-gray-400 hover:text-white"><ArrowLeft className="w-4 h-4" /></button>
+                )}
+                <Bot className="w-5 h-5 text-[#a78bfa]" />
+                {paymentStep === "select" ? "봇 구독" : paymentStep === "payment" ? "USDT 입금" : paymentStep === "txhash" ? "결제 확인" : "제출 완료"}
               </SheetTitle>
             </SheetHeader>
+            {/* Step indicator */}
+            <div className="flex items-center gap-1 mt-3">
+              {["select", "payment", "txhash", "done"].map((step, i) => (
+                <div key={step} className={`h-1 flex-1 rounded-full transition-colors ${
+                  ["select", "payment", "txhash", "done"].indexOf(paymentStep) >= i ? "bg-[#a78bfa]" : "bg-gray-800"
+                }`} />
+              ))}
+            </div>
           </div>
           <div className="px-5 py-4 space-y-4">
-            {!products || products.length === 0 ? (
-              <div className="text-center py-12 text-gray-500 text-sm">등록된 봇 제품이 없습니다.</div>
-            ) : (
-              products.map(product => {
-                const isSelected = selectedProduct === product.id;
-                const accentColor = product.name?.includes("Sprint") ? "#a78bfa" : product.name?.includes("Velocity") ? "#7dd3fc" : "#fb923c";
-                return (
-                  <div key={product.id} className={`border rounded-xl overflow-hidden transition-all ${isSelected ? "border-white/30 bg-[#151520]" : "border-gray-800/50 bg-[#111118]"}`}>
-                    <div className="p-4 cursor-pointer" onClick={() => setSelectedProduct(isSelected ? null : product.id)}>
-                      <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: `${accentColor}15`, border: `1px solid ${accentColor}30` }}>
-                            {product.name?.includes("Sprint") ? <Zap className="w-5 h-5" style={{ color: accentColor }} /> :
-                             product.name?.includes("Velocity") ? <Cpu className="w-5 h-5" style={{ color: accentColor }} /> :
-                             <Flame className="w-5 h-5" style={{ color: accentColor }} />}
+
+            {/* Step 1: Select product & amount */}
+            {paymentStep === "select" && (
+              <>
+                {!products || products.length === 0 ? (
+                  <div className="text-center py-12 text-gray-500 text-sm">등록된 봇 제품이 없습니다.</div>
+                ) : (
+                  products.map(product => {
+                    const isSelected = selectedProduct === product.id;
+                    const accentColor = product.name?.includes("Sprint") ? "#a78bfa" : product.name?.includes("Velocity") ? "#7dd3fc" : "#fb923c";
+                    return (
+                      <div key={product.id} className={`border rounded-xl overflow-hidden transition-all ${isSelected ? "border-white/30 bg-[#151520]" : "border-gray-800/50 bg-[#111118]"}`}>
+                        <div className="p-4 cursor-pointer" onClick={() => setSelectedProduct(isSelected ? null : product.id)}>
+                          <div className="flex items-center justify-between mb-3">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: `${accentColor}15`, border: `1px solid ${accentColor}30` }}>
+                                {product.name?.includes("Sprint") ? <Zap className="w-5 h-5" style={{ color: accentColor }} /> :
+                                 product.name?.includes("Velocity") ? <Cpu className="w-5 h-5" style={{ color: accentColor }} /> :
+                                 <Flame className="w-5 h-5" style={{ color: accentColor }} />}
+                              </div>
+                              <div>
+                                <h3 className="text-white font-semibold text-sm">{product.nameKo || product.name}</h3>
+                                <p className="text-gray-500 text-xs">{product.name}</p>
+                              </div>
+                            </div>
+                            <ChevronRight className={`w-4 h-4 text-gray-500 transition-transform ${isSelected ? "rotate-90" : ""}`} />
                           </div>
-                          <div>
-                            <h3 className="text-white font-semibold text-sm">{product.nameKo || product.name}</h3>
-                            <p className="text-gray-500 text-xs">{product.name}</p>
+                          <div className="grid grid-cols-3 gap-2 text-center">
+                            <div className="bg-[#08061280] rounded-lg p-2">
+                              <div className="text-sm font-bold" style={{ color: accentColor }}>{product.dailyRoi}%</div>
+                              <div className="text-[10px] text-gray-600">일일 ROI</div>
+                            </div>
+                            <div className="bg-[#08061280] rounded-lg p-2">
+                              <div className="text-sm font-bold text-white">{product.cycleDays}일</div>
+                              <div className="text-[10px] text-gray-600">사이클</div>
+                            </div>
+                            <div className="bg-[#08061280] rounded-lg p-2">
+                              <div className="text-sm font-bold text-green-400">{product.totalRoi}%</div>
+                              <div className="text-[10px] text-gray-600">총 ROI</div>
+                            </div>
                           </div>
                         </div>
-                        <ChevronRight className={`w-4 h-4 text-gray-500 transition-transform ${isSelected ? "rotate-90" : ""}`} />
+                        {isSelected && (
+                          <div className="px-4 pb-4 pt-2 border-t border-gray-800/40 space-y-3">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="text-gray-500">투자 범위</span>
+                              <span className="text-white">{parseFloat(product.minAmount).toFixed(0)} ~ {parseFloat(product.maxAmount).toFixed(0)} USDT</span>
+                            </div>
+                            <div>
+                              <label className="text-xs text-gray-400 mb-1 block">투자 금액 (USDT)</label>
+                              <Input type="number" value={subscribeAmount} onChange={e => setSubscribeAmount(e.target.value)}
+                                placeholder={`${parseFloat(product.minAmount).toFixed(0)} ~ ${parseFloat(product.maxAmount).toFixed(0)}`}
+                                className="bg-[#08061280] border-gray-700 text-white h-10" />
+                            </div>
+                            <Button className="w-full bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] text-white border-0 font-semibold"
+                              onClick={handleSubscribe} disabled={subscribe.isPending}>
+                              {subscribe.isPending ? "주문 생성 중..." : "다음: 입금 안내"}
+                            </Button>
+                          </div>
+                        )}
                       </div>
-                      <div className="grid grid-cols-3 gap-2 text-center">
-                        <div className="bg-[#08061280] rounded-lg p-2">
-                          <div className="text-sm font-bold" style={{ color: accentColor }}>{product.dailyRoi}%</div>
-                          <div className="text-[10px] text-gray-600">일일 ROI</div>
-                        </div>
-                        <div className="bg-[#08061280] rounded-lg p-2">
-                          <div className="text-sm font-bold text-white">{product.cycleDays}일</div>
-                          <div className="text-[10px] text-gray-600">사이클</div>
-                        </div>
-                        <div className="bg-[#08061280] rounded-lg p-2">
-                          <div className="text-sm font-bold text-green-400">{product.totalRoi}%</div>
-                          <div className="text-[10px] text-gray-600">총 ROI</div>
-                        </div>
-                      </div>
-                    </div>
-                    {isSelected && (
-                      <div className="px-4 pb-4 pt-2 border-t border-gray-800/40 space-y-3">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-gray-500">투자 범위</span>
-                          <span className="text-white">{parseFloat(product.minAmount).toFixed(0)} ~ {parseFloat(product.maxAmount).toFixed(0)} USDT</span>
-                        </div>
-                        <div>
-                          <label className="text-xs text-gray-400 mb-1 block">투자 금액 (USDT)</label>
-                          <Input type="number" value={subscribeAmount} onChange={e => setSubscribeAmount(e.target.value)}
-                            placeholder={`${parseFloat(product.minAmount).toFixed(0)} ~ ${parseFloat(product.maxAmount).toFixed(0)}`}
-                            className="bg-[#08061280] border-gray-700 text-white h-10" />
-                        </div>
-                        <Button className="w-full bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] text-white border-0 font-semibold"
-                          onClick={handleSubscribe} disabled={subscribe.isPending}>
-                          {subscribe.isPending ? "처리 중..." : "구독 확인"}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
+                    );
+                  })
+                )}
+              </>
             )}
+
+            {/* Step 2: Payment - Show deposit address */}
+            {paymentStep === "payment" && (
+              <div className="space-y-4">
+                <div className="bg-gradient-to-br from-[#1a1a0a] to-[#111118] border border-yellow-800/30 rounded-xl p-5 text-center">
+                  <Wallet className="w-10 h-10 text-yellow-400 mx-auto mb-3" />
+                  <p className="text-white font-bold text-lg mb-1">{subscribeAmount} USDT</p>
+                  <p className="text-gray-400 text-xs">아래 주소로 정확한 금액을 전송해 주세요</p>
+                </div>
+
+                <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Shield className="w-4 h-4 text-green-400" />
+                    <span className="text-white text-sm font-medium">입금 주소 ({paymentInfo?.network || "TRC-20"})</span>
+                  </div>
+                  <div className="bg-[#08061280] rounded-lg px-3 py-3 mb-3">
+                    <p className="text-yellow-400 font-mono text-xs break-all select-all">
+                      {paymentInfo?.depositAddress || "입금 주소가 설정되지 않았습니다. 관리자에게 문의하세요."}
+                    </p>
+                  </div>
+                  <Button size="sm" className="w-full bg-gray-800 hover:bg-gray-700 text-white text-xs" onClick={() => {
+                    if (paymentInfo?.depositAddress) {
+                      navigator.clipboard.writeText(paymentInfo.depositAddress);
+                      toast.success("주소 복사 완료!");
+                    }
+                  }}>
+                    <Copy className="w-3.5 h-3.5 mr-1" />주소 복사
+                  </Button>
+                </div>
+
+                {paymentInfo?.notice && (
+                  <div className="bg-[#111118] border border-orange-800/30 rounded-xl p-4">
+                    <p className="text-orange-300 text-xs leading-relaxed">⚠️ {paymentInfo.notice}</p>
+                  </div>
+                )}
+
+                <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4 space-y-2 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">주문 번호</span>
+                    <span className="text-white font-mono">{pendingOrderId}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">전송 금액</span>
+                    <span className="text-yellow-400 font-bold">{subscribeAmount} USDT</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">네트워크</span>
+                    <span className="text-white">{paymentInfo?.network || "TRC-20"}</span>
+                  </div>
+                </div>
+
+                <Button className="w-full bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] text-white border-0 font-semibold h-11"
+                  onClick={() => setPaymentStep("txhash")}>
+                  전송 완료, 트랜잭션 해시 입력 →
+                </Button>
+              </div>
+            )}
+
+            {/* Step 3: Enter txHash */}
+            {paymentStep === "txhash" && (
+              <div className="space-y-4">
+                <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-5 text-center">
+                  <CheckCircle className="w-10 h-10 text-green-400 mx-auto mb-3" />
+                  <h3 className="text-white font-bold text-sm mb-1">트랜잭션 해시 입력</h3>
+                  <p className="text-gray-400 text-xs">전송 후 받은 트랜잭션 해시(TxID)를 입력해 주세요</p>
+                </div>
+
+                <div>
+                  <label className="text-xs text-gray-400 mb-2 block">트랜잭션 해시 (TxHash / TxID)</label>
+                  <Input value={txHashInput} onChange={e => setTxHashInput(e.target.value)}
+                    placeholder="0x... 또는 트랜잭션 해시 붙여넣기"
+                    className="bg-[#08061280] border-gray-700 text-white h-11 font-mono text-xs" />
+                </div>
+
+                <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4 space-y-2 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">주문 번호</span>
+                    <span className="text-white font-mono">{pendingOrderId}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">금액</span>
+                    <span className="text-yellow-400 font-bold">{subscribeAmount} USDT</span>
+                  </div>
+                </div>
+
+                <Button className="w-full bg-gradient-to-r from-green-600 to-emerald-600 text-white border-0 font-semibold h-11"
+                  onClick={handleSubmitTxHash} disabled={submitPayment.isPending || !txHashInput.trim()}>
+                  {submitPayment.isPending ? "제출 중..." : "결제 확인 제출"}
+                </Button>
+
+                <p className="text-gray-600 text-[10px] text-center">제출 후 관리자가 확인하면 봇이 자동 활성화됩니다</p>
+              </div>
+            )}
+
+            {/* Step 4: Done */}
+            {paymentStep === "done" && (
+              <div className="space-y-4 text-center py-8">
+                <div className="w-16 h-16 bg-green-900/30 rounded-full flex items-center justify-center mx-auto">
+                  <CheckCircle className="w-8 h-8 text-green-400" />
+                </div>
+                <h3 className="text-white font-bold text-lg">결제 정보 제출 완료!</h3>
+                <p className="text-gray-400 text-sm">관리자가 트랜잭션을 확인한 후<br/>봇이 자동으로 활성화됩니다.</p>
+                <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4 space-y-2 text-xs text-left">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">주문 번호</span>
+                    <span className="text-white font-mono">{pendingOrderId}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">TxHash</span>
+                    <span className="text-green-400 font-mono text-[10px] truncate max-w-[200px]">{txHashInput}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">상태</span>
+                    <Badge className="bg-yellow-900/40 text-yellow-400 text-[10px] border border-yellow-800/30">관리자 확인 대기</Badge>
+                  </div>
+                </div>
+                <Button className="w-full bg-gray-800 hover:bg-gray-700 text-white" onClick={resetPaymentFlow}>
+                  다른 봇 구독하기
+                </Button>
+              </div>
+            )}
+
           </div>
         </SheetContent>
       </Sheet>

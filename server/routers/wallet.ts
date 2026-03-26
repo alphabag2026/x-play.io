@@ -2,7 +2,7 @@ import { publicProcedure, router } from "../_core/trpc";
 import { z } from "zod";
 import { getDb } from "../db";
 import {
-  botUsers, botProducts, exchangeOrders, rewardDistributions, redemptionReviews,
+  botUsers, botProducts, exchangeOrders, rewardDistributions, redemptionReviews, systemSettings,
 } from "../../drizzle/schema";
 import { eq, desc, and, sum, count } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -226,11 +226,27 @@ export const walletRouter = router({
     }),
 
   // Subscribe to a bot product
+  // Get payment info (deposit address, network, notice)
+  getPaymentInfo: publicProcedure
+    .query(async () => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const settings = await db.select().from(systemSettings)
+        .where(eq(systemSettings.category, "payment"));
+      const map: Record<string, string> = {};
+      settings.forEach(s => { map[s.key] = s.value || ""; });
+      return {
+        depositAddress: map["deposit_address"] || "",
+        network: map["deposit_network"] || "TRC-20",
+        notice: map["payment_notice"] || "아래 주소로 정확한 금액의 USDT를 전송한 후, 트랜잭션 해시를 입력해 주세요.",
+      };
+    }),
+
+  // Step 1: Create order with pending status
   subscribe: walletProcedure
     .input(z.object({
       productId: z.number(),
       amount: z.string(),
-      txHash: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
@@ -257,8 +273,6 @@ export const walletRouter = router({
       }
 
       const orderId = `ORD-${nanoid(12).toUpperCase()}`;
-      const startedAt = new Date();
-      const expiresAt = new Date(startedAt.getTime() + p.cycleDays * 24 * 60 * 60 * 1000);
 
       await db.insert(exchangeOrders).values({
         orderId,
@@ -266,18 +280,55 @@ export const walletRouter = router({
         botProductId: input.productId,
         amount: input.amount,
         currency: "USDT",
-        status: "active",
+        status: "pending",
         dailyRoi: p.dailyRoi,
         totalEarned: "0",
-        txHash: input.txHash,
-        startedAt,
-        expiresAt,
       });
 
       return {
         success: true,
         orderId,
-        message: "Bot subscription activated successfully",
+        message: "주문이 생성되었습니다. USDT를 입금하고 트랜잭션 해시를 제출해 주세요.",
+      };
+    }),
+
+  // Step 2: Submit txHash for a pending order
+  submitPayment: walletProcedure
+    .input(z.object({
+      orderId: z.string(),
+      txHash: z.string().min(10, "유효한 트랜잭션 해시를 입력해 주세요"),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const order = await db.select().from(exchangeOrders)
+        .where(and(
+          eq(exchangeOrders.orderId, input.orderId),
+          eq(exchangeOrders.userUid, ctx.walletUser.uid),
+          eq(exchangeOrders.status, "pending")
+        ))
+        .limit(1);
+
+      if (order.length === 0) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "대기 중인 주문을 찾을 수 없습니다" });
+      }
+
+      // Check duplicate txHash
+      const existing = await db.select().from(exchangeOrders)
+        .where(eq(exchangeOrders.txHash, input.txHash))
+        .limit(1);
+      if (existing.length > 0) {
+        throw new TRPCError({ code: "CONFLICT", message: "이미 사용된 트랜잭션 해시입니다" });
+      }
+
+      await db.update(exchangeOrders)
+        .set({ txHash: input.txHash })
+        .where(eq(exchangeOrders.orderId, input.orderId));
+
+      return {
+        success: true,
+        message: "결제 정보가 제출되었습니다. 관리자 확인 후 봇이 활성화됩니다.",
       };
     }),
 

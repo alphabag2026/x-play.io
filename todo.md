@@ -178,3 +178,16 @@
 - [x] 오른쪽: 메뉴 카드 클릭 시 큰 슬라이드 패널로 상세 내용 열기
 - [x] 모바일: 전체 화면 슬라이드 패널 (w-full)
 - [x] 각 패널별 콘텐츠 구현 (봇 구독, 커뮤니티, 산하 매출, 나의 수익, 주문 기록, 지갑 설정)
+
+## USDT 결제 연동
+- [x] 봇 구독 시 입금 주소 표시 (관리자가 설정한 수금 주소)
+- [x] 트랜잭션 해시(txHash) 입력 필드 추가
+- [x] 주문 상태 플로우: pending → txHash 제출 → active (관리자 승인)
+- [x] 서버: subscribe API - 주문 pending 상태로 생성
+- [x] 서버: submitPayment API 추가 (txHash 제출 + 중복 검사)
+- [x] 서버: 관리자 approvePayment/rejectPayment API 추가
+- [x] 서버: getPaymentInfo API (deposit_address, network, notice)
+- [x] 서버: updatePaymentSettings API (관리자 입금 주소 설정)
+- [x] 프론트: 4단계 결제 UI (제품 선택 → 입금 안내 → txHash 입력 → 완료)
+- [x] 프론트: 단계 인디케이터 + 뒤로가기 버튼
+- [ ] 관리자 백오피스: 결제 승인 관리 페이지 UI
