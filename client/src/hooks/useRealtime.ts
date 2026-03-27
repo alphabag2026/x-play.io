@@ -41,6 +41,18 @@ export interface CronJobNotification {
   timestamp: Date;
 }
 
+export interface BotEarningsBreakdown {
+  productId: number;
+  productName: string;
+  productType: string;
+  orderCount: number;
+  totalInvestment: string;
+  dailyEarnings: string;
+  perSecondRate: string;
+  avgRoi: string;
+  share: string;
+}
+
 export interface LiveEarnings {
   activeOrderCount: number;
   totalActiveInvestment: string;
@@ -48,6 +60,7 @@ export interface LiveEarnings {
   perSecondRate: string;
   todayDistributed: string;
   todayDistributedCount: number;
+  botBreakdown: BotEarningsBreakdown[];
   timestamp: Date;
 }
 

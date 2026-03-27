@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { trpc } from "@/lib/trpc";
 import { Users, ShoppingCart, TrendingUp, DollarSign, Activity, Clock, BarChart3, ArrowUpRight, Wifi, WifiOff, Bell, PieChart, Download, Play, Loader2 } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LineChart, Line, Legend, PieChart as RechartsPieChart, Pie, Cell } from "recharts";
-import { useRealtime, LiveOrder, LiveUser, LiveEarnings } from "@/hooks/useRealtime";
+import { useRealtime, LiveOrder, LiveUser, LiveEarnings, BotEarningsBreakdown } from "@/hooks/useRealtime";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
 
@@ -423,8 +423,78 @@ export default function AdminDashboard() {
             </div>
           </div>
 
+          {/* Bot-by-Bot Earnings Breakdown */}
+          {liveEarnings?.botBreakdown && liveEarnings.botBreakdown.length > 0 && (
+            <div className="mt-5 border-t border-[oklch(0.2_0.04_260)] pt-5">
+              <h4 className="text-xs font-medium text-[oklch(0.55_0.02_260)] mb-3 uppercase tracking-wider">Bot Product Breakdown</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {liveEarnings.botBreakdown.map((bot, idx) => {
+                  const colorSets = [
+                    { gradient: "from-blue-500 to-cyan-400", text: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/20" },
+                    { gradient: "from-purple-500 to-pink-400", text: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/20" },
+                    { gradient: "from-emerald-500 to-green-400", text: "text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/20" },
+                    { gradient: "from-orange-500 to-amber-400", text: "text-orange-400", bg: "bg-orange-500/10", border: "border-orange-500/20" },
+                    { gradient: "from-rose-500 to-red-400", text: "text-rose-400", bg: "bg-rose-500/10", border: "border-rose-500/20" },
+                    { gradient: "from-teal-500 to-cyan-400", text: "text-teal-400", bg: "bg-teal-500/10", border: "border-teal-500/20" },
+                  ];
+                  const c = colorSets[idx % colorSets.length];
+                  const botPerSecond = parseFloat(bot.perSecondRate || "0");
+
+                  return (
+                    <div key={bot.productId} className={`bg-[oklch(0.1_0.02_260)] rounded-xl p-4 border ${c.border} relative overflow-hidden`}>
+                      {/* Share indicator bar */}
+                      <div className="absolute top-0 left-0 h-1 rounded-t-xl transition-all duration-1000"
+                        style={{ width: `${parseFloat(bot.share)}%`, background: `linear-gradient(to right, var(--tw-gradient-stops))` }}
+                      >
+                        <div className={`h-full w-full bg-gradient-to-r ${c.gradient} rounded-t-xl`} />
+                      </div>
+
+                      {/* Bot Header */}
+                      <div className="flex items-center justify-between mb-3 mt-1">
+                        <div className="flex items-center gap-2">
+                          <div className={`w-2 h-2 rounded-full bg-gradient-to-r ${c.gradient}`} />
+                          <span className="text-white text-sm font-medium truncate max-w-[120px]">{bot.productName}</span>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded ${c.bg} ${c.text} font-medium`}>{bot.productType}</span>
+                        </div>
+                        <span className="text-xs text-[oklch(0.5_0.02_260)]">{bot.share}%</span>
+                      </div>
+
+                      {/* Bot Stats Grid */}
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                        <div>
+                          <div className="text-[10px] text-[oklch(0.45_0.02_260)]">Investment</div>
+                          <div className="text-sm text-white font-mono">${parseFloat(bot.totalInvestment).toLocaleString()}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-[oklch(0.45_0.02_260)]">Daily Earnings</div>
+                          <div className={`text-sm font-mono ${c.text}`}>${parseFloat(bot.dailyEarnings).toFixed(2)}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-[oklch(0.45_0.02_260)]">Orders</div>
+                          <div className="text-sm text-white font-mono">{bot.orderCount}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-[oklch(0.45_0.02_260)]">Avg ROI</div>
+                          <div className="text-sm text-green-400 font-mono">{bot.avgRoi}%/day</div>
+                        </div>
+                      </div>
+
+                      {/* Per-second rate */}
+                      <div className="mt-2 pt-2 border-t border-[oklch(0.15_0.02_260)]">
+                        <div className="flex justify-between items-center">
+                          <span className="text-[10px] text-[oklch(0.4_0.02_260)]">Rate</span>
+                          <span className={`text-xs font-mono tabular-nums ${c.text}`}>+${botPerSecond.toFixed(8)}/sec</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Progress Bars */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-4 mt-5">
             <div>
               <div className="flex justify-between text-xs mb-1.5">
                 <span className="text-[oklch(0.55_0.02_260)]">Active Investment</span>

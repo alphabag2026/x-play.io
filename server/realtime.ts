@@ -1,7 +1,7 @@
 import { Server as SocketIOServer, Socket } from "socket.io";
 import { Server as HTTPServer } from "http";
 import { getDb } from "./db";
-import { botUsers, exchangeOrders, arbitrageOrders, rewardDistributions } from "../drizzle/schema";
+import { botUsers, exchangeOrders, arbitrageOrders, rewardDistributions, botProducts } from "../drizzle/schema";
 import { count, eq, sql, gte } from "drizzle-orm";
 
 let io: SocketIOServer | null = null;
@@ -163,17 +163,40 @@ async function fetchLiveEarnings() {
   if (!db) return null;
 
   try {
-    // Get all active orders with their dailyRoi
+    // Get all active orders with their dailyRoi AND botProductId
     const activeOrdersData = await db.select({
       amount: exchangeOrders.amount,
       dailyRoi: exchangeOrders.dailyRoi,
+      botProductId: exchangeOrders.botProductId,
     }).from(exchangeOrders)
       .where(eq(exchangeOrders.status, "active"));
 
-    // Calculate total daily earnings and per-second rate
+    // Get all bot products for name mapping
+    const allProducts = await db.select({
+      id: botProducts.id,
+      name: botProducts.name,
+      nameEn: botProducts.nameEn,
+      type: botProducts.type,
+      dailyRoi: botProducts.dailyRoi,
+    }).from(botProducts);
+
+    const productMap = new Map(allProducts.map(p => [p.id, p]));
+
+    // Calculate total + per-bot breakdown
     let totalDailyEarnings = 0;
     let totalActiveInvestment = 0;
     let activeOrderCount = 0;
+
+    const botAccum: Record<number, {
+      productId: number;
+      productName: string;
+      productType: string;
+      orderCount: number;
+      totalInvestment: number;
+      dailyEarnings: number;
+      avgRoi: number;
+      roiSum: number;
+    }> = {};
 
     for (const order of activeOrdersData) {
       const amount = parseFloat(order.amount || "0");
@@ -182,9 +205,43 @@ async function fetchLiveEarnings() {
       totalDailyEarnings += dailyEarning;
       totalActiveInvestment += amount;
       activeOrderCount++;
+
+      const pid = order.botProductId ?? 0;
+      if (!botAccum[pid]) {
+        const product = productMap.get(pid);
+        botAccum[pid] = {
+          productId: pid,
+          productName: product?.nameEn || product?.name || (pid === 0 ? "Unknown" : `Bot #${pid}`),
+          productType: product?.type || "custom",
+          orderCount: 0,
+          totalInvestment: 0,
+          dailyEarnings: 0,
+          avgRoi: 0,
+          roiSum: 0,
+        };
+      }
+      botAccum[pid].orderCount++;
+      botAccum[pid].totalInvestment += amount;
+      botAccum[pid].dailyEarnings += dailyEarning;
+      botAccum[pid].roiSum += roi;
     }
 
-    const perSecondRate = totalDailyEarnings / 86400; // 24*60*60
+    // Finalize bot breakdown
+    const botBreakdown = Object.values(botAccum).map(b => ({
+      productId: b.productId,
+      productName: b.productName,
+      productType: b.productType,
+      orderCount: b.orderCount,
+      totalInvestment: b.totalInvestment.toFixed(2),
+      dailyEarnings: b.dailyEarnings.toFixed(4),
+      perSecondRate: (b.dailyEarnings / 86400).toFixed(8),
+      avgRoi: (b.roiSum / b.orderCount).toFixed(2),
+      share: totalDailyEarnings > 0
+        ? ((b.dailyEarnings / totalDailyEarnings) * 100).toFixed(1)
+        : "0.0",
+    })).sort((a, b) => parseFloat(b.dailyEarnings) - parseFloat(a.dailyEarnings));
+
+    const perSecondRate = totalDailyEarnings / 86400;
 
     // Get today's total distributed rewards
     const todayStart = new Date();
@@ -202,6 +259,7 @@ async function fetchLiveEarnings() {
       perSecondRate: perSecondRate.toFixed(8),
       todayDistributed: todayRewards?.total ?? "0",
       todayDistributedCount: todayRewards?.count ?? 0,
+      botBreakdown,
       timestamp: new Date(),
     };
   } catch (err) {

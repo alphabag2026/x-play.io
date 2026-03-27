@@ -304,3 +304,9 @@
 - [x] 서버: 실시간 수익 누적 계산 (fetchLiveEarnings - 활성 주문 기반 초당 수익률)
 - [x] 서버: Socket.io 실시간 수익 브로드캐스트 (earnings:live, 3초 간격)
 - [x] UI: 관리자 대시보드 라이브 카운터 (requestAnimationFrame 기반 실시간 수익 누적 애니메이션)
+
+## 실시간 모니터 봇별 수익 세분화
+- [x] 서버: fetchLiveEarnings에 봇 상품별 수익 데이터 (botBreakdown) 추가
+- [x] 클라이언트: LiveEarnings 타입에 botBreakdown + BotEarningsBreakdown 필드 추가
+- [x] UI: AdminDashboard 라이브 모니터에 봇별 수익 카드 (6색 그라데이션 + share% + per-sec rate)
+- [x] 테스트: 봇별 수익 계산 로직 검증 (7개 테스트 케이스 - 그룹핑/수익/share%/avgRoi/정렬/unknown/per-sec)
