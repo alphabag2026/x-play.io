@@ -609,6 +609,55 @@ export const walletRouter = router({
       return { trend };
     }),
 
+  // ─── Earnings CSV Export ───
+  getEarningsCSV: walletProcedure
+    .input(z.object({ days: z.number().min(7).max(365).default(30) }))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const sinceDate = new Date();
+      sinceDate.setDate(sinceDate.getDate() - input.days);
+
+      const rewards = await db.select({
+        amount: rewardDistributions.amount,
+        type: rewardDistributions.type,
+        status: rewardDistributions.status,
+        createdAt: rewardDistributions.createdAt,
+      })
+        .from(rewardDistributions)
+        .where(and(
+          eq(rewardDistributions.userUid, ctx.walletUser.uid),
+          gte(rewardDistributions.createdAt, sinceDate)
+        ))
+        .orderBy(rewardDistributions.createdAt);
+
+      // Build CSV rows
+      const header = "Date,Type,Amount (USDT),Status";
+      const rows = rewards.map(r => {
+        const date = new Date(r.createdAt).toISOString().slice(0, 19).replace('T', ' ');
+        return `${date},${r.type},${r.amount},${r.status}`;
+      });
+
+      // Summary
+      let totalDaily = 0, totalReferral = 0, totalBonus = 0;
+      for (const r of rewards) {
+        const amt = parseFloat(r.amount);
+        if (r.type === "daily") totalDaily += amt;
+        else if (r.type === "referral") totalReferral += amt;
+        else totalBonus += amt;
+      }
+      const grandTotal = totalDaily + totalReferral + totalBonus;
+
+      rows.push("");
+      rows.push(`Summary,,Total: ${grandTotal.toFixed(4)} USDT,`);
+      rows.push(`Daily Earnings,,${totalDaily.toFixed(4)} USDT,`);
+      rows.push(`Referral Earnings,,${totalReferral.toFixed(4)} USDT,`);
+      rows.push(`Bonus Earnings,,${totalBonus.toFixed(4)} USDT,`);
+
+      return { csv: [header, ...rows].join("\n"), filename: `xplaybot-earnings-${input.days}d.csv` };
+    }),
+
   // ─── Community Tree (2-level deep) ───
   getCommunityTree: walletProcedure
     .query(async ({ ctx }) => {

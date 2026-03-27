@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useLocation } from "wouter";
+import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -552,7 +553,10 @@ function BotCardSlider({ products, t }: { products: any[]; t: any }) {
                       <p className="text-xs" style={{ color: "#6050a0" }}>{product.nameKo}</p>
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 mb-4 p-3 rounded-xl border" style={{ background: "#08061280", borderColor: "#2a1f4e" }}>
+                  <div className="relative grid grid-cols-3 gap-2 mb-4 p-3 rounded-xl border" style={{ background: "#08061280", borderColor: "#2a1f4e" }}>
+                    <span className="absolute -top-2 right-3 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold uppercase tracking-wider bg-green-500/20 text-green-400 border border-green-500/30">
+                      <span className="w-1 h-1 rounded-full bg-green-400 animate-pulse" /> LIVE
+                    </span>
                     <div className="text-center">
                       <div className="text-lg font-bold" style={{ color: product.accentColor }}>{product.dailyRoi}</div>
                       <div className="text-[10px] mt-0.5" style={{ color: "#5040a0" }}>{t.dailyRoi}</div>
@@ -599,9 +603,35 @@ function BotCardSlider({ products, t }: { products: any[]; t: any }) {
   );
 }
 
-// ─── Bot Products Section ──────────────────────────────────────────────────────
+// ─── Bot Products Section ────────────────────────────────────────────────────────
 function ProductsSection({ lang }: { lang: HomeLang }) {
   const t = homeTranslations[lang].products;
+
+  // Fetch live bot product data from DB
+  const { data: liveProducts } = trpc.botProducts.list.useQuery(undefined, {
+    staleTime: 30_000, // refresh every 30s
+    refetchInterval: 30_000,
+  });
+
+  // Helper to get live ROI for a product name
+  const getLiveRoi = (name: string, fallback: string) => {
+    if (!liveProducts) return fallback;
+    const match = liveProducts.find(p => p.name.toLowerCase().includes(name.toLowerCase()));
+    if (!match) return fallback;
+    return `${parseFloat(match.dailyRoi).toFixed(1)}%`;
+  };
+  const getLiveTotalRoi = (name: string, fallback: string) => {
+    if (!liveProducts) return fallback;
+    const match = liveProducts.find(p => p.name.toLowerCase().includes(name.toLowerCase()));
+    if (!match) return fallback;
+    return `${parseFloat(match.totalRoi).toFixed(0)}%`;
+  };
+  const getLiveCycleDays = (name: string, fallback: number) => {
+    if (!liveProducts) return fallback;
+    const match = liveProducts.find(p => p.name.toLowerCase().includes(name.toLowerCase()));
+    if (!match) return fallback;
+    return match.cycleDays;
+  };
 
   const products = [
     {
@@ -610,7 +640,7 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
       icon: <Zap className="w-8 h-8" />,
       badge: t.popular,
       minAmount: "100", maxAmount: "999",
-      dailyRoi: "0.5%", cycleDays: 30, totalRoi: "15%",
+      dailyRoi: getLiveRoi("Sprint", "0.5%"), cycleDays: getLiveCycleDays("Sprint", 30), totalRoi: getLiveTotalRoi("Sprint", "15%"),
       features: t.sprintFeatures,
       gradient: "from-[#1a0a3e] to-[#0d1228]",
       border: "border-[#7c5cbf]/40",
@@ -624,7 +654,7 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
       icon: <Cpu className="w-8 h-8" />,
       badge: t.premium,
       minAmount: "1,000", maxAmount: "4,999",
-      dailyRoi: "0.8%", cycleDays: 45, totalRoi: "36%",
+      dailyRoi: getLiveRoi("Velocity", "0.8%"), cycleDays: getLiveCycleDays("Velocity", 45), totalRoi: getLiveTotalRoi("Velocity", "36%"),
       features: t.velocityFeatures,
       gradient: "from-[#0a1a3e] to-[#0d1228]",
       border: "border-[#4f8ef7]/40",
@@ -639,8 +669,7 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
       badge: lang === "ko" ? "VIP" : "VIP",
       isNew: true,
       minAmount: "5,000", maxAmount: "50,000",
-      dailyRoi: "1.2%", cycleDays: 60, totalRoi: "72%",
-      features: lang === "ko"
+      dailyRoi: getLiveRoi("Turbo", "1.2%"), cycleDays: getLiveCycleDays("Turbo", 60), totalRoi: getLiveTotalRoi("Turbo", "72%"),     features: lang === "ko"
         ? ["고빈도 차익거래 알고리즘", "다중 거래소 동시 실행", "VIP 전용 지원", "우선 출금 처리"]
         : lang === "zh"
         ? ["高频套利算法", "多交易所同时执行", "VIP专属支持", "优先提款处理"]
@@ -695,7 +724,12 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
                   <p className="text-xs" style={{ color: "#6050a0" }}>{product.nameKo}</p>
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-3 mb-6 p-4 rounded-xl border" style={{ background: "#08061280", borderColor: "#2a1f4e" }}>
+              <div className="relative grid grid-cols-3 gap-3 mb-6 p-4 rounded-xl border" style={{ background: "#08061280", borderColor: "#2a1f4e" }}>
+                {liveProducts && (
+                  <span className="absolute -top-2 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-green-500/20 text-green-400 border border-green-500/30">
+                    <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" /> LIVE
+                  </span>
+                )}
                 <div className="text-center">
                   <div className="text-xl font-bold" style={{ color: product.accentColor }}>{product.dailyRoi}</div>
                   <div className="text-xs mt-1" style={{ color: "#5040a0" }}>{t.dailyRoi}</div>

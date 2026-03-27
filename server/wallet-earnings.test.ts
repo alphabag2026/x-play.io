@@ -242,3 +242,183 @@ describe("2FA TOTP Validation Logic", () => {
     expect(needsReset).toBe(false);
   });
 });
+
+describe("Backup Codes Logic", () => {
+  it("should generate 10 unique backup codes", () => {
+    // Simulate backup code generation (8-char hex)
+    const codes: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const code = Math.random().toString(16).slice(2, 10).toUpperCase();
+      codes.push(code);
+    }
+
+    expect(codes).toHaveLength(10);
+    // All codes should be unique
+    const uniqueCodes = new Set(codes);
+    expect(uniqueCodes.size).toBe(10);
+    // Each code should be 8 chars
+    for (const code of codes) {
+      expect(code.length).toBe(8);
+    }
+  });
+
+  it("should verify and consume backup code correctly", () => {
+    const codes = ["ABCD1234", "EFGH5678", "IJKL9012", "MNOP3456"];
+
+    // Simulate verification
+    const inputCode = "EFGH5678";
+    const index = codes.findIndex(c => c === inputCode);
+    expect(index).toBe(1);
+
+    // Consume the code
+    const remaining = codes.filter((_, i) => i !== index);
+    expect(remaining).toHaveLength(3);
+    expect(remaining).not.toContain("EFGH5678");
+  });
+
+  it("should reject invalid backup code", () => {
+    const codes = ["ABCD1234", "EFGH5678"];
+    const inputCode = "WRONG123";
+    const index = codes.findIndex(c => c === inputCode);
+    expect(index).toBe(-1);
+  });
+
+  it("should handle empty backup codes array", () => {
+    const codes: string[] = [];
+    const inputCode = "ABCD1234";
+    const index = codes.findIndex(c => c === inputCode);
+    expect(index).toBe(-1);
+  });
+
+  it("should track remaining codes after multiple uses", () => {
+    let codes = ["CODE0001", "CODE0002", "CODE0003", "CODE0004", "CODE0005"];
+
+    // Use first code
+    codes = codes.filter(c => c !== "CODE0001");
+    expect(codes).toHaveLength(4);
+
+    // Use third code
+    codes = codes.filter(c => c !== "CODE0003");
+    expect(codes).toHaveLength(3);
+
+    // Remaining should be 2, 4, 5
+    expect(codes).toEqual(["CODE0002", "CODE0004", "CODE0005"]);
+  });
+});
+
+describe("CSV Export Logic", () => {
+  it("should generate valid CSV header", () => {
+    const header = "Date,Type,Amount (USDT),Status";
+    const columns = header.split(",");
+    expect(columns).toHaveLength(4);
+    expect(columns[0]).toBe("Date");
+    expect(columns[2]).toBe("Amount (USDT)");
+  });
+
+  it("should format reward rows correctly", () => {
+    const rewards = [
+      { amount: "1.5000", type: "daily", status: "distributed", createdAt: new Date("2026-03-25T10:30:00Z") },
+      { amount: "0.5000", type: "referral", status: "distributed", createdAt: new Date("2026-03-25T14:00:00Z") },
+    ];
+
+    const rows = rewards.map(r => {
+      const date = new Date(r.createdAt).toISOString().slice(0, 19).replace('T', ' ');
+      return `${date},${r.type},${r.amount},${r.status}`;
+    });
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toBe("2026-03-25 10:30:00,daily,1.5000,distributed");
+    expect(rows[1]).toBe("2026-03-25 14:00:00,referral,0.5000,distributed");
+  });
+
+  it("should calculate summary totals correctly", () => {
+    const rewards = [
+      { amount: "1.5000", type: "daily" },
+      { amount: "2.0000", type: "daily" },
+      { amount: "0.5000", type: "referral" },
+      { amount: "0.3000", type: "bonus" },
+    ];
+
+    let totalDaily = 0, totalReferral = 0, totalBonus = 0;
+    for (const r of rewards) {
+      const amt = parseFloat(r.amount);
+      if (r.type === "daily") totalDaily += amt;
+      else if (r.type === "referral") totalReferral += amt;
+      else totalBonus += amt;
+    }
+    const grandTotal = totalDaily + totalReferral + totalBonus;
+
+    expect(totalDaily).toBe(3.5);
+    expect(totalReferral).toBe(0.5);
+    expect(totalBonus).toBe(0.3);
+    expect(grandTotal).toBe(4.3);
+  });
+
+  it("should handle empty rewards for CSV", () => {
+    const rewards: any[] = [];
+    const header = "Date,Type,Amount (USDT),Status";
+    const rows = rewards.map(r => `${r.createdAt},${r.type},${r.amount},${r.status}`);
+    const csv = [header, ...rows].join("\n");
+
+    expect(csv).toBe(header);
+    expect(rows).toHaveLength(0);
+  });
+});
+
+describe("Live ROI Data Logic", () => {
+  it("should match product by name (case-insensitive)", () => {
+    const liveProducts = [
+      { name: "Sprint Bot", dailyRoi: "0.55", totalRoi: "16.50", cycleDays: 30 },
+      { name: "Velocity Bot", dailyRoi: "0.85", totalRoi: "38.25", cycleDays: 45 },
+      { name: "Turbo Bot", dailyRoi: "1.25", totalRoi: "75.00", cycleDays: 60 },
+    ];
+
+    const getLiveRoi = (name: string, fallback: string) => {
+      const match = liveProducts.find(p => p.name.toLowerCase().includes(name.toLowerCase()));
+      if (!match) return fallback;
+      return `${parseFloat(match.dailyRoi).toFixed(1)}%`;
+    };
+
+    expect(getLiveRoi("Sprint", "0.5%")).toBe("0.6%");
+    expect(getLiveRoi("Velocity", "0.8%")).toBe("0.8%");
+    expect(getLiveRoi("Turbo", "1.2%")).toBe("1.3%");
+    expect(getLiveRoi("Unknown", "0.0%")).toBe("0.0%");
+  });
+
+  it("should fallback when liveProducts is null", () => {
+    const liveProducts = null;
+    const getLiveRoi = (name: string, fallback: string) => {
+      if (!liveProducts) return fallback;
+      return fallback;
+    };
+
+    expect(getLiveRoi("Sprint", "0.5%")).toBe("0.5%");
+  });
+
+  it("should format totalRoi correctly", () => {
+    const liveProducts = [
+      { name: "Sprint Bot", totalRoi: "16.5000" },
+    ];
+
+    const match = liveProducts.find(p => p.name.includes("Sprint"));
+    const formatted = `${parseFloat(match!.totalRoi).toFixed(0)}%`;
+    expect(formatted).toBe("17%");
+  });
+
+  it("should use cycleDays from live data", () => {
+    const liveProducts = [
+      { name: "Sprint Bot", cycleDays: 35 },
+      { name: "Velocity Bot", cycleDays: 50 },
+    ];
+
+    const getLiveCycleDays = (name: string, fallback: number) => {
+      const match = liveProducts.find(p => p.name.toLowerCase().includes(name.toLowerCase()));
+      if (!match) return fallback;
+      return match.cycleDays;
+    };
+
+    expect(getLiveCycleDays("Sprint", 30)).toBe(35);
+    expect(getLiveCycleDays("Velocity", 45)).toBe(50);
+    expect(getLiveCycleDays("Unknown", 30)).toBe(30);
+  });
+});

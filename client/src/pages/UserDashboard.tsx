@@ -17,7 +17,7 @@ import {
 import {
   Copy, Share2, Users, Gift, Bot, TrendingUp, Wallet, History,
   ChevronRight, ChevronDown, ChevronUp, ArrowLeft, Zap, Cpu, Flame, CheckCircle, X,
-  DollarSign, BarChart3, UserPlus, Shield, Settings, Clock, GitBranch
+  DollarSign, BarChart3, UserPlus, Shield, Settings, Clock, GitBranch, Download
 } from "lucide-react";
 
 const WALLET_TOKEN_KEY = "xplaybot_wallet_token";
@@ -839,15 +839,38 @@ export default function UserDashboard() {
             <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-white text-sm font-medium">수익 추이</h3>
-                <div className="flex gap-1">
-                  {[7, 30, 90].map(d => (
-                    <button key={d} onClick={() => setChartDays(d)}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all ${
-                        chartDays === d ? "bg-[#fbbf24]/20 text-[#fbbf24] border border-[#fbbf24]/30" : "text-gray-500 hover:text-gray-300"
-                      }`}>
-                      {d}일
-                    </button>
-                  ))}
+                <div className="flex items-center gap-2">
+                  <div className="flex gap-1">
+                    {[7, 30, 90].map(d => (
+                      <button key={d} onClick={() => setChartDays(d)}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all ${
+                          chartDays === d ? "bg-[#fbbf24]/20 text-[#fbbf24] border border-[#fbbf24]/30" : "text-gray-500 hover:text-gray-300"
+                        }`}>
+                        {d}일
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={() => {
+                      if (!earningsTrend?.trend) return;
+                      const header = "Date,Daily (USDT),Referral (USDT),Bonus (USDT),Total (USDT),Cumulative (USDT)";
+                      const rows = earningsTrend.trend.map(r => `${r.date},${r.daily},${r.referral},${r.bonus},${r.total},${r.cumulative}`);
+                      const csvContent = "\uFEFF" + [header, ...rows].join("\n");
+                      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `xplaybot-earnings-${chartDays}d.csv`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                      toast.success("CSV 다운로드 완료");
+                    }}
+                    disabled={!earningsTrend?.trend || earningsTrend.trend.length === 0}
+                    className="p-1.5 rounded-lg text-gray-500 hover:text-[#fbbf24] hover:bg-[#fbbf24]/10 transition-all disabled:opacity-30"
+                    title="CSV 다운로드"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
               <div className="h-[200px] w-full">

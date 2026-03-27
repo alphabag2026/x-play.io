@@ -1,10 +1,60 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
-import { Shield, Key, Smartphone, CheckCircle, AlertCircle, Eye, EyeOff, Users, RotateCcw, ShieldOff } from "lucide-react";
+import { Shield, Key, Smartphone, CheckCircle, AlertCircle, Eye, EyeOff, Users, RotateCcw, ShieldOff, Copy, Download, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
+
+function BackupCodesDisplay({ codes, onClose }: { codes: string[]; onClose: () => void }) {
+  const copyAll = () => {
+    navigator.clipboard.writeText(codes.join("\n"));
+    toast.success("Backup codes copied to clipboard");
+  };
+
+  const downloadCodes = () => {
+    const content = `XPlayBot 2FA Backup Codes\n${'='.repeat(30)}\nGenerated: ${new Date().toLocaleString()}\n\n${codes.map((c, i) => `${String(i + 1).padStart(2, '0')}. ${c}`).join('\n')}\n\nEach code can only be used once.\nKeep these codes in a safe place.`;
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'xplaybot-backup-codes.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Backup codes downloaded");
+  };
+
+  return (
+    <div className="mt-4 p-4 bg-[oklch(0.1_0.02_260)] border border-amber-500/30 rounded-xl">
+      <div className="flex items-center justify-between mb-3">
+        <h4 className="text-sm font-semibold text-amber-400 flex items-center gap-2">
+          <Key className="w-4 h-4" /> Backup Codes (Save These!)
+        </h4>
+        <button onClick={onClose} className="text-xs text-[oklch(0.5_0.02_260)] hover:text-white">✕</button>
+      </div>
+      <div className="flex items-start gap-2 p-2.5 bg-red-500/10 border border-red-500/20 rounded-lg mb-3">
+        <AlertCircle className="w-3.5 h-3.5 text-red-400 mt-0.5 flex-shrink-0" />
+        <p className="text-xs text-red-300">Save these codes now. They won't be shown again. Each code can only be used once.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        {codes.map((code, i) => (
+          <div key={i} className="flex items-center gap-2 p-2 bg-[oklch(0.08_0.015_260)] rounded-lg border border-[oklch(0.18_0.025_260)]">
+            <span className="text-xs text-[oklch(0.45_0.02_260)] w-5">{String(i + 1).padStart(2, '0')}</span>
+            <code className="text-sm font-mono text-white tracking-wider">{code}</code>
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <Button size="sm" variant="outline" onClick={copyAll} className="flex-1 h-8 text-xs border-[oklch(0.22_0.035_260)] text-[oklch(0.7_0.02_260)]">
+          <Copy className="w-3 h-3 mr-1" /> Copy All
+        </Button>
+        <Button size="sm" variant="outline" onClick={downloadCodes} className="flex-1 h-8 text-xs border-[oklch(0.22_0.035_260)] text-[oklch(0.7_0.02_260)]">
+          <Download className="w-3 h-3 mr-1" /> Download .txt
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminSecurity() {
   const { t } = useI18n();
@@ -30,9 +80,13 @@ export default function AdminSecurity() {
   });
 
   const enableTotp = trpc.admin.enableTotp.useMutation({
-    onSuccess: (data) => {
+    onSuccess: (data: any) => {
       if (data.success) {
         toast.success(t.security.twoFAEnabled);
+        if (data.backupCodes && data.backupCodes.length > 0) {
+          setBackupCodes(data.backupCodes);
+          setShowBackupCodes(true);
+        }
         setSetupStep("done");
       } else {
         toast.error(data.message || t.common.error);
@@ -55,6 +109,22 @@ export default function AdminSecurity() {
     onError: () => toast.error(t.common.error),
   });
   const [resetConfirmId, setResetConfirmId] = useState<number | null>(null);
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [showBackupCodes, setShowBackupCodes] = useState(false);
+  const [regenTotpCode, setRegenTotpCode] = useState("");
+
+  const regenerateBackupCodes = trpc.admin.regenerateBackupCodes.useMutation({
+    onSuccess: (data) => {
+      if (data.success && data.backupCodes) {
+        setBackupCodes(data.backupCodes);
+        setShowBackupCodes(true);
+        toast.success("Backup codes regenerated successfully");
+      } else {
+        toast.error(data.message || t.common.error);
+      }
+    },
+    onError: () => toast.error(t.common.error),
+  });
 
   const sendTestNotification = trpc.admin.sendTestNotification.useMutation({
     onSuccess: (data) => {
@@ -88,12 +158,15 @@ export default function AdminSecurity() {
           </div>
 
           {setupStep === "done" ? (
-            <div className="text-center py-8">
-              <CheckCircle className="w-16 h-16 text-green-400 mx-auto mb-4" />
-              <h3 className="text-lg font-display font-semibold text-white mb-2">{t.security.twoFAEnabled}</h3>
-              <p className="text-sm text-[oklch(0.55_0.02_260)]">
-                {t.security.setupSuccess}
-              </p>
+            <div className="py-4">
+              <div className="text-center mb-4">
+                <CheckCircle className="w-12 h-12 text-green-400 mx-auto mb-3" />
+                <h3 className="text-lg font-display font-semibold text-white mb-1">{t.security.twoFAEnabled}</h3>
+                <p className="text-xs text-[oklch(0.55_0.02_260)]">{t.security.setupSuccess}</p>
+              </div>
+              {showBackupCodes && backupCodes.length > 0 && (
+                <BackupCodesDisplay codes={backupCodes} onClose={() => setShowBackupCodes(false)} />
+              )}
             </div>
           ) : setupStep === "password" ? (
             <div className="space-y-4">
@@ -356,6 +429,45 @@ export default function AdminSecurity() {
           ) : (
             <div className="text-center py-8 text-[oklch(0.5_0.02_260)] text-sm">No admin users found</div>
           )}
+        </div>
+
+        {/* Backup Codes Regeneration */}
+        <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-6">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+              <RefreshCw className="w-5 h-5 text-amber-400" />
+            </div>
+            <div>
+              <h2 className="text-base font-display font-semibold text-white">Backup Codes</h2>
+              <p className="text-xs text-[oklch(0.5_0.02_260)]">Regenerate backup codes for 2FA recovery</p>
+            </div>
+          </div>
+          <div className="space-y-4">
+            <div className="flex items-start gap-2 p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+              <AlertCircle className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
+              <p className="text-xs text-amber-300">Regenerating backup codes will invalidate all previous codes. You need to verify your identity with TOTP code.</p>
+            </div>
+            <div>
+              <label className="text-xs text-[oklch(0.55_0.02_260)] mb-1.5 block">TOTP Code (from Google Authenticator)</label>
+              <Input
+                value={regenTotpCode}
+                onChange={(e) => setRegenTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="000000"
+                maxLength={6}
+                className="bg-[oklch(0.1_0.02_260)] border-[oklch(0.22_0.035_260)] text-white text-center text-lg tracking-widest font-mono"
+              />
+            </div>
+            <Button
+              onClick={() => regenerateBackupCodes.mutate({ username, password, totpCode: regenTotpCode })}
+              disabled={regenTotpCode.length !== 6 || !username || !password || regenerateBackupCodes.isPending}
+              className="w-full bg-amber-600 hover:bg-amber-700 text-white"
+            >
+              {regenerateBackupCodes.isPending ? t.common.loading : "Regenerate Backup Codes"}
+            </Button>
+            {showBackupCodes && backupCodes.length > 0 && (
+              <BackupCodesDisplay codes={backupCodes} onClose={() => setShowBackupCodes(false)} />
+            )}
+          </div>
         </div>
 
         {/* Security Info */}

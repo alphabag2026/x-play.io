@@ -1,6 +1,7 @@
 import speakeasy from "speakeasy";
 import QRCode from "qrcode";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 
 const TOTP_ISSUER = "XPlayBot";
 const BCRYPT_ROUNDS = 12;
@@ -46,4 +47,27 @@ export function generateCurrentTotp(secret: string): string {
     secret,
     encoding: "base32",
   });
+}
+
+// ─── Backup Codes ─────────────────────────────────────────────────────────────
+
+export function generateBackupCodes(count: number = 10): string[] {
+  const codes: string[] = [];
+  for (let i = 0; i < count; i++) {
+    // Generate 8-character hex codes (e.g., "a3f7b2c1")
+    codes.push(crypto.randomBytes(4).toString("hex"));
+  }
+  return codes;
+}
+
+export function verifyBackupCode(code: string, storedCodes: string[]): { valid: boolean; remainingCodes: string[] } {
+  const normalizedCode = code.trim().toLowerCase();
+  const index = storedCodes.findIndex(c => c === normalizedCode);
+  if (index === -1) {
+    return { valid: false, remainingCodes: storedCodes };
+  }
+  // Remove used code
+  const remainingCodes = [...storedCodes];
+  remainingCodes.splice(index, 1);
+  return { valid: true, remainingCodes };
 }

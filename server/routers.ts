@@ -11,7 +11,7 @@ import {
 } from "../drizzle/schema";
 import { eq, desc, like, and, or, count, sql, gte, lte } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { hashPassword, verifyPassword, generateTotpSecret, generateQRCode, verifyTotp } from "./totp";
+import { hashPassword, verifyPassword, generateTotpSecret, generateQRCode, verifyTotp, generateBackupCodes, verifyBackupCode } from "./totp";
 import { broadcastNewOrder, broadcastNewUser, broadcastRedemptionRequest, broadcastOrderUpdate } from "./realtime";
 import { walletRouter } from "./routers/wallet";
 import { notifyAdminNewUser, notifyAdminRedemptionRequest, notifyAdminLargeOrder, notifyRedemptionStatus, isTelegramConfigured, sendMessage, notifyPaymentApproved, notifyPaymentRejected, notifyAdminNewPayment } from "./telegram";
@@ -126,7 +126,19 @@ const adminRouter = router({
         // 2FA is enabled — strict verification required
         const totpValid = verifyTotp(input.totpCode, user.totpSecret);
         if (!totpValid) {
-          return { success: false, message: "Invalid 2FA code. Please check your Google Authenticator app." };
+          // Try backup code as fallback
+          if (user.backupCodes && Array.isArray(user.backupCodes) && user.backupCodes.length > 0) {
+            const backupResult = verifyBackupCode(input.totpCode, user.backupCodes as string[]);
+            if (backupResult.valid) {
+              // Consume the backup code
+              await db.update(users).set({ backupCodes: backupResult.remainingCodes }).where(eq(users.id, user.id));
+              // Continue login — backup code accepted
+            } else {
+              return { success: false, message: "Invalid 2FA code. Please check your Google Authenticator app or use a backup code." };
+            }
+          } else {
+            return { success: false, message: "Invalid 2FA code. Please check your Google Authenticator app." };
+          }
         }
       } else if (user.totpSecret && !user.totpEnabled) {
         // TOTP secret exists but not yet enabled — allow login with any 6-digit code
@@ -248,8 +260,10 @@ const adminRouter = router({
       const totpValid = verifyTotp(input.totpCode, user.totpSecret);
       if (!totpValid) return { success: false, message: "Invalid TOTP code" };
 
-      await db.update(users).set({ totpEnabled: true }).where(eq(users.id, user.id));
-      return { success: true, message: "2FA enabled successfully" };
+      // Generate backup codes on 2FA enable
+      const backupCodes = generateBackupCodes(10);
+      await db.update(users).set({ totpEnabled: true, backupCodes }).where(eq(users.id, user.id));
+      return { success: true, message: "2FA enabled successfully", backupCodes };
     }),
 
   // ─── Get TOTP QR Code ─────────────────────────────────────────────────────────
@@ -312,6 +326,44 @@ const adminRouter = router({
       });
 
       return { success: true, message: `2FA has been reset for ${targetUser.name || "user"}` };
+    }),
+
+  // ─── Regenerate Backup Codes ────────────────────────────────────────────
+  regenerateBackupCodes: publicProcedure
+    .input(z.object({
+      username: z.string(),
+      password: z.string(),
+      totpCode: z.string().length(6),
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return { success: false, message: "Database unavailable", backupCodes: [] as string[] };
+
+      const adminUser = await db.select().from(users)
+        .where(and(
+          eq(users.name, input.username),
+          or(eq(users.role, "admin"), eq(users.role, "sub_admin"))
+        ))
+        .limit(1);
+
+      if (adminUser.length === 0) return { success: false, message: "User not found", backupCodes: [] as string[] };
+      const user = adminUser[0];
+
+      if (user.passwordHash) {
+        const valid = await verifyPassword(input.password, user.passwordHash);
+        if (!valid) return { success: false, message: "Invalid password", backupCodes: [] as string[] };
+      }
+
+      if (!user.totpEnabled || !user.totpSecret) {
+        return { success: false, message: "2FA is not enabled", backupCodes: [] as string[] };
+      }
+
+      const totpValid = verifyTotp(input.totpCode, user.totpSecret);
+      if (!totpValid) return { success: false, message: "Invalid TOTP code", backupCodes: [] as string[] };
+
+      const newBackupCodes = generateBackupCodes(10);
+      await db.update(users).set({ backupCodes: newBackupCodes }).where(eq(users.id, user.id));
+      return { success: true, message: "Backup codes regenerated", backupCodes: newBackupCodes };
     }),
 
   // ─── List Admin Users (for 2FA management) ─────────────────────────────

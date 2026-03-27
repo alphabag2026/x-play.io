@@ -232,3 +232,13 @@
 - [x] 사용자 대시보드 수익 차트에 누적 총 수익 라인 추가
 - [x] 서버: getEarningsTrend API에 cumulative 필드 추가
 - [x] 홈페이지 봇 카드 터보 봇 신규 뱃지 애니메이션 (pulse/glow 효과)
+
+## 2FA 백업 코드 + CSV 내보내기 + 실시간 수익률
+- [x] DB: users 테이블에 backupCodes 칼럼 추가 (JSON 배열)
+- [x] 서버: 2FA 설정 시 백업 코드 10개 생성 API (enableTotp + generateBackupCodes)
+- [x] 서버: 백업 코드로 2FA 인증 대체 API (verifyBackupCode)
+- [x] 서버: 백업 코드 재발급 API (regenerateBackupCodes)
+- [x] UI: 2FA 설정 완료 시 백업 코드 표시 + 다운로드/복사 기능 (BackupCodesDisplay)
+- [x] 서버: 수익 데이터 CSV 내보내기 API (getEarningsCSV)
+- [x] UI: 수익 차트 패널에 CSV 다운로드 버튼 추가
+- [x] UI: 홈페이지 봇 카드에 실시간 ROI 동적 표시 (LIVE 뱃지 + DB 연동)

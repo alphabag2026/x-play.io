@@ -22,6 +22,7 @@ export const users = mysqlTable("users", {
   passwordHash: varchar("passwordHash", { length: 256 }),
   totpSecret: varchar("totpSecret", { length: 64 }),
   totpEnabled: boolean("totpEnabled").default(false).notNull(),
+  backupCodes: json("backupCodes").$type<string[]>(),
   telegramChatId: varchar("telegramChatId", { length: 50 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
