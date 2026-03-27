@@ -12,12 +12,13 @@ import { useI18n } from "@/i18n";
 import { useLocation } from "wouter";
 import { useRealtime } from "@/hooks/useRealtime";
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Line, ComposedChart
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Line, ComposedChart,
+  PieChart, Pie, Cell
 } from "recharts";
 import {
   Copy, Share2, Users, Gift, Bot, TrendingUp, Wallet, History,
   ChevronRight, ChevronDown, ChevronUp, ArrowLeft, Zap, Cpu, Flame, CheckCircle, X,
-  DollarSign, BarChart3, UserPlus, Shield, Settings, Clock, GitBranch, Download
+  DollarSign, BarChart3, UserPlus, Shield, Settings, Clock, GitBranch, Download, Bell, PieChart as PieChartIcon
 } from "lucide-react";
 
 const WALLET_TOKEN_KEY = "xplaybot_wallet_token";
@@ -96,6 +97,22 @@ export default function UserDashboard() {
       refetchProfile();
     },
   });
+
+  // 포트폴리오 데이터
+  const portfolioInput = useMemo(() => ({ walletAddress: address || "" }), [address]);
+  const { data: portfolioData } = trpc.wallet.getPortfolio.useQuery(portfolioInput, {
+    enabled: !!walletToken && !!address,
+    retry: false,
+  });
+  // 알림 데이터
+  const notifInput = useMemo(() => ({ walletAddress: address || "" }), [address]);
+  const { data: notifData, refetch: refetchNotifs } = trpc.wallet.getNotifications.useQuery(notifInput, {
+    enabled: !!walletToken && !!address,
+    retry: false,
+    refetchInterval: 60000,
+  });
+  const markRead = trpc.wallet.markNotificationsRead.useMutation();
+  const [showNotifPanel, setShowNotifPanel] = useState(false);
 
   const { data: communityTree } = trpc.wallet.getCommunityTree.useQuery(undefined, {
     enabled: !!walletToken && activePanel === "community",
@@ -308,6 +325,113 @@ export default function UserDashboard() {
                 <p className="text-xl font-bold text-white">{stat.value} <span className="text-xs text-gray-500 font-normal">{stat.unit}</span></p>
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* Portfolio Donut Chart + Notifications */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Portfolio Pie Chart */}
+          <div className="lg:col-span-2 bg-[#111118] border border-gray-800/50 rounded-xl p-5">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <PieChartIcon className="w-4 h-4 text-[#a78bfa]" />
+                <h3 className="text-white text-sm font-medium">포트폴리오</h3>
+              </div>
+              <span className="text-gray-500 text-xs">총 투자: {portfolioData?.totalInvested?.toFixed(0) || "0"} USDT</span>
+            </div>
+            {portfolioData?.portfolio && portfolioData.portfolio.length > 0 ? (
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                <div className="w-[180px] h-[180px] shrink-0">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={portfolioData.portfolio}
+                        dataKey="amount"
+                        nameKey="productName"
+                        cx="50%" cy="50%"
+                        innerRadius={50} outerRadius={80}
+                        paddingAngle={3}
+                        strokeWidth={0}
+                      >
+                        {portfolioData.portfolio.map((_, i) => (
+                          <Cell key={i} fill={["#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#7dd3fc", "#fb923c"][i % 6]} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{ background: "#1a1a2e", border: "1px solid #333", borderRadius: "8px", fontSize: "12px" }}
+                        formatter={(value: number) => [`${value.toFixed(0)} USDT`, ""]}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="flex-1 space-y-2 w-full">
+                  {portfolioData.portfolio.map((item, i) => (
+                    <div key={item.productId} className="flex items-center justify-between bg-[#0d0d18] rounded-lg px-3 py-2">
+                      <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded-full" style={{ background: ["#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#7dd3fc", "#fb923c"][i % 6] }} />
+                        <span className="text-white text-xs">{item.productName}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-white text-xs font-medium">{item.amount.toFixed(0)} USDT</span>
+                        <span className="text-gray-500 text-[10px] ml-2">{item.percentage}%</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-10 text-gray-500 text-sm">
+                <PieChartIcon className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                활성 구독이 없습니다
+              </div>
+            )}
+          </div>
+
+          {/* Notifications Panel */}
+          <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-5">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Bell className="w-4 h-4 text-[#fbbf24]" />
+                  {(notifData?.unreadCount ?? 0) > 0 && (
+                    <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 rounded-full text-[8px] text-white flex items-center justify-center font-bold">
+                      {notifData!.unreadCount > 9 ? "9+" : notifData!.unreadCount}
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-white text-sm font-medium">알림</h3>
+              </div>
+              {(notifData?.unreadCount ?? 0) > 0 && (
+                <Button size="sm" variant="ghost" className="text-[10px] text-gray-500 h-6 px-2" onClick={async () => {
+                  if (!address) return;
+                  await markRead.mutateAsync({ walletAddress: address });
+                  refetchNotifs();
+                }}>
+                  모두 읽음
+                </Button>
+              )}
+            </div>
+            <div className="space-y-2 max-h-[260px] overflow-y-auto">
+              {notifData?.notifications && notifData.notifications.length > 0 ? (
+                notifData.notifications.slice(0, 10).map(n => (
+                  <div key={n.id} className={`rounded-lg px-3 py-2.5 border transition-colors ${
+                    n.isRead ? "bg-[#0d0d18] border-gray-800/30" : "bg-[#1a0a3e]/30 border-[#7c5cbf]/20"
+                  }`}>
+                    <div className="flex items-start justify-between">
+                      <p className="text-white text-xs font-medium">{n.title}</p>
+                      {!n.isRead && <span className="w-2 h-2 rounded-full bg-[#fbbf24] shrink-0 mt-1" />}
+                    </div>
+                    <p className="text-gray-400 text-[10px] mt-1 line-clamp-2">{n.message}</p>
+                    <p className="text-gray-600 text-[9px] mt-1">{new Date(n.createdAt).toLocaleDateString()}</p>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-8 text-gray-500 text-sm">
+                  <Bell className="w-6 h-6 mx-auto mb-2 opacity-30" />
+                  알림이 없습니다
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

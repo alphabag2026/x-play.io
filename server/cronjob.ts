@@ -5,8 +5,9 @@
 import { getDb } from "./db";
 import { exchangeOrders, rewardDistributions, botUsers, botProducts } from "../drizzle/schema";
 import { eq, and, sql, isNotNull } from "drizzle-orm";
-import { notifyRewardDistributed } from "./telegram";
-import { broadcastRewardDistributed, broadcastCronJobComplete } from "./realtime";
+import { notifyRewardDistributed, notifySubscriptionExpiring } from "./telegram";
+import { broadcastRewardDistributed, broadcastCronJobComplete, broadcastSubscriptionExpiring } from "./realtime";
+import { notifications } from "../drizzle/schema";
 
 // 추천인 보너스 비율 (레벨별)
 const REFERRAL_BONUS_RATES: Record<number, number> = {
@@ -251,6 +252,109 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
   }
 }
 
+// ─── Subscription Expiry Check ──────────────────────────────────────────────────────
+export async function checkSubscriptionExpiry(): Promise<void> {
+  try {
+    const db = await getDb();
+    if (!db) return;
+
+    const now = new Date();
+    const threeDaysLater = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+    const oneDayLater = new Date(now.getTime() + 1 * 24 * 60 * 60 * 1000);
+
+    // 활성 주문 중 만료일이 3일 이내인 것들 조회
+    const expiringOrders = await db
+      .select({
+        orderId: exchangeOrders.orderId,
+        userUid: exchangeOrders.userUid,
+        amount: exchangeOrders.amount,
+        botProductId: exchangeOrders.botProductId,
+        expiresAt: exchangeOrders.expiresAt,
+      })
+      .from(exchangeOrders)
+      .where(
+        and(
+          eq(exchangeOrders.status, "active"),
+          sql`${exchangeOrders.expiresAt} IS NOT NULL`,
+          sql`${exchangeOrders.expiresAt} <= ${threeDaysLater}`,
+          sql`${exchangeOrders.expiresAt} > ${now}`
+        )
+      );
+
+    for (const order of expiringOrders) {
+      if (!order.expiresAt) continue;
+      const msLeft = order.expiresAt.getTime() - now.getTime();
+      const daysLeft = Math.ceil(msLeft / (24 * 60 * 60 * 1000));
+
+      // 3일 또는 1일 전에만 알림 (중복 방지: 오늘 이미 알림 보냈는지 확인)
+      if (daysLeft !== 3 && daysLeft !== 1) continue;
+
+      const today = now.toISOString().slice(0, 10);
+      const existingNotif = await db
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.userUid, order.userUid),
+            eq(notifications.type, "expiry_warning"),
+            sql`JSON_EXTRACT(metadata, '$.orderId') = ${order.orderId}`,
+            sql`JSON_EXTRACT(metadata, '$.daysLeft') = ${daysLeft}`,
+            sql`DATE(${notifications.createdAt}) = ${today}`
+          )
+        );
+
+      if (existingNotif.length > 0) continue;
+
+      // 봇 제품명 조회
+      let productName = "Bot";
+      if (order.botProductId) {
+        const [product] = await db
+          .select({ name: botProducts.name })
+          .from(botProducts)
+          .where(eq(botProducts.id, order.botProductId));
+        if (product) productName = product.name;
+      }
+
+      const expiresAtStr = order.expiresAt.toISOString().slice(0, 10);
+
+      // 인앱 알림 생성
+      await db.insert(notifications).values({
+        userUid: order.userUid,
+        type: "expiry_warning",
+        title: daysLeft <= 1 ? "🚨 구독 내일 만료" : "⏰ 구독 만료 임박",
+        message: `${productName} 구독이 ${daysLeft}일 후 만료됩니다. 재구독하여 수익을 계속 받으세요.`,
+        metadata: { orderId: order.orderId, daysLeft, productName, expiresAt: expiresAtStr },
+      });
+
+      // 소켓 알림
+      broadcastSubscriptionExpiring(order.userUid, {
+        orderId: order.orderId,
+        productName,
+        daysLeft,
+        expiresAt: expiresAtStr,
+      });
+
+      // 텔레그램 알림
+      const [user] = await db
+        .select({ telegramChatId: botUsers.telegramChatId })
+        .from(botUsers)
+        .where(eq(botUsers.uid, order.userUid));
+      if (user?.telegramChatId) {
+        notifySubscriptionExpiring(user.telegramChatId, {
+          orderId: order.orderId,
+          productName,
+          daysLeft,
+          expiresAt: expiresAtStr,
+        }).catch(() => {});
+      }
+    }
+
+    console.log(`[CronJob] Subscription expiry check completed: ${expiringOrders.length} orders checked`);
+  } catch (err) {
+    console.error("[CronJob] Subscription expiry check failed:", err);
+  }
+}
+
 // 크론잡 스케줄러 시작 (매일 자정 UTC 실행)
 export function startCronScheduler() {
   const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
@@ -273,9 +377,16 @@ export function startCronScheduler() {
   // 첫 실행: 다음 자정
   setTimeout(() => {
     runDailyRoiDistribution();
+    checkSubscriptionExpiry();
     // 이후 24시간마다 반복
     setInterval(() => {
       runDailyRoiDistribution();
+      checkSubscriptionExpiry();
     }, TWENTY_FOUR_HOURS);
   }, msUntilMidnight);
+
+  // 구독 만료 체크는 6시간마다도 실행 (더 자주 체크)
+  setInterval(() => {
+    checkSubscriptionExpiry();
+  }, 6 * 60 * 60 * 1000);
 }

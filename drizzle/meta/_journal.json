@@ -43,6 +43,13 @@
       "when": 1774598663136,
       "tag": "0005_modern_jocasta",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1774600385985,
+      "tag": "0006_charming_lenny_balinger",
+      "breakpoints": true
     }
   ]
 }

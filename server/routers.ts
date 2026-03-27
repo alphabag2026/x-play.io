@@ -1003,6 +1003,68 @@ const botProductsRouter = router({
 
       return { success: true };
     }),
+
+  // ─── Bulk Update ROI ────────────────────────────────────────────────────────
+  bulkUpdateRoi: customAdminProcedure
+    .input(z.object({
+      adjustments: z.array(z.object({
+        productId: z.number(),
+        newDailyRoi: z.string(),
+        newTotalRoi: z.string().optional(),
+      })),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+
+      const results: { productId: number; oldRoi: string; newRoi: string; name: string }[] = [];
+
+      for (const adj of input.adjustments) {
+        const [product] = await db.select({
+          id: botProducts.id,
+          name: botProducts.name,
+          dailyRoi: botProducts.dailyRoi,
+          cycleDays: botProducts.cycleDays,
+        }).from(botProducts).where(eq(botProducts.id, adj.productId));
+
+        if (!product) continue;
+
+        const updateData: Record<string, any> = { dailyRoi: adj.newDailyRoi };
+        if (adj.newTotalRoi) {
+          updateData.totalRoi = adj.newTotalRoi;
+        } else {
+          // 자동 계산: totalRoi = dailyRoi * cycleDays
+          updateData.totalRoi = (parseFloat(adj.newDailyRoi) * product.cycleDays).toFixed(4);
+        }
+
+        await db.update(botProducts).set(updateData).where(eq(botProducts.id, adj.productId));
+
+        // 활성 주문의 dailyRoi도 업데이트 (선택적)
+        await db.update(exchangeOrders)
+          .set({ dailyRoi: adj.newDailyRoi })
+          .where(and(
+            eq(exchangeOrders.botProductId, adj.productId),
+            eq(exchangeOrders.status, "active")
+          ));
+
+        results.push({
+          productId: adj.productId,
+          oldRoi: product.dailyRoi,
+          newRoi: adj.newDailyRoi,
+          name: product.name,
+        });
+      }
+
+      await db.insert(auditLogs).values({
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
+        action: "BULK_UPDATE_ROI",
+        description: `Bulk updated ROI for ${results.length} products`,
+        newValue: results,
+      });
+
+      return { success: true, updated: results };
+    }),
 });
 
 // ─── Redemption Reviews Router ────────────────────────────────────────────────

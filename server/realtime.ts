@@ -133,6 +133,19 @@ export function broadcastRewardDistributed(userUid: string, reward: {
   });
 }
 
+export function broadcastSubscriptionExpiring(userUid: string, data: {
+  orderId: string;
+  productName: string;
+  daysLeft: number;
+  expiresAt: string;
+}): void {
+  if (!io) return;
+  io.to(`user:${userUid}`).emit("subscription:expiring", {
+    ...data,
+    notifiedAt: new Date(),
+  });
+}
+
 export function broadcastCronJobComplete(result: {
   processedOrders: number;
   totalDistributed: string;

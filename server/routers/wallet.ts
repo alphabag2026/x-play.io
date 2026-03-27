@@ -2,7 +2,7 @@ import { publicProcedure, router } from "../_core/trpc";
 import { z } from "zod";
 import { getDb } from "../db";
 import {
-  botUsers, botProducts, exchangeOrders, rewardDistributions, redemptionReviews, systemSettings,
+  botUsers, botProducts, exchangeOrders, rewardDistributions, redemptionReviews, systemSettings, notifications,
 } from "../../drizzle/schema";
 import { eq, desc, and, sum, count, gte } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -731,6 +731,114 @@ export const walletRouter = router({
           totalLevel2,
           totalTeam,
         },
+      };
+    }),
+
+  // ─── Notifications API ─────────────────────────────────────────────────────
+  getNotifications: publicProcedure
+    .input(z.object({ walletAddress: z.string() }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const [user] = await db.select({ uid: botUsers.uid })
+        .from(botUsers)
+        .where(eq(botUsers.walletAddress, input.walletAddress));
+      if (!user) return { notifications: [], unreadCount: 0 };
+
+      const notifs = await db.select()
+        .from(notifications)
+        .where(eq(notifications.userUid, user.uid))
+        .orderBy(desc(notifications.createdAt))
+        .limit(50);
+
+      const unreadCount = notifs.filter(n => !n.isRead).length;
+      return { notifications: notifs, unreadCount };
+    }),
+
+  markNotificationsRead: publicProcedure
+    .input(z.object({ walletAddress: z.string(), notificationIds: z.array(z.number()).optional() }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const [user] = await db.select({ uid: botUsers.uid })
+        .from(botUsers)
+        .where(eq(botUsers.walletAddress, input.walletAddress));
+      if (!user) throw new TRPCError({ code: "NOT_FOUND" });
+
+      if (input.notificationIds && input.notificationIds.length > 0) {
+        // Mark specific notifications as read
+        for (const id of input.notificationIds) {
+          await db.update(notifications)
+            .set({ isRead: true })
+            .where(and(eq(notifications.id, id), eq(notifications.userUid, user.uid)));
+        }
+      } else {
+        // Mark all as read
+        await db.update(notifications)
+          .set({ isRead: true })
+          .where(eq(notifications.userUid, user.uid));
+      }
+
+      return { success: true };
+    }),
+
+  // ─── Portfolio Data API ────────────────────────────────────────────────────
+  getPortfolio: publicProcedure
+    .input(z.object({ walletAddress: z.string() }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const [user] = await db.select({ uid: botUsers.uid })
+        .from(botUsers)
+        .where(eq(botUsers.walletAddress, input.walletAddress));
+      if (!user) return { portfolio: [], totalInvested: 0 };
+
+      // 봇별 활성 주문 금액 집계
+      const orders = await db
+        .select({
+          botProductId: exchangeOrders.botProductId,
+          totalAmount: sum(exchangeOrders.amount),
+          orderCount: count(),
+        })
+        .from(exchangeOrders)
+        .where(and(
+          eq(exchangeOrders.userUid, user.uid),
+          eq(exchangeOrders.status, "active")
+        ))
+        .groupBy(exchangeOrders.botProductId);
+
+      // 봇 제품 정보 조회
+      const allProducts = await db.select({
+        id: botProducts.id,
+        name: botProducts.name,
+        dailyRoi: botProducts.dailyRoi,
+      }).from(botProducts);
+
+      const productMap = new Map(allProducts.map(p => [p.id, p]));
+      let totalInvested = 0;
+
+      const portfolio = orders.map(o => {
+        const amount = parseFloat(o.totalAmount || "0");
+        totalInvested += amount;
+        const product = o.botProductId ? productMap.get(o.botProductId) : null;
+        return {
+          productId: o.botProductId,
+          productName: product?.name || "Unknown",
+          dailyRoi: product?.dailyRoi || "0",
+          amount,
+          orderCount: Number(o.orderCount),
+        };
+      });
+
+      return {
+        portfolio: portfolio.map(p => ({
+          ...p,
+          percentage: totalInvested > 0 ? parseFloat(((p.amount / totalInvested) * 100).toFixed(1)) : 0,
+        })),
+        totalInvested,
       };
     }),
 });

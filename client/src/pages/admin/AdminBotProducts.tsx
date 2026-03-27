@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,18 +6,31 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Bot, Plus, Power } from "lucide-react";
+import { Bot, Plus, Power, Sliders, ArrowUpDown, Check, RotateCcw } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useI18n } from "@/i18n";
+
+interface RoiAdjustment {
+  productId: number;
+  productName: string;
+  currentRoi: string;
+  newRoi: string;
+  cycleDays: number;
+}
 
 export default function AdminBotProducts() {
   const { t } = useI18n();
   const utils = trpc.useUtils();
   const { data: products, isLoading } = trpc.botProducts.listAll.useQuery();
   const [open, setOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [adjustments, setAdjustments] = useState<RoiAdjustment[]>([]);
+  const [globalMultiplier, setGlobalMultiplier] = useState("1.0");
+
   const { register, handleSubmit, reset } = useForm({
     defaultValues: { name: "", nameKo: "", nameEn: "", type: "sprint" as "sprint" | "velocity" | "custom", minAmount: "", maxAmount: "", dailyRoi: "", cycleDays: 30, totalRoi: "", description: "" }
   });
+
   const createMutation = trpc.botProducts.create.useMutation({
     onSuccess: () => { toast.success(t.common.success); utils.botProducts.listAll.invalidate(); setOpen(false); reset(); },
     onError: (e) => toast.error(e.message),
@@ -26,6 +39,57 @@ export default function AdminBotProducts() {
     onSuccess: () => { toast.success(t.common.success); utils.botProducts.listAll.invalidate(); },
     onError: (e) => toast.error(e.message),
   });
+  const bulkUpdateMutation = trpc.botProducts.bulkUpdateRoi.useMutation({
+    onSuccess: (data) => {
+      toast.success(`${data.updated.length}개 봇 수익률 일괄 조정 완료`);
+      utils.botProducts.listAll.invalidate();
+      setBulkOpen(false);
+      setAdjustments([]);
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const initAdjustments = useCallback(() => {
+    if (!products) return;
+    setAdjustments(products.filter(p => p.isActive).map(p => ({
+      productId: p.id,
+      productName: p.name,
+      currentRoi: p.dailyRoi,
+      newRoi: p.dailyRoi,
+      cycleDays: p.cycleDays,
+    })));
+    setGlobalMultiplier("1.0");
+  }, [products]);
+
+  const applyGlobalMultiplier = () => {
+    const mult = parseFloat(globalMultiplier);
+    if (isNaN(mult) || mult <= 0) return;
+    setAdjustments(prev => prev.map(a => ({
+      ...a,
+      newRoi: (parseFloat(a.currentRoi) * mult).toFixed(4),
+    })));
+  };
+
+  const resetAdjustments = () => {
+    setAdjustments(prev => prev.map(a => ({ ...a, newRoi: a.currentRoi })));
+    setGlobalMultiplier("1.0");
+  };
+
+  const handleBulkSubmit = () => {
+    const changed = adjustments.filter(a => a.newRoi !== a.currentRoi);
+    if (changed.length === 0) {
+      toast.info("변경된 항목이 없습니다");
+      return;
+    }
+    bulkUpdateMutation.mutate({
+      adjustments: changed.map(a => ({
+        productId: a.productId,
+        newDailyRoi: a.newRoi,
+        newTotalRoi: (parseFloat(a.newRoi) * a.cycleDays).toFixed(4),
+      })),
+    });
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
@@ -36,33 +100,152 @@ export default function AdminBotProducts() {
             <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">{t.botProducts.subtitle}</p>
           </div>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm" className="bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0">
-              <Plus className="w-4 h-4 mr-1" /> {t.botProducts.addProduct}
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="bg-[oklch(0.12_0.022_260)] border-[oklch(0.25_0.04_260)] text-white max-w-lg">
-            <DialogHeader>
-              <DialogTitle className="font-display text-white">{t.botProducts.createProduct}</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleSubmit(d => createMutation.mutate({ ...d, cycleDays: Number(d.cycleDays) }))} className="space-y-4 mt-2">
-              <div className="grid grid-cols-2 gap-3">
-                <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.productName}</Label><Input {...register("name")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
-                <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.koreanName}</Label><Input {...register("nameKo")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
-                <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.minAmount}</Label><Input {...register("minAmount")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
-                <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.maxAmount}</Label><Input {...register("maxAmount")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
-                <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.dailyRoi}</Label><Input {...register("dailyRoi")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
-                <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.cycleDays}</Label><Input type="number" {...register("cycleDays")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
-                <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.totalRoi}</Label><Input {...register("totalRoi")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
-              </div>
-              <Button type="submit" disabled={createMutation.isPending} className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0">
-                {createMutation.isPending ? t.common.loading : t.botProducts.createProduct}
+        <div className="flex items-center gap-2">
+          {/* Bulk ROI Adjust Button */}
+          <Dialog open={bulkOpen} onOpenChange={(o) => { setBulkOpen(o); if (o) initAdjustments(); }}>
+            <DialogTrigger asChild>
+              <Button size="sm" variant="outline" className="border-[oklch(0.3_0.1_25)] text-[oklch(0.7_0.15_25)] hover:bg-[oklch(0.55_0.22_25)]/10">
+                <Sliders className="w-4 h-4 mr-1" /> 수익률 일괄 조정
               </Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+            </DialogTrigger>
+            <DialogContent className="bg-[oklch(0.12_0.022_260)] border-[oklch(0.25_0.04_260)] text-white max-w-2xl max-h-[80vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle className="font-display text-white flex items-center gap-2">
+                  <ArrowUpDown className="w-5 h-5 text-[oklch(0.65_0.22_25)]" />
+                  봇 수익률 일괄 조정
+                </DialogTitle>
+              </DialogHeader>
+
+              {/* Global Multiplier */}
+              <div className="bg-[oklch(0.08_0.015_260)] border border-[oklch(0.22_0.035_260)] rounded-xl p-4 mt-3">
+                <p className="text-xs text-[oklch(0.55_0.02_260)] mb-2">전체 배율 적용 (예: 0.8 = 20% 감소, 1.2 = 20% 증가)</p>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    value={globalMultiplier}
+                    onChange={(e) => setGlobalMultiplier(e.target.value)}
+                    className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white w-24"
+                  />
+                  <span className="text-[oklch(0.5_0.02_260)] text-xs">x 배율</span>
+                  <Button size="sm" onClick={applyGlobalMultiplier} className="bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0 text-xs">
+                    적용
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={resetAdjustments} className="border-[oklch(0.25_0.04_260)] text-[oklch(0.6_0.02_260)] text-xs">
+                    <RotateCcw className="w-3 h-3 mr-1" />초기화
+                  </Button>
+                </div>
+              </div>
+
+              {/* Individual Adjustments */}
+              <div className="space-y-3 mt-4">
+                <div className="grid grid-cols-[1fr_80px_30px_80px_80px] gap-2 text-xs text-[oklch(0.5_0.02_260)] px-1">
+                  <span>봇 이름</span>
+                  <span className="text-center">현재 ROI</span>
+                  <span />
+                  <span className="text-center">새 ROI</span>
+                  <span className="text-center">변동</span>
+                </div>
+                {adjustments.map((adj, idx) => {
+                  const diff = parseFloat(adj.newRoi) - parseFloat(adj.currentRoi);
+                  const diffPct = parseFloat(adj.currentRoi) > 0 ? ((diff / parseFloat(adj.currentRoi)) * 100).toFixed(1) : "0";
+                  const changed = adj.newRoi !== adj.currentRoi;
+                  return (
+                    <div key={adj.productId} className={`grid grid-cols-[1fr_80px_30px_80px_80px] gap-2 items-center px-3 py-2.5 rounded-lg border transition-colors ${
+                      changed ? "bg-[oklch(0.55_0.22_25)]/5 border-[oklch(0.55_0.22_25)]/20" : "bg-[oklch(0.08_0.015_260)] border-[oklch(0.22_0.035_260)]"
+                    }`}>
+                      <span className="text-white text-sm font-medium truncate">{adj.productName}</span>
+                      <span className="text-center text-[oklch(0.55_0.02_260)] text-sm">{adj.currentRoi}%</span>
+                      <span className="text-center text-[oklch(0.4_0.02_260)]">&rarr;</span>
+                      <Input
+                        type="number"
+                        step="0.0001"
+                        min="0"
+                        value={adj.newRoi}
+                        onChange={(e) => {
+                          const newAdj = [...adjustments];
+                          newAdj[idx] = { ...newAdj[idx], newRoi: e.target.value };
+                          setAdjustments(newAdj);
+                        }}
+                        className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white text-sm h-8 text-center"
+                      />
+                      <span className={`text-center text-xs font-medium ${
+                        diff > 0 ? "text-green-400" : diff < 0 ? "text-red-400" : "text-[oklch(0.4_0.02_260)]"
+                      }`}>
+                        {diff > 0 ? "+" : ""}{diffPct}%
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Preview Summary */}
+              {adjustments.some(a => a.newRoi !== a.currentRoi) && (
+                <div className="bg-[oklch(0.55_0.22_25)]/10 border border-[oklch(0.55_0.22_25)]/30 rounded-xl p-4 mt-3">
+                  <p className="text-xs text-[oklch(0.7_0.15_25)] font-medium mb-2">변경 미리보기</p>
+                  <div className="space-y-1">
+                    {adjustments.filter(a => a.newRoi !== a.currentRoi).map(a => (
+                      <div key={a.productId} className="flex items-center justify-between text-xs">
+                        <span className="text-white">{a.productName}</span>
+                        <span>
+                          <span className="text-red-400 line-through">{a.currentRoi}%</span>
+                          <span className="text-[oklch(0.5_0.02_260)] mx-1">&rarr;</span>
+                          <span className="text-green-400 font-bold">{a.newRoi}%</span>
+                          <span className="text-[oklch(0.45_0.02_260)] ml-1">(Total: {(parseFloat(a.newRoi) * a.cycleDays).toFixed(2)}%)</span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Submit */}
+              <Button
+                onClick={handleBulkSubmit}
+                disabled={bulkUpdateMutation.isPending || !adjustments.some(a => a.newRoi !== a.currentRoi)}
+                className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0 mt-3"
+              >
+                {bulkUpdateMutation.isPending ? (
+                  "적용 중..."
+                ) : (
+                  <><Check className="w-4 h-4 mr-1" /> {adjustments.filter(a => a.newRoi !== a.currentRoi).length}개 봇 수익률 일괄 적용</>
+                )}
+              </Button>
+            </DialogContent>
+          </Dialog>
+
+          {/* Create Product Button */}
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" className="bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0">
+                <Plus className="w-4 h-4 mr-1" /> {t.botProducts.addProduct}
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="bg-[oklch(0.12_0.022_260)] border-[oklch(0.25_0.04_260)] text-white max-w-lg">
+              <DialogHeader>
+                <DialogTitle className="font-display text-white">{t.botProducts.createProduct}</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmit(d => createMutation.mutate({ ...d, cycleDays: Number(d.cycleDays) }))} className="space-y-4 mt-2">
+                <div className="grid grid-cols-2 gap-3">
+                  <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.productName}</Label><Input {...register("name")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
+                  <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.koreanName}</Label><Input {...register("nameKo")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
+                  <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.minAmount}</Label><Input {...register("minAmount")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
+                  <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.maxAmount}</Label><Input {...register("maxAmount")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
+                  <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.dailyRoi}</Label><Input {...register("dailyRoi")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
+                  <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.cycleDays}</Label><Input type="number" {...register("cycleDays")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
+                  <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.totalRoi}</Label><Input {...register("totalRoi")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
+                </div>
+                <Button type="submit" disabled={createMutation.isPending} className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0">
+                  {createMutation.isPending ? t.common.loading : t.botProducts.createProduct}
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
+
+      {/* Product Cards Grid */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {isLoading ? Array.from({ length: 3 }).map((_, i) => (
           <div key={i} className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5 animate-pulse">

@@ -242,3 +242,13 @@
 - [x] 서버: 수익 데이터 CSV 내보내기 API (getEarningsCSV)
 - [x] UI: 수익 차트 패널에 CSV 다운로드 버튼 추가
 - [x] UI: 홈페이지 봇 카드에 실시간 ROI 동적 표시 (LIVE 뱃지 + DB 연동)
+
+## 구독 만료 알림 + 포트폴리오 차트 + 수익률 일괄 조정
+- [x] 서버: 구독 만료 체크 크론잡 (3일/1일 전 만료 대상 조회)
+- [x] 서버: 텔레그램 만료 알림 발송 (notifySubscriptionExpiring)
+- [x] 서버: 인앱 알림 테이블 + API (notifications 테이블, getNotifications, markNotificationsRead)
+- [x] UI: 대시보드 알림 벨 아이콘 + 알림 목록 패널 (읽음/안읽음 표시, 모두 읽음)
+- [x] 서버: 포트폴리오 데이터 API (봇별 투자 비중 집계, getPortfolio)
+- [x] UI: 사용자 대시보드 포트폴리오 도넛 차트 (Recharts PieChart + 범례)
+- [x] 서버: 봇 수익률 일괄 조정 API (admin.bulkUpdateRoi + 활성 주문 동기화)
+- [x] UI: 백오피스 봇 수익률 일괄 조정 다이얼로그 (배율 적용 + 개별 조정 + 미리보기)

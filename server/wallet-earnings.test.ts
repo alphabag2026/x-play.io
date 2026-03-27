@@ -422,3 +422,194 @@ describe("Live ROI Data Logic", () => {
     expect(getLiveCycleDays("Unknown", 30)).toBe(30);
   });
 });
+
+describe("Subscription Expiry Notification Logic", () => {
+  it("should detect orders expiring in 3 days", () => {
+    const now = new Date("2026-03-27T10:00:00Z");
+    const orders = [
+      { orderId: "O1", expiresAt: new Date("2026-03-30T10:00:00Z"), status: "active" },
+      { orderId: "O2", expiresAt: new Date("2026-03-28T10:00:00Z"), status: "active" },
+      { orderId: "O3", expiresAt: new Date("2026-04-05T10:00:00Z"), status: "active" },
+      { orderId: "O4", expiresAt: new Date("2026-03-30T10:00:00Z"), status: "completed" },
+    ];
+
+    const threeDaysFromNow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+    const oneDayFromNow = new Date(now.getTime() + 1 * 24 * 60 * 60 * 1000);
+
+    const expiringIn3Days = orders.filter(o => {
+      if (o.status !== "active") return false;
+      const expiresAt = new Date(o.expiresAt);
+      const diffMs = expiresAt.getTime() - now.getTime();
+      const diffDays = diffMs / (24 * 60 * 60 * 1000);
+      return diffDays > 2.5 && diffDays <= 3.5;
+    });
+
+    const expiringIn1Day = orders.filter(o => {
+      if (o.status !== "active") return false;
+      const expiresAt = new Date(o.expiresAt);
+      const diffMs = expiresAt.getTime() - now.getTime();
+      const diffDays = diffMs / (24 * 60 * 60 * 1000);
+      return diffDays > 0.5 && diffDays <= 1.5;
+    });
+
+    expect(expiringIn3Days).toHaveLength(1);
+    expect(expiringIn3Days[0].orderId).toBe("O1");
+    expect(expiringIn1Day).toHaveLength(1);
+    expect(expiringIn1Day[0].orderId).toBe("O2");
+  });
+
+  it("should not send duplicate notifications", () => {
+    const sentNotifications = new Set(["O1_3day"]);
+    const shouldSend = (orderId: string, type: string) => {
+      const key = `${orderId}_${type}`;
+      if (sentNotifications.has(key)) return false;
+      sentNotifications.add(key);
+      return true;
+    };
+
+    expect(shouldSend("O1", "3day")).toBe(false); // already sent
+    expect(shouldSend("O1", "1day")).toBe(true);  // different type
+    expect(shouldSend("O2", "3day")).toBe(true);  // new order
+  });
+});
+
+describe("Portfolio Calculation Logic", () => {
+  it("should calculate portfolio percentages correctly", () => {
+    const subscriptions = [
+      { botProductId: 1, productName: "Sprint Bot", amount: "1000" },
+      { botProductId: 1, productName: "Sprint Bot", amount: "500" },
+      { botProductId: 2, productName: "Velocity Bot", amount: "2000" },
+      { botProductId: 3, productName: "Turbo Bot", amount: "1500" },
+    ];
+
+    const portfolioMap = new Map<number, { productName: string; amount: number }>();
+    for (const sub of subscriptions) {
+      const existing = portfolioMap.get(sub.botProductId);
+      if (existing) {
+        existing.amount += parseFloat(sub.amount);
+      } else {
+        portfolioMap.set(sub.botProductId, {
+          productName: sub.productName,
+          amount: parseFloat(sub.amount),
+        });
+      }
+    }
+
+    const totalInvested = Array.from(portfolioMap.values()).reduce((sum, p) => sum + p.amount, 0);
+    const portfolio = Array.from(portfolioMap.entries()).map(([productId, data]) => ({
+      productId,
+      productName: data.productName,
+      amount: data.amount,
+      percentage: parseFloat(((data.amount / totalInvested) * 100).toFixed(1)),
+    }));
+
+    expect(totalInvested).toBe(5000);
+    expect(portfolio).toHaveLength(3);
+
+    const sprint = portfolio.find(p => p.productName === "Sprint Bot")!;
+    expect(sprint.amount).toBe(1500);
+    expect(sprint.percentage).toBe(30);
+
+    const velocity = portfolio.find(p => p.productName === "Velocity Bot")!;
+    expect(velocity.amount).toBe(2000);
+    expect(velocity.percentage).toBe(40);
+
+    const turbo = portfolio.find(p => p.productName === "Turbo Bot")!;
+    expect(turbo.amount).toBe(1500);
+    expect(turbo.percentage).toBe(30);
+  });
+
+  it("should handle empty subscriptions", () => {
+    const subscriptions: any[] = [];
+    const portfolioMap = new Map<number, { productName: string; amount: number }>();
+    for (const sub of subscriptions) {
+      const existing = portfolioMap.get(sub.botProductId);
+      if (existing) existing.amount += parseFloat(sub.amount);
+      else portfolioMap.set(sub.botProductId, { productName: sub.productName, amount: parseFloat(sub.amount) });
+    }
+
+    expect(portfolioMap.size).toBe(0);
+  });
+
+  it("should handle single product portfolio", () => {
+    const subscriptions = [
+      { botProductId: 1, productName: "Sprint Bot", amount: "5000" },
+    ];
+
+    const totalInvested = subscriptions.reduce((sum, s) => sum + parseFloat(s.amount), 0);
+    const percentage = ((parseFloat(subscriptions[0].amount) / totalInvested) * 100).toFixed(1);
+
+    expect(totalInvested).toBe(5000);
+    expect(percentage).toBe("100.0");
+  });
+});
+
+describe("Bulk ROI Adjustment Logic", () => {
+  it("should calculate new totalRoi from dailyRoi * cycleDays", () => {
+    const products = [
+      { id: 1, name: "Sprint Bot", dailyRoi: "0.50", cycleDays: 30 },
+      { id: 2, name: "Velocity Bot", dailyRoi: "0.80", cycleDays: 45 },
+      { id: 3, name: "Turbo Bot", dailyRoi: "1.20", cycleDays: 60 },
+    ];
+
+    const multiplier = 1.2; // 20% increase
+    const adjustments = products.map(p => ({
+      productId: p.id,
+      newDailyRoi: (parseFloat(p.dailyRoi) * multiplier).toFixed(4),
+      newTotalRoi: (parseFloat(p.dailyRoi) * multiplier * p.cycleDays).toFixed(4),
+    }));
+
+    expect(adjustments[0].newDailyRoi).toBe("0.6000");
+    expect(adjustments[0].newTotalRoi).toBe("18.0000");
+
+    expect(adjustments[1].newDailyRoi).toBe("0.9600");
+    expect(adjustments[1].newTotalRoi).toBe("43.2000");
+
+    expect(adjustments[2].newDailyRoi).toBe("1.4400");
+    expect(adjustments[2].newTotalRoi).toBe("86.4000");
+  });
+
+  it("should apply multiplier of 0.8 (20% decrease)", () => {
+    const currentRoi = "1.00";
+    const multiplier = 0.8;
+    const newRoi = (parseFloat(currentRoi) * multiplier).toFixed(4);
+
+    expect(newRoi).toBe("0.8000");
+  });
+
+  it("should detect changed vs unchanged products", () => {
+    const adjustments = [
+      { productId: 1, currentRoi: "0.50", newRoi: "0.60" },
+      { productId: 2, currentRoi: "0.80", newRoi: "0.80" }, // unchanged
+      { productId: 3, currentRoi: "1.20", newRoi: "1.00" },
+    ];
+
+    const changed = adjustments.filter(a => a.newRoi !== a.currentRoi);
+    expect(changed).toHaveLength(2);
+    expect(changed.map(c => c.productId)).toEqual([1, 3]);
+  });
+
+  it("should not allow negative ROI values", () => {
+    const newRoi = "-0.5000";
+    const isValid = parseFloat(newRoi) >= 0;
+    expect(isValid).toBe(false);
+  });
+
+  it("should track old vs new ROI for audit log", () => {
+    const results: { productId: number; oldRoi: string; newRoi: string; name: string }[] = [];
+    const product = { id: 1, name: "Sprint Bot", dailyRoi: "0.50", cycleDays: 30 };
+    const newDailyRoi = "0.60";
+
+    results.push({
+      productId: product.id,
+      oldRoi: product.dailyRoi,
+      newRoi: newDailyRoi,
+      name: product.name,
+    });
+
+    expect(results).toHaveLength(1);
+    expect(results[0].oldRoi).toBe("0.50");
+    expect(results[0].newRoi).toBe("0.60");
+    expect(results[0].name).toBe("Sprint Bot");
+  });
+});

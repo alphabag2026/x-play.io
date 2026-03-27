@@ -256,3 +256,24 @@ export async function notifyAdminNewPayment(adminChatId: string, data: {
       `⚡ 관리자 패널에서 확인해 주세요.`,
   });
 }
+
+// ─── Subscription Expiry Notification ────────────────────────────────────────
+export async function notifySubscriptionExpiring(chatId: string, data: {
+  orderId: string;
+  productName: string;
+  daysLeft: number;
+  expiresAt: string;
+}): Promise<void> {
+  const emoji = data.daysLeft <= 1 ? "🚨" : "⏰";
+  await sendMessage({
+    chatId,
+    text: `${emoji} <b>구독 만료 알림</b>\n\n` +
+      `📋 주문: <code>${data.orderId}</code>\n` +
+      `🤖 상품: ${data.productName}\n` +
+      `📅 만료일: ${data.expiresAt}\n` +
+      `⏳ 남은 기간: <b>${data.daysLeft}일</b>\n\n` +
+      `${data.daysLeft <= 1
+        ? "⚠️ 내일 만료됩니다! 지금 재구독하여 수익을 계속 받으세요."
+        : "💡 만료 전 재구독하면 수익이 중단 없이 계속됩니다."}`,
+  });
+}
