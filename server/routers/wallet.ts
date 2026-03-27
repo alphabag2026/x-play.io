@@ -590,16 +590,21 @@ export const walletRouter = router({
         }
       }
 
-      // Convert to sorted array
+      // Convert to sorted array with cumulative
+      let cumulative = 0;
       const trend = Array.from(dateMap.entries())
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([date, data]) => ({
-          date,
-          daily: parseFloat(data.daily.toFixed(4)),
-          referral: parseFloat(data.referral.toFixed(4)),
-          bonus: parseFloat(data.bonus.toFixed(4)),
-          total: parseFloat(data.total.toFixed(4)),
-        }));
+        .map(([date, data]) => {
+          cumulative += data.total;
+          return {
+            date,
+            daily: parseFloat(data.daily.toFixed(4)),
+            referral: parseFloat(data.referral.toFixed(4)),
+            bonus: parseFloat(data.bonus.toFixed(4)),
+            total: parseFloat(data.total.toFixed(4)),
+            cumulative: parseFloat(cumulative.toFixed(4)),
+          };
+        });
 
       return { trend };
     }),

@@ -288,7 +288,50 @@ const adminRouter = router({
       return { success: true, qrCode, secret: user.totpSecret };
     }),
 
-  // ─── Telegram Settings ────────────────────────────────────────────────────────
+   // ─── Reset TOTP (Admin only) ───────────────────────────────────────────
+  resetTotp: customAdminProcedure
+    .input(z.object({ userId: z.number() }))
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDb();
+      if (!db) return { success: false, message: "Database unavailable" };
+
+      const [targetUser] = await db.select().from(users).where(eq(users.id, input.userId)).limit(1);
+      if (!targetUser) return { success: false, message: "User not found" };
+
+      await db.update(users)
+        .set({ totpEnabled: false, totpSecret: null })
+        .where(eq(users.id, input.userId));
+
+      // Audit log
+      await db.insert(auditLogs).values({
+        action: "reset_totp",
+        targetType: "user",
+        targetId: String(input.userId),
+        description: `Admin reset 2FA for user: ${targetUser.name || targetUser.openId}`,
+        adminName: "admin",
+      });
+
+      return { success: true, message: `2FA has been reset for ${targetUser.name || "user"}` };
+    }),
+
+  // ─── List Admin Users (for 2FA management) ─────────────────────────────
+  listAdminUsers: customAdminProcedure.query(async () => {
+    const db = await getDb();
+    if (!db) return [];
+    return db.select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      role: users.role,
+      totpEnabled: users.totpEnabled,
+      createdAt: users.createdAt,
+      lastSignedIn: users.lastSignedIn,
+    }).from(users)
+      .where(or(eq(users.role, "admin"), eq(users.role, "sub_admin")))
+      .orderBy(desc(users.createdAt));
+  }),
+
+  // ─── Telegram Settings ────────────────────────────────────────────────
   getTelegramStatus: publicProcedure.query(async () => {
     return { configured: isTelegramConfigured() };
   }),

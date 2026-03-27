@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
-import { Shield, Key, Smartphone, CheckCircle, AlertCircle, Eye, EyeOff } from "lucide-react";
+import { Shield, Key, Smartphone, CheckCircle, AlertCircle, Eye, EyeOff, Users, RotateCcw, ShieldOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -42,6 +42,19 @@ export default function AdminSecurity() {
   });
 
   const telegramStatus = trpc.admin.getTelegramStatus.useQuery();
+  const adminUsers = trpc.admin.listAdminUsers.useQuery();
+  const resetTotp = trpc.admin.resetTotp.useMutation({
+    onSuccess: (data) => {
+      if (data.success) {
+        toast.success(data.message);
+        adminUsers.refetch();
+      } else {
+        toast.error(data.message || t.common.error);
+      }
+    },
+    onError: () => toast.error(t.common.error),
+  });
+  const [resetConfirmId, setResetConfirmId] = useState<number | null>(null);
 
   const sendTestNotification = trpc.admin.sendTestNotification.useMutation({
     onSuccess: (data) => {
@@ -241,6 +254,108 @@ export default function AdminSecurity() {
               </div>
             )}
           </div>
+        </div>
+
+        {/* 2FA Management - Admin Users */}
+        <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-6 lg:col-span-2">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-10 h-10 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
+              <Users className="w-5 h-5 text-purple-400" />
+            </div>
+            <div>
+              <h2 className="text-base font-display font-semibold text-white">2FA Management</h2>
+              <p className="text-xs text-[oklch(0.5_0.02_260)]">Manage admin accounts 2FA status and reset if needed</p>
+            </div>
+          </div>
+
+          {adminUsers.isLoading ? (
+            <div className="text-center py-8 text-[oklch(0.5_0.02_260)] text-sm">Loading admin users...</div>
+          ) : adminUsers.data && adminUsers.data.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-[oklch(0.22_0.035_260)]">
+                    <th className="text-left py-3 px-4 text-[oklch(0.55_0.02_260)] font-medium">Admin</th>
+                    <th className="text-left py-3 px-4 text-[oklch(0.55_0.02_260)] font-medium">Role</th>
+                    <th className="text-center py-3 px-4 text-[oklch(0.55_0.02_260)] font-medium">2FA Status</th>
+                    <th className="text-right py-3 px-4 text-[oklch(0.55_0.02_260)] font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {adminUsers.data.map((admin) => (
+                    <tr key={admin.id} className="border-b border-[oklch(0.18_0.025_260)] hover:bg-[oklch(0.14_0.022_260)]">
+                      <td className="py-3 px-4">
+                        <div className="text-white font-medium">{admin.name || 'N/A'}</div>
+                        <div className="text-xs text-[oklch(0.45_0.02_260)]">{admin.email || 'No email'}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                          admin.role === 'admin' 
+                            ? 'bg-[oklch(0.55_0.22_25/0.15)] text-[oklch(0.7_0.18_25)]' 
+                            : 'bg-blue-500/15 text-blue-400'
+                        }`}>
+                          {admin.role}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        {admin.totpEnabled ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-500/15 text-green-400">
+                            <Shield className="w-3 h-3" /> Enabled
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-orange-500/15 text-orange-400">
+                            <ShieldOff className="w-3 h-3" /> Disabled
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        {admin.totpEnabled ? (
+                          resetConfirmId === admin.id ? (
+                            <div className="flex items-center justify-end gap-2">
+                              <span className="text-xs text-orange-400">Confirm?</span>
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => {
+                                  resetTotp.mutate({ userId: admin.id });
+                                  setResetConfirmId(null);
+                                }}
+                                disabled={resetTotp.isPending}
+                                className="h-7 text-xs"
+                              >
+                                {resetTotp.isPending ? '...' : 'Yes, Reset'}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setResetConfirmId(null)}
+                                className="h-7 text-xs border-[oklch(0.22_0.035_260)] text-[oklch(0.6_0.02_260)]"
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setResetConfirmId(admin.id)}
+                              className="h-7 text-xs border-orange-500/30 text-orange-400 hover:bg-orange-500/10"
+                            >
+                              <RotateCcw className="w-3 h-3 mr-1" /> Reset 2FA
+                            </Button>
+                          )
+                        ) : (
+                          <span className="text-xs text-[oklch(0.45_0.02_260)]">Not configured</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="text-center py-8 text-[oklch(0.5_0.02_260)] text-sm">No admin users found</div>
+          )}
         </div>
 
         {/* Security Info */}

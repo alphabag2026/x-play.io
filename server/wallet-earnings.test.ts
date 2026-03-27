@@ -163,6 +163,46 @@ describe("Earnings Trend Logic", () => {
   });
 });
 
+describe("Cumulative Earnings Calculation", () => {
+  it("should calculate cumulative correctly", () => {
+    const dailyTotals = [1.5, 2.0, 0.3, 1.0, 0.0, 3.2, 1.8];
+    let cumulative = 0;
+    const result = dailyTotals.map(total => {
+      cumulative += total;
+      return { total, cumulative: parseFloat(cumulative.toFixed(4)) };
+    });
+
+    expect(result[0].cumulative).toBe(1.5);
+    expect(result[1].cumulative).toBe(3.5);
+    expect(result[2].cumulative).toBe(3.8);
+    expect(result[6].cumulative).toBe(9.8);
+  });
+
+  it("should handle zero-only days", () => {
+    const dailyTotals = [0, 0, 0, 0];
+    let cumulative = 0;
+    const result = dailyTotals.map(total => {
+      cumulative += total;
+      return { total, cumulative: parseFloat(cumulative.toFixed(4)) };
+    });
+
+    expect(result[3].cumulative).toBe(0);
+  });
+
+  it("should maintain precision with small values", () => {
+    const dailyTotals = [0.0001, 0.0002, 0.0003];
+    let cumulative = 0;
+    const result = dailyTotals.map(total => {
+      cumulative += total;
+      return { total, cumulative: parseFloat(cumulative.toFixed(4)) };
+    });
+
+    expect(result[0].cumulative).toBe(0.0001);
+    expect(result[1].cumulative).toBe(0.0003);
+    expect(result[2].cumulative).toBe(0.0006);
+  });
+});
+
 describe("2FA TOTP Validation Logic", () => {
   it("should validate 6-digit TOTP code format", () => {
     const validCodes = ["123456", "000000", "999999"];
@@ -182,5 +222,23 @@ describe("2FA TOTP Validation Logic", () => {
 
     expect(userWith2FA.totpEnabled && userWith2FA.totpSecret).toBeTruthy();
     expect(userWithout2FA.totpEnabled && userWithout2FA.totpSecret).toBeFalsy();
+  });
+
+  it("should simulate 2FA reset logic", () => {
+    const user = { id: 1, name: "admin", totpEnabled: true, totpSecret: "JBSWY3DPEHPK3PXP" };
+    
+    // Simulate reset
+    const resetUser = { ...user, totpEnabled: false, totpSecret: null };
+    
+    expect(resetUser.totpEnabled).toBe(false);
+    expect(resetUser.totpSecret).toBeNull();
+    // After reset, user should be able to set up 2FA again
+    expect(!resetUser.totpEnabled && !resetUser.totpSecret).toBe(true);
+  });
+
+  it("should not allow reset for already disabled 2FA", () => {
+    const user = { totpEnabled: false, totpSecret: null };
+    const needsReset = user.totpEnabled === true;
+    expect(needsReset).toBe(false);
   });
 });

@@ -12,7 +12,7 @@ import { useI18n } from "@/i18n";
 import { useLocation } from "wouter";
 import { useRealtime } from "@/hooks/useRealtime";
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Line, ComposedChart
 } from "recharts";
 import {
   Copy, Share2, Users, Gift, Bot, TrendingUp, Wallet, History,
@@ -853,7 +853,7 @@ export default function UserDashboard() {
               <div className="h-[200px] w-full">
                 {earningsTrend?.trend && earningsTrend.trend.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={earningsTrend.trend} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                    <ComposedChart data={earningsTrend.trend} margin={{ top: 5, right: 30, left: -20, bottom: 0 }}>
                       <defs>
                         <linearGradient id="colorDaily" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="5%" stopColor="#34d399" stopOpacity={0.3} />
@@ -870,16 +870,18 @@ export default function UserDashboard() {
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" stroke="#1f1f30" />
                       <XAxis dataKey="date" tick={{ fontSize: 9, fill: "#555" }} tickFormatter={(v: string) => v.slice(5)} />
-                      <YAxis tick={{ fontSize: 9, fill: "#555" }} />
+                      <YAxis yAxisId="left" tick={{ fontSize: 9, fill: "#555" }} />
+                      <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 9, fill: "#f472b6" }} />
                       <Tooltip
                         contentStyle={{ background: "#1a1a2e", border: "1px solid #333", borderRadius: "8px", fontSize: "11px" }}
                         labelStyle={{ color: "#aaa" }}
                         itemStyle={{ padding: "2px 0" }}
                       />
-                      <Area type="monotone" dataKey="daily" name="일일 수익" stroke="#34d399" fill="url(#colorDaily)" strokeWidth={2} />
-                      <Area type="monotone" dataKey="referral" name="추천 수익" stroke="#a78bfa" fill="url(#colorReferral)" strokeWidth={2} />
-                      <Area type="monotone" dataKey="bonus" name="보너스" stroke="#fb923c" fill="url(#colorBonus)" strokeWidth={2} />
-                    </AreaChart>
+                      <Area yAxisId="left" type="monotone" dataKey="daily" name="일일 수익" stroke="#34d399" fill="url(#colorDaily)" strokeWidth={2} />
+                      <Area yAxisId="left" type="monotone" dataKey="referral" name="추천 수익" stroke="#a78bfa" fill="url(#colorReferral)" strokeWidth={2} />
+                      <Area yAxisId="left" type="monotone" dataKey="bonus" name="보너스" stroke="#fb923c" fill="url(#colorBonus)" strokeWidth={2} />
+                      <Line yAxisId="right" type="monotone" dataKey="cumulative" name="누적 수익" stroke="#f472b6" strokeWidth={2} dot={false} strokeDasharray="5 3" />
+                    </ComposedChart>
                   </ResponsiveContainer>
                 ) : (
                   <div className="flex items-center justify-center h-full text-gray-600 text-sm">

@@ -225,3 +225,10 @@
 - [x] 홈페이지 봇 카드 슬라이더 (좌우 스와이프, 모바일 UX 개선)
 - [x] 사용자 대시보드 수익 차트 (일별/주별 수익 추이 라인차트)
 - [x] 서버: 수익 히스토리 API (일별 그룹핑, getEarningsTrend)
+
+## 2FA 리셋 + 누적 수익 차트 + 터보 봇 뱃지 애니메이션
+- [x] 백오피스: 관리자가 사용자의 2FA를 초기화(리셋)할 수 있는 버튼 추가
+- [x] 서버: admin.resetTotp API 추가 (totpEnabled=false, totpSecret=null)
+- [x] 사용자 대시보드 수익 차트에 누적 총 수익 라인 추가
+- [x] 서버: getEarningsTrend API에 cumulative 필드 추가
+- [x] 홈페이지 봇 카드 터보 봇 신규 뱃지 애니메이션 (pulse/glow 효과)

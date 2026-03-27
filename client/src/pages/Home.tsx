@@ -535,6 +535,12 @@ function BotCardSlider({ products, t }: { products: any[]; t: any }) {
                   <img src={product.image} alt={product.name} className="w-full h-full object-cover opacity-80" />
                   <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#0d1228]" />
                   <span className={`absolute top-3 right-3 px-3 py-1 rounded-full text-xs font-medium border ${product.badgeStyle}`}>{product.badge}</span>
+                  {product.isNew && (
+                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-white animate-pulse"
+                      style={{ background: "linear-gradient(135deg, #f97316, #ef4444)", boxShadow: "0 0 12px #f9731680, 0 0 24px #ef444440" }}>
+                      NEW
+                    </span>
+                  )}
                 </div>
                 <div className="p-5">
                   <div className="flex items-center gap-3 mb-3">
@@ -631,6 +637,7 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
       image: IMG_BOT_TURBO,
       icon: <Flame className="w-8 h-8" />,
       badge: lang === "ko" ? "VIP" : "VIP",
+      isNew: true,
       minAmount: "5,000", maxAmount: "50,000",
       dailyRoi: "1.2%", cycleDays: 60, totalRoi: "72%",
       features: lang === "ko"
@@ -671,6 +678,12 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
                 <img src={product.image} alt={product.name} className="w-full h-full object-cover opacity-80" />
                 <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#0d1228]" />
                 <span className={`absolute top-3 right-3 px-3 py-1 rounded-full text-xs font-medium border ${product.badgeStyle}`}>{product.badge}</span>
+                {product.isNew && (
+                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-white animate-pulse"
+                    style={{ background: "linear-gradient(135deg, #f97316, #ef4444)", boxShadow: "0 0 12px #f9731680, 0 0 24px #ef444440" }}>
+                    NEW
+                  </span>
+                )}
               </div>
               <div className="p-8">
               <div className="flex items-center gap-3 mb-4">
