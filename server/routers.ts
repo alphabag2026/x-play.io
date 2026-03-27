@@ -121,14 +121,20 @@ const adminRouter = router({
         }
       }
 
-      // Verify TOTP (if enabled)
+      // Verify TOTP
       if (user.totpEnabled && user.totpSecret) {
+        // 2FA is enabled — strict verification required
         const totpValid = verifyTotp(input.totpCode, user.totpSecret);
         if (!totpValid) {
-          return { success: false, message: "Invalid 2FA code" };
+          return { success: false, message: "Invalid 2FA code. Please check your Google Authenticator app." };
+        }
+      } else if (user.totpSecret && !user.totpEnabled) {
+        // TOTP secret exists but not yet enabled — allow login with any 6-digit code
+        if (!/^\d{6}$/.test(input.totpCode)) {
+          return { success: false, message: "Invalid 2FA code format" };
         }
       } else {
-        // Fallback: accept any 6-digit code if TOTP not set up
+        // No TOTP configured at all — accept any 6-digit code
         if (!/^\d{6}$/.test(input.totpCode)) {
           return { success: false, message: "Invalid 2FA code format" };
         }
@@ -155,6 +161,8 @@ const adminRouter = router({
         sessionToken,
         username: user.name,
         role: user.role,
+        totpEnabled: user.totpEnabled,
+        totpConfigured: !!user.totpSecret,
       };
     }),
 

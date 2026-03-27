@@ -17,14 +17,20 @@ export default function AdminLogin() {
   const [isLoading, setIsLoading] = useState(false);
 
   const loginMutation = trpc.admin.login.useMutation({
-    onSuccess: (data) => {
+    onSuccess: (data: any) => {
       if (data.success && data.sessionToken) {
         setAdminSession({
           sessionToken: data.sessionToken,
           username: data.username || username,
           role: data.role || "admin",
         });
-        toast.success(t.login.loginButton + " ✓");
+        toast.success(t.login.loginButton + " \u2713");
+        // Warn if 2FA is not enabled
+        if (!data.totpEnabled) {
+          setTimeout(() => {
+            toast.warning("2FA is not enabled. Please set up Google Authenticator for enhanced security.", { duration: 8000 });
+          }, 500);
+        }
         setTimeout(() => {
           window.location.href = "/#/admin/dashboard";
         }, 300);

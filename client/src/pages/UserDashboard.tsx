@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useAccount, useSignMessage, useDisconnect } from "wagmi";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,9 @@ import { toast } from "sonner";
 import { useI18n } from "@/i18n";
 import { useLocation } from "wouter";
 import { useRealtime } from "@/hooks/useRealtime";
+import {
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
+} from "recharts";
 import {
   Copy, Share2, Users, Gift, Bot, TrendingUp, Wallet, History,
   ChevronRight, ChevronDown, ChevronUp, ArrowLeft, Zap, Cpu, Flame, CheckCircle, X,
@@ -48,6 +51,7 @@ export default function UserDashboard() {
   const [paymentStep, setPaymentStep] = useState<"select" | "payment" | "txhash" | "done">("select");
   const [pendingOrderId, setPendingOrderId] = useState("");
   const [txHashInput, setTxHashInput] = useState("");
+  const [chartDays, setChartDays] = useState(30);
 
   const getNonce = trpc.wallet.getNonce.useMutation();
   const verifySignature = trpc.wallet.verifySignature.useMutation();
@@ -72,6 +76,11 @@ export default function UserDashboard() {
     retry: false,
   });
   const { data: earningsBreakdown } = trpc.wallet.getEarningsBreakdown.useQuery(undefined, {
+    enabled: !!walletToken && activePanel === "my-earnings",
+    retry: false,
+  });
+  const chartDaysInput = useMemo(() => ({ days: chartDays }), [chartDays]);
+  const { data: earningsTrend } = trpc.wallet.getEarningsTrend.useQuery(chartDaysInput, {
     enabled: !!walletToken && activePanel === "my-earnings",
     retry: false,
   });
@@ -826,6 +835,73 @@ export default function UserDashboard() {
                 </div>
               ))}
             </div>
+            {/* Earnings Trend Chart */}
+            <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-white text-sm font-medium">수익 추이</h3>
+                <div className="flex gap-1">
+                  {[7, 30, 90].map(d => (
+                    <button key={d} onClick={() => setChartDays(d)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all ${
+                        chartDays === d ? "bg-[#fbbf24]/20 text-[#fbbf24] border border-[#fbbf24]/30" : "text-gray-500 hover:text-gray-300"
+                      }`}>
+                      {d}일
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="h-[200px] w-full">
+                {earningsTrend?.trend && earningsTrend.trend.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={earningsTrend.trend} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="colorDaily" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#34d399" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#34d399" stopOpacity={0} />
+                        </linearGradient>
+                        <linearGradient id="colorReferral" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#a78bfa" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#a78bfa" stopOpacity={0} />
+                        </linearGradient>
+                        <linearGradient id="colorBonus" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#fb923c" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#fb923c" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1f1f30" />
+                      <XAxis dataKey="date" tick={{ fontSize: 9, fill: "#555" }} tickFormatter={(v: string) => v.slice(5)} />
+                      <YAxis tick={{ fontSize: 9, fill: "#555" }} />
+                      <Tooltip
+                        contentStyle={{ background: "#1a1a2e", border: "1px solid #333", borderRadius: "8px", fontSize: "11px" }}
+                        labelStyle={{ color: "#aaa" }}
+                        itemStyle={{ padding: "2px 0" }}
+                      />
+                      <Area type="monotone" dataKey="daily" name="일일 수익" stroke="#34d399" fill="url(#colorDaily)" strokeWidth={2} />
+                      <Area type="monotone" dataKey="referral" name="추천 수익" stroke="#a78bfa" fill="url(#colorReferral)" strokeWidth={2} />
+                      <Area type="monotone" dataKey="bonus" name="보너스" stroke="#fb923c" fill="url(#colorBonus)" strokeWidth={2} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex items-center justify-center h-full text-gray-600 text-sm">
+                    수익 데이터가 없습니다
+                  </div>
+                )}
+              </div>
+              {/* Chart legend */}
+              <div className="flex justify-center gap-4 mt-2">
+                {[
+                  { label: "일일", color: "#34d399" },
+                  { label: "추천", color: "#a78bfa" },
+                  { label: "보너스", color: "#fb923c" },
+                ].map(item => (
+                  <div key={item.label} className="flex items-center gap-1">
+                    <div className="w-2 h-2 rounded-full" style={{ background: item.color }} />
+                    <span className="text-[10px] text-gray-500">{item.label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             {/* Recent */}
             <div>
               <h3 className="text-white text-sm font-medium mb-3">최근 수익 내역</h3>

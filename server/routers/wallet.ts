@@ -4,7 +4,7 @@ import { getDb } from "../db";
 import {
   botUsers, botProducts, exchangeOrders, rewardDistributions, redemptionReviews, systemSettings,
 } from "../../drizzle/schema";
-import { eq, desc, and, sum, count } from "drizzle-orm";
+import { eq, desc, and, sum, count, gte } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { TRPCError } from "@trpc/server";
 
@@ -543,6 +543,65 @@ export const walletRouter = router({
         ).toFixed(4),
         recent,
       };
+    }),
+
+  // ─── Earnings Trend (daily grouped, for chart) ───
+  getEarningsTrend: walletProcedure
+    .input(z.object({ days: z.number().min(7).max(90).default(30) }))
+    .query(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const sinceDate = new Date();
+      sinceDate.setDate(sinceDate.getDate() - input.days);
+
+      // Get all rewards in the period
+      const rewards = await db.select({
+        amount: rewardDistributions.amount,
+        type: rewardDistributions.type,
+        createdAt: rewardDistributions.createdAt,
+      })
+        .from(rewardDistributions)
+        .where(and(
+          eq(rewardDistributions.userUid, ctx.walletUser.uid),
+          gte(rewardDistributions.createdAt, sinceDate)
+        ))
+        .orderBy(rewardDistributions.createdAt);
+
+      // Group by date
+      const dateMap = new Map<string, { daily: number; referral: number; bonus: number; total: number }>();
+
+      // Fill all dates in range
+      for (let d = new Date(sinceDate); d <= new Date(); d.setDate(d.getDate() + 1)) {
+        const key = d.toISOString().slice(0, 10);
+        dateMap.set(key, { daily: 0, referral: 0, bonus: 0, total: 0 });
+      }
+
+      // Aggregate rewards
+      for (const r of rewards) {
+        const key = new Date(r.createdAt).toISOString().slice(0, 10);
+        const entry = dateMap.get(key);
+        if (entry) {
+          const amt = parseFloat(r.amount);
+          if (r.type === "daily") entry.daily += amt;
+          else if (r.type === "referral") entry.referral += amt;
+          else entry.bonus += amt;
+          entry.total += amt;
+        }
+      }
+
+      // Convert to sorted array
+      const trend = Array.from(dateMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, data]) => ({
+          date,
+          daily: parseFloat(data.daily.toFixed(4)),
+          referral: parseFloat(data.referral.toFixed(4)),
+          bonus: parseFloat(data.bonus.toFixed(4)),
+          total: parseFloat(data.total.toFixed(4)),
+        }));
+
+      return { trend };
     }),
 
   // ─── Community Tree (2-level deep) ───

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,15 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselPrevious,
+  CarouselNext,
+  type CarouselApi,
+} from "@/components/ui/carousel";
+import Autoplay from "embla-carousel-autoplay";
 import {
   Zap, Shield, TrendingUp, Users, Globe, ChevronRight,
   Menu, X, ExternalLink, CheckCircle, ArrowRight,
@@ -497,6 +506,93 @@ function ProfitFlowSection({ lang }: { lang: HomeLang }) {
   );
 }
 
+// ─── Bot Card Slider (Mobile) ─────────────────────────────────────────────────
+function BotCardSlider({ products, t }: { products: any[]; t: any }) {
+  const [api, setApi] = useState<CarouselApi>();
+  const [current, setCurrent] = useState(0);
+  const [total, setTotal] = useState(0);
+
+  useEffect(() => {
+    if (!api) return;
+    setTotal(api.scrollSnapList().length);
+    setCurrent(api.selectedScrollSnap());
+    api.on("select", () => setCurrent(api.selectedScrollSnap()));
+  }, [api]);
+
+  return (
+    <div className="md:hidden">
+      <Carousel
+        setApi={setApi}
+        opts={{ align: "start", loop: true }}
+        plugins={[Autoplay({ delay: 4000, stopOnInteraction: true })]}
+        className="w-full"
+      >
+        <CarouselContent className="-ml-3">
+          {products.map((product) => (
+            <CarouselItem key={product.id} className="pl-3 basis-[85%]">
+              <div className={`relative bg-gradient-to-br ${product.gradient} border ${product.border} rounded-2xl overflow-hidden`}>
+                <div className="relative h-36 overflow-hidden">
+                  <img src={product.image} alt={product.name} className="w-full h-full object-cover opacity-80" />
+                  <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#0d1228]" />
+                  <span className={`absolute top-3 right-3 px-3 py-1 rounded-full text-xs font-medium border ${product.badgeStyle}`}>{product.badge}</span>
+                </div>
+                <div className="p-5">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="p-2 rounded-xl border" style={{ color: product.accentColor, background: `${product.accentColor}15`, borderColor: `${product.accentColor}30` }}>
+                      {product.icon}
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-white">{product.name}</h3>
+                      <p className="text-xs" style={{ color: "#6050a0" }}>{product.nameKo}</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 mb-4 p-3 rounded-xl border" style={{ background: "#08061280", borderColor: "#2a1f4e" }}>
+                    <div className="text-center">
+                      <div className="text-lg font-bold" style={{ color: product.accentColor }}>{product.dailyRoi}</div>
+                      <div className="text-[10px] mt-0.5" style={{ color: "#5040a0" }}>{t.dailyRoi}</div>
+                    </div>
+                    <div className="text-center border-x" style={{ borderColor: "#2a1f4e" }}>
+                      <div className="text-lg font-bold text-white">{product.cycleDays}d</div>
+                      <div className="text-[10px] mt-0.5" style={{ color: "#5040a0" }}>{t.cycle}</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-lg font-bold text-green-400">{product.totalRoi}</div>
+                      <div className="text-[10px] mt-0.5" style={{ color: "#5040a0" }}>{t.totalRoi}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between mb-4 text-sm">
+                    <span style={{ color: "#6050a0" }}>{t.investmentRange}</span>
+                    <span className="text-white font-medium">${product.minAmount} \u2013 ${product.maxAmount}</span>
+                  </div>
+                  <ul className="space-y-1.5 mb-5">
+                    {product.features.map((feature: string) => (
+                      <li key={feature} className="flex items-center gap-2 text-sm" style={{ color: "#b0a0d8" }}>
+                        <CheckCircle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: product.accentColor }} />
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                  <Button onClick={() => scrollToSection("guide")} className="w-full font-semibold text-white border-0 text-sm"
+                    style={{ background: `linear-gradient(135deg, ${product.accentColor}80, ${product.accentColor}40)`, border: `1px solid ${product.accentColor}40` }}>
+                    {t.getStarted} <ArrowRight className="w-4 h-4 ml-1" />
+                  </Button>
+                </div>
+              </div>
+            </CarouselItem>
+          ))}
+        </CarouselContent>
+      </Carousel>
+      {/* Pagination dots */}
+      <div className="flex justify-center gap-2 mt-4">
+        {Array.from({ length: total }).map((_, i) => (
+          <button key={i} onClick={() => api?.scrollTo(i)}
+            className={`w-2 h-2 rounded-full transition-all duration-300 ${i === current ? "w-6 bg-[#a78bfa]" : "bg-[#2a1f4e]"}`} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ─── Bot Products Section ──────────────────────────────────────────────────────
 function ProductsSection({ lang }: { lang: HomeLang }) {
   const t = homeTranslations[lang].products;
@@ -566,11 +662,11 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
           <p className="text-lg max-w-2xl mx-auto" style={{ color: "#9080c0" }}>{t.subtitle}</p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6">
+        {/* Desktop: grid, Mobile: carousel slider */}
+        <div className="hidden md:grid md:grid-cols-3 gap-6">
           {products.map((product) => (
             <div key={product.id}
               className={`relative bg-gradient-to-br ${product.gradient} border ${product.border} ${product.glow} rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1`}>
-              {/* Bot image header */}
               <div className="relative h-40 overflow-hidden">
                 <img src={product.image} alt={product.name} className="w-full h-full object-cover opacity-80" />
                 <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#0d1228]" />
@@ -620,6 +716,9 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
             </div>
           ))}
         </div>
+
+        {/* Mobile Carousel Slider */}
+        <BotCardSlider products={products} t={t} />
       </div>
     </section>
   );
