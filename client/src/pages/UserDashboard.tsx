@@ -32,7 +32,7 @@ function clearStoredToken() {
   try { localStorage.removeItem(WALLET_TOKEN_KEY); } catch {}
 }
 
-type PanelType = "bot-subscribe" | "community" | "team-revenue" | "my-earnings" | "order-history" | "wallet-settings" | null;
+type PanelType = "bot-subscribe" | "community" | "team-revenue" | "my-earnings" | "order-history" | "wallet-settings" | "refund" | "level-progress" | null;
 
 export default function UserDashboard() {
   const { address, isConnected } = useAccount();
@@ -126,6 +126,24 @@ export default function UserDashboard() {
     enabled: !!walletToken,
     retry: false,
   });
+  // 레벨 승급 진행률
+  const { data: levelProgress } = trpc.wallet.getLevelProgress.useQuery(undefined, {
+    enabled: !!walletToken && activePanel === "level-progress",
+    retry: false,
+  });
+  // 환급 신청
+  const requestRefund = trpc.wallet.requestRefund.useMutation({
+    onSuccess: () => {
+      toast.success("환급 신청이 접수되었습니다.");
+      refetchRefunds();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+  const { data: myRefunds, refetch: refetchRefunds } = trpc.wallet.getMyRefunds.useQuery(undefined, {
+    enabled: !!walletToken && activePanel === "refund",
+    retry: false,
+  });
+  const [refundReason, setRefundReason] = useState("");
 
   const { data: communityTree } = trpc.wallet.getCommunityTree.useQuery(undefined, {
     enabled: !!walletToken && activePanel === "community",
@@ -238,6 +256,8 @@ export default function UserDashboard() {
     { id: "team-revenue" as PanelType, icon: BarChart3, label: "산하 매출", desc: "팀 거래량 및 실적 현황", color: "#34d399", count: null },
     { id: "my-earnings" as PanelType, icon: TrendingUp, label: "나의 수익", desc: "수익 내역 상세 분석", color: "#fbbf24", count: null },
     { id: "order-history" as PanelType, icon: History, label: "주문 기록", desc: "전체 주문 및 거래 내역", color: "#fb923c", count: subscriptions?.length },
+    { id: "refund" as PanelType, icon: DollarSign, label: "환급 신청", desc: "만료 주문 원금 환급 신청", color: "#f97316", count: null },
+    { id: "level-progress" as PanelType, icon: Zap, label: "레벨 승급", desc: "승급 조건 및 진행률 확인", color: "#eab308", count: null },
     { id: "wallet-settings" as PanelType, icon: Settings, label: "지갑 설정", desc: "수익 주소 및 프로필 관리", color: "#f472b6", count: null },
   ];
 
@@ -1142,6 +1162,18 @@ export default function UserDashboard() {
                   {sub.expiresAt && (
                     <p className="text-gray-600 text-[10px] mt-2">만료: {new Date(sub.expiresAt).toLocaleDateString()}</p>
                   )}
+                  {sub.status === "completed" && (
+                    <Button size="sm" variant="outline" className="mt-2 w-full border-orange-800/40 text-orange-400 hover:bg-orange-900/20 text-xs h-7"
+                      onClick={() => {
+                        if (confirm(`주문 ${sub.orderId}의 원금(₮${parseFloat(sub.amount).toFixed(2)}) 환급을 신청하시겠습니까?`)) {
+                          requestRefund.mutate({ orderId: sub.orderId, reason: "만료 후 원금 환급 신청" });
+                        }
+                      }}
+                      disabled={requestRefund.isPending}
+                    >
+                      <DollarSign className="w-3 h-3 mr-1" />환급 신청
+                    </Button>
+                  )}
                 </div>
               ))
             )}
@@ -1273,6 +1305,171 @@ export default function UserDashboard() {
                 </div>
               </div>
             </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Refund Panel */}
+      <Sheet open={activePanel === "refund"} onOpenChange={(open) => !open && setActivePanel(null)}>
+        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto">
+          <div className="sticky top-0 z-10 bg-[#0d0d18]/95 backdrop-blur-sm border-b border-gray-800/60 px-5 py-4">
+            <SheetHeader>
+              <SheetTitle className="text-white flex items-center gap-2">
+                <DollarSign className="w-5 h-5 text-orange-400" />환급 신청
+              </SheetTitle>
+            </SheetHeader>
+          </div>
+          <div className="px-5 py-4 space-y-4">
+            {/* 환급 가능한 주문 */}
+            <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4">
+              <h3 className="text-white text-sm font-medium mb-3">환급 가능한 주문</h3>
+              <p className="text-gray-500 text-xs mb-3">만료(완료)된 주문만 환급 신청할 수 있습니다.</p>
+              {subscriptions?.filter(s => s.status === "completed").length === 0 ? (
+                <div className="text-center py-8 text-gray-600 text-sm">환급 가능한 주문이 없습니다.</div>
+              ) : (
+                subscriptions?.filter(s => s.status === "completed").map(sub => (
+                  <div key={sub.id} className="bg-[#08061280] rounded-lg p-3 mb-2">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-white text-sm font-medium">{sub.productNameKo || sub.productName || "봇 구독"}</span>
+                      <span className="text-orange-400 font-mono text-sm">₮{parseFloat(sub.amount).toFixed(2)}</span>
+                    </div>
+                    <p className="text-gray-600 text-[10px] font-mono mb-2">{sub.orderId}</p>
+                    <Button size="sm" className="w-full bg-orange-600 hover:bg-orange-700 text-xs h-7"
+                      onClick={() => {
+                        if (confirm(`주문 ${sub.orderId}의 원금(₮${parseFloat(sub.amount).toFixed(2)}) 환급을 신청하시겠습니까?`)) {
+                          requestRefund.mutate({ orderId: sub.orderId, reason: refundReason || "만료 후 원금 환급" });
+                        }
+                      }}
+                      disabled={requestRefund.isPending}
+                    >
+                      <DollarSign className="w-3 h-3 mr-1" />환급 신청
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* 환급 신청 내역 */}
+            <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4">
+              <h3 className="text-white text-sm font-medium mb-3">환급 신청 내역</h3>
+              {!myRefunds?.length ? (
+                <div className="text-center py-6 text-gray-600 text-sm">환급 신청 내역이 없습니다.</div>
+              ) : (
+                myRefunds.map(r => (
+                  <div key={r.id} className="bg-[#08061280] rounded-lg p-3 mb-2">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-white text-xs font-mono">{r.orderId}</span>
+                      <Badge className={
+                        r.status === "pending" ? "bg-yellow-900/40 text-yellow-400 border border-yellow-800/30" :
+                        r.status === "approved" ? "bg-green-900/40 text-green-400 border border-green-800/30" :
+                        "bg-red-900/40 text-red-400 border border-red-800/30"
+                      }>
+                        {r.status === "pending" ? "대기중" : r.status === "approved" ? "승인" : "거절"}
+                      </Badge>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-gray-500">금액</span>
+                      <span className="text-orange-400 font-mono">₮{parseFloat(r.amount).toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-gray-500">신청일</span>
+                      <span className="text-gray-400">{new Date(r.requestedAt).toLocaleDateString()}</span>
+                    </div>
+                    {r.txHash && (
+                      <div className="flex justify-between text-xs mt-1">
+                        <span className="text-gray-500">TxHash</span>
+                        <span className="text-blue-400 font-mono text-[10px] truncate max-w-[200px]">{r.txHash}</span>
+                      </div>
+                    )}
+                    {r.reviewNote && (
+                      <p className="text-gray-500 text-xs mt-1">리뷰: {r.reviewNote}</p>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Level Progress Panel */}
+      <Sheet open={activePanel === "level-progress"} onOpenChange={(open) => !open && setActivePanel(null)}>
+        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto">
+          <div className="sticky top-0 z-10 bg-[#0d0d18]/95 backdrop-blur-sm border-b border-gray-800/60 px-5 py-4">
+            <SheetHeader>
+              <SheetTitle className="text-white flex items-center gap-2">
+                <Zap className="w-5 h-5 text-yellow-400" />레벨 승급 진행률
+              </SheetTitle>
+            </SheetHeader>
+          </div>
+          <div className="px-5 py-4 space-y-4">
+            {/* 현재 레벨 */}
+            <div className="bg-gradient-to-r from-yellow-900/30 to-orange-900/30 border border-yellow-800/30 rounded-xl p-5 text-center">
+              <div className="text-4xl font-bold text-yellow-400 mb-1">Lv.{levelProgress?.currentLevel ?? 0}</div>
+              {levelProgress?.isMaxLevel ? (
+                <p className="text-yellow-300 text-sm">최고 레벨 도달!</p>
+              ) : (
+                <p className="text-gray-400 text-sm">다음 레벨: <span className="text-yellow-300">Lv.{levelProgress?.nextLevel}</span></p>
+              )}
+            </div>
+
+            {/* 승급 조건 진행률 */}
+            {!levelProgress?.isMaxLevel && levelProgress && (
+              <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4 space-y-4">
+                <h3 className="text-white text-sm font-medium">승급 조건</h3>
+                {/* 추천인 수 */}
+                <div>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span className="text-gray-400 flex items-center gap-1"><UserPlus className="w-3.5 h-3.5" />직접 추천인</span>
+                    <span className="text-white">{levelProgress.referrals.current} / {levelProgress.referrals.required}명</span>
+                  </div>
+                  <div className="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+                    <div className="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full transition-all" style={{ width: `${levelProgress.referrals.progress}%` }} />
+                  </div>
+                  <p className="text-right text-xs text-gray-500 mt-0.5">{levelProgress.referrals.progress.toFixed(1)}%</p>
+                </div>
+                {/* 팀 매출 */}
+                <div>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span className="text-gray-400 flex items-center gap-1"><BarChart3 className="w-3.5 h-3.5" />팀 매출</span>
+                    <span className="text-white">₮{levelProgress.teamSales.current.toLocaleString()} / ₮{levelProgress.teamSales.required.toLocaleString()}</span>
+                  </div>
+                  <div className="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+                    <div className="h-full bg-gradient-to-r from-green-500 to-emerald-400 rounded-full transition-all" style={{ width: `${levelProgress.teamSales.progress}%` }} />
+                  </div>
+                  <p className="text-right text-xs text-gray-500 mt-0.5">{levelProgress.teamSales.progress.toFixed(1)}%</p>
+                </div>
+              </div>
+            )}
+
+            {/* 전체 레벨 기준표 */}
+            {levelProgress?.allCriteria && (
+              <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4">
+                <h3 className="text-white text-sm font-medium mb-3">레벨별 승급 기준</h3>
+                <div className="space-y-2">
+                  {Object.entries(levelProgress.allCriteria).map(([lvl, criteria]) => {
+                    const c = criteria as { minReferrals: number; minTeamSales: number };
+                    const isCurrentTarget = Number(lvl) === levelProgress.nextLevel;
+                    const isPassed = Number(lvl) <= (levelProgress.currentLevel);
+                    return (
+                      <div key={lvl} className={`flex items-center justify-between text-xs p-2 rounded-lg ${
+                        isCurrentTarget ? "bg-yellow-900/20 border border-yellow-800/30" :
+                        isPassed ? "bg-green-900/10 border border-green-800/20" :
+                        "bg-[#08061280]"
+                      }`}>
+                        <div className="flex items-center gap-2">
+                          {isPassed ? <CheckCircle className="w-3.5 h-3.5 text-green-400" /> : <span className="w-3.5 h-3.5 rounded-full border border-gray-600" />}
+                          <span className={isPassed ? "text-green-400" : isCurrentTarget ? "text-yellow-400" : "text-gray-400"}>Lv.{lvl}</span>
+                        </div>
+                        <div className="text-gray-500">
+                          추천 {c.minReferrals}명 · 매출 ₮{c.minTeamSales.toLocaleString()}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </SheetContent>
       </Sheet>

@@ -289,3 +289,22 @@ export const levelLimits = mysqlTable("level_limits", {
 
 export type LevelLimit = typeof levelLimits.$inferSelect;
 export type InsertLevelLimit = typeof levelLimits.$inferInsert;
+
+// ─── Refund Requests (환급 신청) ──────────────────────────────────────────────
+export const refundRequests = mysqlTable("refund_requests", {
+  id: int("id").autoincrement().primaryKey(),
+  userUid: varchar("userUid", { length: 20 }).notNull(),
+  orderId: varchar("orderId", { length: 50 }).notNull(),
+  amount: decimal("amount", { precision: 18, scale: 8 }).notNull(),
+  walletAddress: varchar("walletAddress", { length: 100 }).notNull(),
+  reason: text("reason"),
+  status: mysqlEnum("status", ["pending", "approved", "rejected"]).default("pending").notNull(),
+  reviewedBy: int("reviewedBy"),
+  reviewNote: text("reviewNote"),
+  txHash: varchar("txHash", { length: 100 }),
+  requestedAt: timestamp("requestedAt").defaultNow().notNull(),
+  reviewedAt: timestamp("reviewedAt"),
+});
+
+export type RefundRequest = typeof refundRequests.$inferSelect;
+export type InsertRefundRequest = typeof refundRequests.$inferInsert;

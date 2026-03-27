@@ -264,3 +264,16 @@
 - [x] DB: levelLimits 테이블 (level, maxInvestment, maxSubscriptions) + 기본 데이터 6개 레벨
 - [x] UI: 백오피스 레벨별 한도 설정 테이블 (AdminBotProducts 하단)
 - [x] UI: 대시보드 지갑 설정에 레벨 한도 정보 + 투자 사용률 진행률 바 표시
+
+## 레벨 자동 승급 + 원금 환급 + 수익 예측 차트
+- [x] 서버: 레벨 자동 승급 크론잡 (팀 매출/추천인 수 기준 레벨 업그레이드)
+- [x] 서버: 레벨 승급 조건 정의 (6단계 Lv.0~5, 팀 매출 + 추천인 수 기준)
+- [x] 서버: 승급 시 텔레그램 + 인앱 알림 발송 (승급만 가능, 강등 불가)
+- [x] UI: 대시보드 레벨 승급 진행률 표시 (getLevelProgress API)
+- [x] DB: refundRequests 테이블 (orderId, userId, amount, status, reason, reviewNote, txHash)
+- [x] 서버: 원금 환급 신청 API (requestRefund - 완료 주문만 가능, 중복 방지)
+- [x] 서버: 관리자 환급 승인/거절 API (reviewRefund + 메모 + txHash)
+- [x] UI: 사용자 대시보드 환급 신청 패널 (완료 주문 선택 + 사유 입력 + 신청 내역)
+- [x] UI: 백오피스 환급 심사 페이지 (AdminRefundReview - 대기/승인/거절 필터)
+- [x] 서버: 수익 예측 API (getRevenueForecast - 활성 주문 기반 + 누적 수익 + 봇별 요약)
+- [x] UI: 관리자 대시보드 수익 예측 차트 (RevenueForecastSection - 7/30일 + 요약 4개 카드)

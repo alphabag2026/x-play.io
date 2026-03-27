@@ -91,6 +91,7 @@ function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () =
         { label: t.nav.arbitrageOrders, icon: <Activity className="w-4 h-4" />, href: "/admin/arbitrage-orders" },
         { label: t.nav.redemptionReview, icon: <RefreshCw className="w-4 h-4" />, href: "/admin/redemption-review" },
         { label: t.nav.paymentApproval, icon: <ShoppingCart className="w-4 h-4" />, href: "/admin/payment-approval" },
+        { label: "환급 심사", icon: <Wallet className="w-4 h-4" />, href: "/admin/refund-review" },
       ],
     },
     {
@@ -241,6 +242,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { label: t.nav.arbitrageOrders, href: "/admin/arbitrage-orders" },
     { label: t.nav.redemptionReview, href: "/admin/redemption-review" },
     { label: t.nav.paymentApproval, href: "/admin/payment-approval" },
+    { label: "환급 심사", href: "/admin/refund-review" },
     { label: t.nav.botProducts, href: "/admin/bot-products" },
     { label: t.nav.dailyReports, href: "/admin/daily-reports" },
     { label: t.nav.auditLogs, href: "/admin/audit-logs" },

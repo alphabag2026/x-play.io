@@ -7,7 +7,7 @@ import { getDb } from "./db";
 import {
   users, botUsers, botProducts, exchangeOrders, arbitrageOrders,
   rewardDistributions, contractAddresses, dailyReports, auditLogs,
-  systemSettings, exchangeConfigs, redemptionReviews, adminSessions, levelLimits
+  systemSettings, exchangeConfigs, redemptionReviews, adminSessions, levelLimits, refundRequests, notifications
 } from "../drizzle/schema";
 import { eq, desc, like, and, or, count, sql, gte, lte, sum } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -1247,7 +1247,177 @@ const redemptionRouter = router({
     }),
 });
 
-// ─── Daily Reports Router ─────────────────────────────────────────────────────
+//// ─── Refund Management Router (관리자 환급 심사) ──────────────────────────────
+const refundRouter = router({
+  list: customAdminProcedure
+    .input(z.object({
+      page: z.number().default(1),
+      pageSize: z.number().default(15),
+      status: z.enum(["pending", "approved", "rejected"]).optional(),
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return { data: [], total: 0 };
+
+      const conditions = input.status ? [eq(refundRequests.status, input.status)] : [];
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+      const [totalResult] = await db.select({ count: count() }).from(refundRequests).where(whereClause);
+      const data = await db.select().from(refundRequests)
+        .where(whereClause)
+        .orderBy(desc(refundRequests.requestedAt))
+        .limit(input.pageSize)
+        .offset((input.page - 1) * input.pageSize);
+
+      return { data, total: totalResult?.count ?? 0 };
+    }),
+
+  review: customAdminProcedure
+    .input(z.object({
+      id: z.number(),
+      status: z.enum(["approved", "rejected"]),
+      note: z.string().optional(),
+      txHash: z.string().optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+
+      await db.update(refundRequests).set({
+        status: input.status,
+        reviewedBy: ctx.adminUser?.id,
+        reviewNote: input.note,
+        txHash: input.txHash,
+        reviewedAt: new Date(),
+      }).where(eq(refundRequests.id, input.id));
+
+      // 사용자 알림
+      const [refund] = await db.select().from(refundRequests).where(eq(refundRequests.id, input.id));
+      if (refund) {
+        const statusText = input.status === "approved" ? "승인" : "거절";
+        await db.insert(notifications).values({
+          userUid: refund.userUid,
+          type: "system",
+          title: `💰 환급 신청 ${statusText}`,
+          message: input.status === "approved"
+            ? `주문 ${refund.orderId}의 환급(₮${refund.amount})이 승인되었습니다.${input.txHash ? ` TxHash: ${input.txHash}` : ""}`
+            : `주문 ${refund.orderId}의 환급 신청이 거절되었습니다.${input.note ? ` 사유: ${input.note}` : ""}`,
+          metadata: { refundId: input.id, orderId: refund.orderId, status: input.status },
+        });
+      }
+
+      await db.insert(auditLogs).values({
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
+        action: `REFUND_${input.status.toUpperCase()}`,
+        targetType: "refund_request",
+        targetId: String(input.id),
+        description: `${input.status} refund request #${input.id}`,
+        newValue: { status: input.status, note: input.note, txHash: input.txHash },
+      });
+
+      return { success: true };
+    }),
+});
+
+// ─── Revenue Forecast API (수익 예측) ────────────────────────────────────
+const forecastRouter = router({
+  getRevenueForecast: customAdminProcedure
+    .input(z.object({
+      days: z.number().default(30),
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return { forecast: [], summary: { totalExpected: 0, avgDaily: 0, activeOrders: 0, totalInvested: 0 } };
+
+      // 활성 주문 조회
+      const activeOrders = await db.select({
+        orderId: exchangeOrders.orderId,
+        amount: exchangeOrders.amount,
+        dailyRoi: exchangeOrders.dailyRoi,
+        expiresAt: exchangeOrders.expiresAt,
+        botProductId: exchangeOrders.botProductId,
+      })
+        .from(exchangeOrders)
+        .where(eq(exchangeOrders.status, "active"));
+
+      // 봇 제품 정보
+      const products = await db.select({
+        id: botProducts.id,
+        name: botProducts.name,
+      }).from(botProducts);
+      const productMap = new Map(products.map(p => [p.id, p.name]));
+
+      const now = new Date();
+      const forecast: Array<{ date: string; expectedRevenue: number; cumulativeRevenue: number; expiringOrders: number; activeOrderCount: number }> = [];
+
+      let totalExpected = 0;
+      const totalInvested = activeOrders.reduce((s, o) => s + parseFloat(o.amount), 0);
+
+      for (let i = 0; i < input.days; i++) {
+        const targetDate = new Date(now);
+        targetDate.setDate(targetDate.getDate() + i);
+        const dateStr = targetDate.toISOString().split("T")[0];
+
+        let dailyRevenue = 0;
+        let expiringCount = 0;
+        let activeCount = 0;
+
+        for (const order of activeOrders) {
+          // 주문이 해당 날짜에 아직 활성인지 확인
+          if (order.expiresAt && new Date(order.expiresAt) < targetDate) {
+            if (new Date(order.expiresAt).toISOString().split("T")[0] === dateStr) {
+              expiringCount++;
+            }
+            continue;
+          }
+          activeCount++;
+          const amount = parseFloat(order.amount);
+          const roi = parseFloat(order.dailyRoi || "0");
+          dailyRevenue += amount * (roi / 100);
+        }
+
+        totalExpected += dailyRevenue;
+        forecast.push({
+          date: dateStr,
+          expectedRevenue: parseFloat(dailyRevenue.toFixed(2)),
+          cumulativeRevenue: parseFloat(totalExpected.toFixed(2)),
+          expiringOrders: expiringCount,
+          activeOrderCount: activeCount,
+        });
+      }
+
+      // 봇별 예측 요약
+      const botSummary: Record<string, { name: string; invested: number; dailyRevenue: number; orderCount: number }> = {};
+      for (const order of activeOrders) {
+        const pid = order.botProductId || 0;
+        const name = productMap.get(pid) || "Unknown";
+        if (!botSummary[pid]) {
+          botSummary[pid] = { name, invested: 0, dailyRevenue: 0, orderCount: 0 };
+        }
+        botSummary[pid].invested += parseFloat(order.amount);
+        botSummary[pid].dailyRevenue += parseFloat(order.amount) * (parseFloat(order.dailyRoi || "0") / 100);
+        botSummary[pid].orderCount++;
+      }
+
+      return {
+        forecast,
+        summary: {
+          totalExpected: parseFloat(totalExpected.toFixed(2)),
+          avgDaily: parseFloat((totalExpected / input.days).toFixed(2)),
+          activeOrders: activeOrders.length,
+          totalInvested: parseFloat(totalInvested.toFixed(2)),
+        },
+        botSummary: Object.values(botSummary).map(b => ({
+          ...b,
+          invested: parseFloat(b.invested.toFixed(2)),
+          dailyRevenue: parseFloat(b.dailyRevenue.toFixed(2)),
+        })),
+      };
+    }),
+});
+
+// ─── Daily Reports Router ─────────────────────────────────────────────
 const reportsRouter = router({
   list: customAdminProcedure
     .input(z.object({
@@ -1449,6 +1619,8 @@ export const appRouter = router({
   auditLogs: auditLogsRouter,
   settings: settingsRouter,
   wallet: walletRouter,
+  refund: refundRouter,
+  forecast: forecastRouter,
 });
 
 export type AppRouter = typeof appRouter;

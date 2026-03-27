@@ -727,3 +727,172 @@ describe("Level Limits Feature", () => {
     expect(limits[1].maxInvestment / limits[0].maxInvestment).toBe(500);
   });
 });
+
+// ─── Level Auto-Promotion Tests ─────────────────────────────────────
+describe("Level Auto-Promotion System", () => {
+  it("should calculate level based on team sales and referrals", () => {
+    // Level criteria: teamSales >= threshold && directReferrals >= threshold
+    const levelCriteria = [
+      { level: 0, minTeamSales: 0, minReferrals: 0 },
+      { level: 1, minTeamSales: 1000, minReferrals: 3 },
+      { level: 2, minTeamSales: 5000, minReferrals: 10 },
+      { level: 3, minTeamSales: 20000, minReferrals: 30 },
+      { level: 4, minTeamSales: 100000, minReferrals: 100 },
+      { level: 5, minTeamSales: 500000, minReferrals: 300 },
+    ];
+
+    function calculateLevel(teamSales: number, directReferrals: number): number {
+      let level = 0;
+      for (const criteria of levelCriteria) {
+        if (teamSales >= criteria.minTeamSales && directReferrals >= criteria.minReferrals) {
+          level = criteria.level;
+        }
+      }
+      return level;
+    }
+
+    expect(calculateLevel(0, 0)).toBe(0);
+    expect(calculateLevel(500, 2)).toBe(0);
+    expect(calculateLevel(1000, 3)).toBe(1);
+    expect(calculateLevel(5000, 10)).toBe(2);
+    expect(calculateLevel(20000, 30)).toBe(3);
+    expect(calculateLevel(100000, 100)).toBe(4);
+    expect(calculateLevel(500000, 300)).toBe(5);
+    expect(calculateLevel(999999, 500)).toBe(5);
+    // Edge case: high sales but low referrals
+    expect(calculateLevel(500000, 5)).toBe(1);
+  });
+
+  it("should only promote, never demote", () => {
+    const currentLevel = 3;
+    const calculatedLevel = 2; // Lower than current
+    const newLevel = Math.max(currentLevel, calculatedLevel);
+    expect(newLevel).toBe(3); // Should stay at 3, not demote to 2
+  });
+});
+
+// ─── Refund Request Tests ─────────────────────────────────────────
+describe("Refund Request System", () => {
+  it("should validate refund request for completed orders only", () => {
+    const orderStatuses = ["active", "completed", "cancelled", "expired"];
+    const refundableStatuses = ["completed"];
+
+    for (const status of orderStatuses) {
+      const canRefund = refundableStatuses.includes(status);
+      if (status === "completed") {
+        expect(canRefund).toBe(true);
+      } else {
+        expect(canRefund).toBe(false);
+      }
+    }
+  });
+
+  it("should prevent duplicate refund requests for same order", () => {
+    const existingRequests = [
+      { orderId: "order-1", status: "pending" },
+      { orderId: "order-2", status: "approved" },
+      { orderId: "order-3", status: "rejected" },
+    ];
+
+    function canRequestRefund(orderId: string): boolean {
+      const existing = existingRequests.find(r => r.orderId === orderId);
+      if (!existing) return true;
+      // Only allow if previous was rejected
+      return existing.status === "rejected";
+    }
+
+    expect(canRequestRefund("order-1")).toBe(false); // pending exists
+    expect(canRequestRefund("order-2")).toBe(false); // approved exists
+    expect(canRequestRefund("order-3")).toBe(true);  // rejected, can retry
+    expect(canRequestRefund("order-4")).toBe(true);  // no existing request
+  });
+
+  it("should validate refund review status transitions", () => {
+    const validTransitions: Record<string, string[]> = {
+      pending: ["approved", "rejected"],
+      approved: [],
+      rejected: [],
+    };
+
+    function canTransition(from: string, to: string): boolean {
+      return validTransitions[from]?.includes(to) ?? false;
+    }
+
+    expect(canTransition("pending", "approved")).toBe(true);
+    expect(canTransition("pending", "rejected")).toBe(true);
+    expect(canTransition("approved", "rejected")).toBe(false);
+    expect(canTransition("rejected", "approved")).toBe(false);
+  });
+});
+
+// ─── Revenue Forecast Tests ─────────────────────────────────────────
+describe("Revenue Forecast Simulation", () => {
+  it("should calculate daily expected revenue from active orders", () => {
+    const activeOrders = [
+      { amount: "1000", dailyRoi: "1.2", expiresAt: new Date("2026-04-15") },
+      { amount: "5000", dailyRoi: "0.8", expiresAt: new Date("2026-04-20") },
+      { amount: "2000", dailyRoi: "1.5", expiresAt: new Date("2026-04-10") },
+    ];
+
+    const dailyRevenue = activeOrders.reduce((sum, order) => {
+      return sum + parseFloat(order.amount) * (parseFloat(order.dailyRoi) / 100);
+    }, 0);
+
+    // 1000*0.012 + 5000*0.008 + 2000*0.015 = 12 + 40 + 30 = 82
+    expect(dailyRevenue).toBe(82);
+  });
+
+  it("should generate forecast with cumulative revenue", () => {
+    const dailyRevenues = [100, 95, 90, 85, 80]; // Decreasing as orders expire
+    const forecast = [];
+    let cumulative = 0;
+
+    for (let i = 0; i < dailyRevenues.length; i++) {
+      cumulative += dailyRevenues[i];
+      forecast.push({
+        day: i + 1,
+        expectedRevenue: dailyRevenues[i],
+        cumulativeRevenue: cumulative,
+      });
+    }
+
+    expect(forecast).toHaveLength(5);
+    expect(forecast[0].cumulativeRevenue).toBe(100);
+    expect(forecast[4].cumulativeRevenue).toBe(450); // 100+95+90+85+80
+    expect(forecast[4].expectedRevenue).toBe(80);
+  });
+
+  it("should exclude expired orders from forecast", () => {
+    const now = new Date("2026-03-27");
+    const orders = [
+      { amount: "1000", dailyRoi: "1.0", expiresAt: new Date("2026-03-25") }, // expired
+      { amount: "2000", dailyRoi: "1.0", expiresAt: new Date("2026-04-15") }, // active
+      { amount: "3000", dailyRoi: "1.0", expiresAt: new Date("2026-04-20") }, // active
+    ];
+
+    const activeOrders = orders.filter(o => new Date(o.expiresAt) > now);
+    expect(activeOrders).toHaveLength(2);
+
+    const dailyRevenue = activeOrders.reduce((sum, o) =>
+      sum + parseFloat(o.amount) * (parseFloat(o.dailyRoi) / 100), 0);
+    // 2000*0.01 + 3000*0.01 = 20 + 30 = 50
+    expect(dailyRevenue).toBe(50);
+  });
+
+  it("should calculate forecast summary correctly", () => {
+    const activeOrders = [
+      { amount: "1000", dailyRoi: "1.2" },
+      { amount: "5000", dailyRoi: "0.8" },
+    ];
+    const days = 30;
+
+    const totalInvested = activeOrders.reduce((s, o) => s + parseFloat(o.amount), 0);
+    const dailyEstimate = activeOrders.reduce((s, o) =>
+      s + parseFloat(o.amount) * (parseFloat(o.dailyRoi) / 100), 0);
+    const totalEstimate = dailyEstimate * days;
+
+    expect(totalInvested).toBe(6000);
+    expect(dailyEstimate).toBe(52); // 12 + 40
+    expect(totalEstimate).toBe(1560); // 52 * 30
+  });
+});

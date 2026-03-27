@@ -1,0 +1,9 @@
+{
+  "query": "CREATE TABLE `refund_requests` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`userUid` varchar(20) NOT NULL,\n\t`orderId` varchar(50) NOT NULL,\n\t`amount` decimal(18,8) NOT NULL,\n\t`walletAddress` varchar(100) NOT NULL,\n\t`reason` text,\n\t`status` enum('pending','approved','rejected') NOT NULL DEFAULT 'pending',\n\t`reviewedBy` int,\n\t`reviewNote` text,\n\t`txHash` varchar(100),\n\t`requestedAt` timestamp NOT NULL DEFAULT (now()),\n\t`reviewedAt` timestamp,\n\tCONSTRAINT `refund_requests_id` PRIMARY KEY(`id`)\n);",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user ZhmXq2fuwbq2e6E.dc8b36d1b002 --database PXokMdspU6JqhQBBpgZpDu --execute CREATE TABLE `refund_requests` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`userUid` varchar(20) NOT NULL,\n\t`orderId` varchar(50) NOT NULL,\n\t`amount` decimal(18,8) NOT NULL,\n\t`walletAddress` varchar(100) NOT NULL,\n\t`reason` text,\n\t`status` enum('pending','approved','rejected') NOT NULL DEFAULT 'pending',\n\t`reviewedBy` int,\n\t`reviewNote` text,\n\t`txHash` varchar(100),\n\t`requestedAt` timestamp NOT NULL DEFAULT (now()),\n\t`reviewedAt` timestamp,\n\tCONSTRAINT `refund_requests_id` PRIMARY KEY(`id`)\n);",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1745
+}

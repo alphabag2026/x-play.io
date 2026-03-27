@@ -4,8 +4,8 @@
  */
 import { getDb } from "./db";
 import { exchangeOrders, rewardDistributions, botUsers, botProducts } from "../drizzle/schema";
-import { eq, and, sql, isNotNull } from "drizzle-orm";
-import { notifyRewardDistributed, notifySubscriptionExpiring } from "./telegram";
+import { eq, and, sql, isNotNull, count, sum } from "drizzle-orm";
+import { notifyRewardDistributed, notifySubscriptionExpiring, sendMessage } from "./telegram";
 import { broadcastRewardDistributed, broadcastCronJobComplete, broadcastSubscriptionExpiring } from "./realtime";
 import { notifications } from "../drizzle/schema";
 
@@ -497,6 +497,102 @@ export async function checkAutoRenewal(): Promise<void> {
   }
 }
 
+// ─── Level Auto-Promotion ────────────────────────────────────────────────────
+// 레벨 승급 조건: 직접 추천인 수 + 팀 총 매출(직접 추천인들의 활성 주문 합계)
+const LEVEL_PROMOTION_CRITERIA: Record<number, { minReferrals: number; minTeamSales: number }> = {
+  1: { minReferrals: 3, minTeamSales: 500 },
+  2: { minReferrals: 5, minTeamSales: 2000 },
+  3: { minReferrals: 10, minTeamSales: 5000 },
+  4: { minReferrals: 20, minTeamSales: 15000 },
+  5: { minReferrals: 50, minTeamSales: 50000 },
+  6: { minReferrals: 100, minTeamSales: 150000 },
+  7: { minReferrals: 200, minTeamSales: 500000 },
+  8: { minReferrals: 500, minTeamSales: 1500000 },
+};
+
+export function getLevelPromotionCriteria() {
+  return LEVEL_PROMOTION_CRITERIA;
+}
+
+export async function checkLevelPromotion(): Promise<void> {
+  try {
+    const db = await getDb();
+    if (!db) return;
+
+    // 모든 활성 사용자 조회
+    const allUsers = await db
+      .select({
+        uid: botUsers.uid,
+        level: botUsers.level,
+        walletAddress: botUsers.walletAddress,
+        telegramChatId: botUsers.telegramChatId,
+      })
+      .from(botUsers)
+      .where(eq(botUsers.isActive, true));
+
+    let promoted = 0;
+
+    for (const user of allUsers) {
+      const currentLevel = user.level;
+      const nextLevel = currentLevel + 1;
+      const criteria = LEVEL_PROMOTION_CRITERIA[nextLevel];
+      if (!criteria) continue; // 이미 최고 레벨
+
+      // 직접 추천인 수 조회
+      const [referralCount] = await db
+        .select({ cnt: count() })
+        .from(botUsers)
+        .where(eq(botUsers.referrerUid, user.uid));
+
+      if (Number(referralCount.cnt) < criteria.minReferrals) continue;
+
+      // 팀 매출 조회 (직접 추천인들의 활성 주문 합계)
+      const [teamSales] = await db
+        .select({ total: sum(exchangeOrders.amount) })
+        .from(exchangeOrders)
+        .innerJoin(botUsers, eq(exchangeOrders.userUid, botUsers.uid))
+        .where(
+          and(
+            eq(botUsers.referrerUid, user.uid),
+            eq(exchangeOrders.status, "active")
+          )
+        );
+
+      const totalTeamSales = parseFloat(teamSales?.total || "0");
+      if (totalTeamSales < criteria.minTeamSales) continue;
+
+      // 승급 실행
+      await db.update(botUsers)
+        .set({ level: nextLevel })
+        .where(eq(botUsers.uid, user.uid));
+
+      // 인앱 알림
+      await db.insert(notifications).values({
+        userUid: user.uid,
+        type: "system",
+        title: `🎉 레벨 ${nextLevel} 승급!`,
+        message: `축하합니다! 추천인 ${Number(referralCount.cnt)}명, 팀 매출 ₮${totalTeamSales.toFixed(2)}으로 레벨 ${nextLevel}로 승급되었습니다.`,
+        metadata: { oldLevel: currentLevel, newLevel: nextLevel, referrals: Number(referralCount.cnt), teamSales: totalTeamSales },
+      });
+
+      // 텔레그램 알림
+      if (user.telegramChatId) {
+        sendMessage({
+          chatId: user.telegramChatId,
+          text: `🎉 <b>레벨 승급 알림</b>\n\n레벨 ${currentLevel} → ${nextLevel}\n추천인: ${Number(referralCount.cnt)}명\n팀 매출: ₮${totalTeamSales.toFixed(2)}\n\n새로운 혜택이 적용됩니다!`,
+          parseMode: "HTML",
+        }).catch(() => {});
+      }
+
+      promoted++;
+    }
+
+    console.log(`[CronJob] Level promotion check: ${promoted} users promoted out of ${allUsers.length}`);
+  } catch (err) {
+    console.error("[CronJob] Level promotion check failed:", err);
+  }
+}
+
 // 크론잡 스케줄러 시작 (매일 자정 UTC 실행)
 export function startCronScheduler() {
   const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
@@ -521,11 +617,13 @@ export function startCronScheduler() {
     runDailyRoiDistribution();
     checkSubscriptionExpiry();
     checkAutoRenewal();
+    checkLevelPromotion();
     // 이후 24시간마다 반복
     setInterval(() => {
       runDailyRoiDistribution();
       checkSubscriptionExpiry();
       checkAutoRenewal();
+      checkLevelPromotion();
     }, TWENTY_FOUR_HOURS);
   }, msUntilMidnight);
 

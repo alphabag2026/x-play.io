@@ -950,4 +950,144 @@ export const walletRouter = router({
         maxInvestment: parseFloat(l.maxInvestment),
       }));
     }),
+
+  // 레벨 승급 진행률 조회
+  getLevelProgress: walletProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const user = ctx.walletUser;
+      const { getLevelPromotionCriteria } = await import("../cronjob");
+      const criteria = getLevelPromotionCriteria();
+
+      const nextLevel = user.level + 1;
+      const nextCriteria = criteria[nextLevel];
+
+      // 직접 추천인 수
+      const [referralCount] = await db
+        .select({ cnt: count() })
+        .from(botUsers)
+        .where(eq(botUsers.referrerUid, user.uid));
+
+      // 팀 매출 (직접 추천인들의 활성 주문 합계)
+      const [teamSales] = await db
+        .select({ total: sum(exchangeOrders.amount) })
+        .from(exchangeOrders)
+        .innerJoin(botUsers, eq(exchangeOrders.userUid, botUsers.uid))
+        .where(
+          and(
+            eq(botUsers.referrerUid, user.uid),
+            eq(exchangeOrders.status, "active")
+          )
+        );
+
+      const currentReferrals = Number(referralCount?.cnt || 0);
+      const currentTeamSales = parseFloat(teamSales?.total || "0");
+
+      if (!nextCriteria) {
+        return {
+          currentLevel: user.level,
+          nextLevel: null,
+          isMaxLevel: true,
+          referrals: { current: currentReferrals, required: 0, progress: 100 },
+          teamSales: { current: currentTeamSales, required: 0, progress: 100 },
+          allCriteria: criteria,
+        };
+      }
+
+      return {
+        currentLevel: user.level,
+        nextLevel,
+        isMaxLevel: false,
+        referrals: {
+          current: currentReferrals,
+          required: nextCriteria.minReferrals,
+          progress: Math.min(100, (currentReferrals / nextCriteria.minReferrals) * 100),
+        },
+        teamSales: {
+          current: currentTeamSales,
+          required: nextCriteria.minTeamSales,
+          progress: Math.min(100, (currentTeamSales / nextCriteria.minTeamSales) * 100),
+        },
+        allCriteria: criteria,
+      };
+    }),
+
+  // 환급 신청 API
+  requestRefund: walletProcedure
+    .input(z.object({
+      orderId: z.string(),
+      reason: z.string().optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const user = ctx.walletUser;
+
+      // 주문 확인 (본인 주문 + completed 상태만 환급 가능)
+      const [order] = await db.select()
+        .from(exchangeOrders)
+        .where(
+          and(
+            eq(exchangeOrders.orderId, input.orderId),
+            eq(exchangeOrders.userUid, user.uid),
+            eq(exchangeOrders.status, "completed")
+          )
+        );
+
+      if (!order) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "환급 가능한 주문이 아닙니다. 만료된 주문만 환급 신청할 수 있습니다." });
+      }
+
+      // 중복 신청 방지
+      const { refundRequests } = await import("../../drizzle/schema");
+      const [existing] = await db.select()
+        .from(refundRequests)
+        .where(
+          and(
+            eq(refundRequests.orderId, input.orderId),
+            eq(refundRequests.status, "pending")
+          )
+        );
+
+      if (existing) {
+        throw new TRPCError({ code: "CONFLICT", message: "이미 환급 신청 중인 주문입니다." });
+      }
+
+      await db.insert(refundRequests).values({
+        userUid: user.uid,
+        orderId: input.orderId,
+        amount: order.amount,
+        walletAddress: user.receiveAddress || user.walletAddress,
+        reason: input.reason || "",
+      });
+
+      // 알림
+      await db.insert(notifications).values({
+        userUid: user.uid,
+        type: "system",
+        title: "💰 환급 신청 접수",
+        message: `주문 ${input.orderId}의 환급 신청이 접수되었습니다. 관리자 승인 후 처리됩니다.`,
+        metadata: { orderId: input.orderId, amount: order.amount },
+      });
+
+      return { success: true };
+    }),
+
+  // 내 환급 신청 목록
+  getMyRefunds: walletProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const { refundRequests } = await import("../../drizzle/schema");
+      const refunds = await db.select()
+        .from(refundRequests)
+        .where(eq(refundRequests.userUid, ctx.walletUser.uid))
+        .orderBy(desc(refundRequests.requestedAt));
+
+      return refunds;
+    }),
 });

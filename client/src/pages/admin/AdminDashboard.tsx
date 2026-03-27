@@ -353,6 +353,9 @@ export default function AdminDashboard() {
       {/* ROI Heatmap */}
       <RoiHeatmapSection period={chartPeriod} />
 
+      {/* Revenue Forecast */}
+      <RevenueForecastSection />
+
       {/* Data Export & Cron Management */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* CSV Export */}
@@ -490,6 +493,92 @@ function RoiHeatmapSection({ period }: { period: number }) {
             </tbody>
           </table>
         </div>
+      )}
+    </div>
+  );
+}
+
+function RevenueForecastSection() {
+  const [forecastDays, setForecastDays] = useState<7 | 30>(7);
+  const { data: forecastData, isLoading } = trpc.forecast.getRevenueForecast.useQuery(
+    { days: forecastDays },
+    { refetchInterval: 300000 }
+  );
+
+  const chartData = forecastData?.forecast || [];
+  const summary = forecastData?.summary;
+
+  return (
+    <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-3">
+          <TrendingUp className="w-5 h-5 text-cyan-400" />
+          <h3 className="text-sm font-display font-semibold text-white">수익 예측 시뮬레이션</h3>
+        </div>
+        <div className="flex gap-1">
+          {([7, 30] as const).map(d => (
+            <button key={d} onClick={() => setForecastDays(d)}
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-all ${
+                forecastDays === d
+                  ? "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30"
+                  : "text-gray-400 hover:text-white hover:bg-[oklch(0.18_0.03_260)]"
+              }`}>{d}일</button>
+          ))}
+        </div>
+      </div>
+
+      {/* Summary Cards */}
+      {summary && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+          <div className="bg-[oklch(0.15_0.025_260)] rounded-lg p-3 border border-[oklch(0.22_0.035_260)]">
+            <div className="text-[10px] text-gray-400 uppercase">활성 주문</div>
+            <div className="text-lg font-bold text-white">{summary.activeOrders}</div>
+          </div>
+          <div className="bg-[oklch(0.15_0.025_260)] rounded-lg p-3 border border-[oklch(0.22_0.035_260)]">
+            <div className="text-[10px] text-gray-400 uppercase">총 투자액</div>
+            <div className="text-lg font-bold text-white">${Number(summary.totalInvested).toLocaleString()}</div>
+          </div>
+          <div className="bg-[oklch(0.15_0.025_260)] rounded-lg p-3 border border-[oklch(0.22_0.035_260)]">
+            <div className="text-[10px] text-gray-400 uppercase">예상 일 수익</div>
+            <div className="text-lg font-bold text-green-400">${Number(summary.avgDaily).toLocaleString()}</div>
+          </div>
+          <div className="bg-[oklch(0.15_0.025_260)] rounded-lg p-3 border border-[oklch(0.22_0.035_260)]">
+            <div className="text-[10px] text-gray-400 uppercase">{forecastDays}일 예상 총 수익</div>
+            <div className="text-lg font-bold text-cyan-400">${Number(summary.totalExpected).toLocaleString()}</div>
+          </div>
+        </div>
+      )}
+
+      {/* Forecast Chart */}
+      {isLoading ? (
+        <div className="h-[250px] flex items-center justify-center">
+          <Loader2 className="w-6 h-6 animate-spin text-cyan-400" />
+        </div>
+      ) : chartData.length === 0 ? (
+        <div className="h-[250px] flex items-center justify-center text-gray-400 text-sm">활성 주문이 없어 예측 데이터가 없습니다.</div>
+      ) : (
+        <ResponsiveContainer width="100%" height={250}>
+          <AreaChart data={chartData}>
+            <defs>
+              <linearGradient id="forecastGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="oklch(0.7 0.15 200)" stopOpacity={0.3} />
+                <stop offset="95%" stopColor="oklch(0.7 0.15 200)" stopOpacity={0} />
+              </linearGradient>
+              <linearGradient id="cumulativeGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="oklch(0.7 0.15 150)" stopOpacity={0.3} />
+                <stop offset="95%" stopColor="oklch(0.7 0.15 150)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.2 0.02 260)" />
+            <XAxis dataKey="date" stroke="oklch(0.4 0.02 260)" tick={{ fontSize: 10 }} />
+            <YAxis yAxisId="left" stroke="oklch(0.4 0.02 260)" tick={{ fontSize: 10 }} />
+            <YAxis yAxisId="right" orientation="right" stroke="oklch(0.4 0.02 260)" tick={{ fontSize: 10 }} />
+            <Tooltip {...tooltipStyle} formatter={(value: number) => [`$${value.toLocaleString()}`, '']} />
+            <Legend wrapperStyle={{ fontSize: 11 }} />
+            <Area yAxisId="left" type="monotone" dataKey="expectedRevenue" name="일 예상 수익" stroke="oklch(0.7 0.15 200)" fill="url(#forecastGrad)" strokeWidth={2} />
+            <Area yAxisId="right" type="monotone" dataKey="cumulativeRevenue" name="누적 예상 수익" stroke="oklch(0.7 0.15 150)" fill="url(#cumulativeGrad)" strokeWidth={2} strokeDasharray="5 5" />
+          </AreaChart>
+        </ResponsiveContainer>
       )}
     </div>
   );
