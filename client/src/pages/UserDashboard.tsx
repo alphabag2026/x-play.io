@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { useI18n } from "@/i18n";
 import NotificationPreferencesPanel from "@/components/NotificationPreferencesPanel";
 import BotTradingTerminal from "@/components/BotTradingTerminal";
+import { DynamicSheetBackground } from "@/components/DynamicBackground";
 import { useLocation } from "wouter";
 import { useRealtime } from "@/hooks/useRealtime";
 import {
@@ -671,7 +672,8 @@ export default function UserDashboard() {
 
       {/* Bot Subscribe Panel */}
       <Sheet open={activePanel === "bot-subscribe"} onOpenChange={(open) => { if (!open) { setActivePanel(null); resetPaymentFlow(); } }}>
-        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto">
+        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto relative">
+          <DynamicSheetBackground />
           <div className="sticky top-0 z-10 bg-[#0d0d18]/95 backdrop-blur-sm border-b border-gray-800/60 px-5 py-4">
             <SheetHeader>
               <SheetTitle className="text-white flex items-center gap-2">
@@ -901,7 +903,8 @@ export default function UserDashboard() {
 
       {/* Community Panel */}
       <Sheet open={activePanel === "community"} onOpenChange={(open) => !open && setActivePanel(null)}>
-        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto">
+        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto relative">
+          <DynamicSheetBackground />
           <div className="sticky top-0 z-10 bg-[#0d0d18]/95 backdrop-blur-sm border-b border-gray-800/60 px-5 py-4">
             <SheetHeader>
               <SheetTitle className="text-white flex items-center gap-2">
@@ -1022,7 +1025,8 @@ export default function UserDashboard() {
 
       {/* Team Revenue Panel */}
       <Sheet open={activePanel === "team-revenue"} onOpenChange={(open) => !open && setActivePanel(null)}>
-        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto">
+        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto relative">
+          <DynamicSheetBackground />
           <div className="sticky top-0 z-10 bg-[#0d0d18]/95 backdrop-blur-sm border-b border-gray-800/60 px-5 py-4">
             <SheetHeader>
               <SheetTitle className="text-white flex items-center gap-2">
@@ -1076,7 +1080,8 @@ export default function UserDashboard() {
 
       {/* My Earnings Panel */}
       <Sheet open={activePanel === "my-earnings"} onOpenChange={(open) => !open && setActivePanel(null)}>
-        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto">
+        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto relative">
+          <DynamicSheetBackground />
           <div className="sticky top-0 z-10 bg-[#0d0d18]/95 backdrop-blur-sm border-b border-gray-800/60 px-5 py-4">
             <SheetHeader>
               <SheetTitle className="text-white flex items-center gap-2">
@@ -1229,7 +1234,8 @@ export default function UserDashboard() {
 
       {/* Order History Panel */}
       <Sheet open={activePanel === "order-history"} onOpenChange={(open) => !open && setActivePanel(null)}>
-        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto">
+        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto relative">
+          <DynamicSheetBackground />
           <div className="sticky top-0 z-10 bg-[#0d0d18]/95 backdrop-blur-sm border-b border-gray-800/60 px-5 py-4">
             <SheetHeader>
               <SheetTitle className="text-white flex items-center gap-2">
@@ -1294,7 +1300,8 @@ export default function UserDashboard() {
 
       {/* Wallet Settings Panel */}
       <Sheet open={activePanel === "wallet-settings"} onOpenChange={(open) => !open && setActivePanel(null)}>
-        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto">
+        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto relative">
+          <DynamicSheetBackground />
           <div className="sticky top-0 z-10 bg-[#0d0d18]/95 backdrop-blur-sm border-b border-gray-800/60 px-5 py-4">
             <SheetHeader>
               <SheetTitle className="text-white flex items-center gap-2">
@@ -1425,7 +1432,8 @@ export default function UserDashboard() {
 
       {/* Refund Panel */}
       <Sheet open={activePanel === "refund"} onOpenChange={(open) => !open && setActivePanel(null)}>
-        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto">
+        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto relative">
+          <DynamicSheetBackground />
           <div className="sticky top-0 z-10 bg-[#0d0d18]/95 backdrop-blur-sm border-b border-gray-800/60 px-5 py-4">
             <SheetHeader>
               <SheetTitle className="text-white flex items-center gap-2">
@@ -1508,7 +1516,8 @@ export default function UserDashboard() {
 
       {/* Level Progress Panel */}
       <Sheet open={activePanel === "level-progress"} onOpenChange={(open) => !open && setActivePanel(null)}>
-        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto">
+        <SheetContent side="right" className="w-full sm:w-[540px] sm:max-w-[540px] bg-[#0d0d18] border-gray-800 p-0 overflow-y-auto relative">
+          <DynamicSheetBackground />
           <div className="sticky top-0 z-10 bg-[#0d0d18]/95 backdrop-blur-sm border-b border-gray-800/60 px-5 py-4">
             <SheetHeader>
               <SheetTitle className="text-white flex items-center gap-2">

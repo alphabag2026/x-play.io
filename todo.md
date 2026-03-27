@@ -349,3 +349,8 @@
 - [x] 텔레그램 봇 명령어 처리 (/start, /status, /balance, /orders, /help)
 - [x] 지갑 연결 후 자동으로 대시보드로 이동 (WalletConnectModal에 이미 구현됨)
 - [x] 네비게이션에 Blog, FAQ 메뉴 링크 추가
+
+## 동적 배경 디자인 업그레이드
+- [x] 히어로 섹션 배경에 동적 파티클/그라데이션 애니메이션 추가 (Canvas 기반 파티클 시스템)
+- [x] 봇 구독 Sheet 패널 배경에 동적 효과 추가 (DynamicSheetBackground - 9개 패널 전체)
+- [x] 전체 페이지 배경에 살아있는 느낌의 미세 애니메이션 (float-slow, energy-pulse, drift-horizontal)

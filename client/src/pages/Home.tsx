@@ -29,6 +29,7 @@ import { homeTranslations, homeLangOptions, type HomeLang } from "@/i18n/homeTra
 import { toast } from "sonner";
 import { useAccount } from "wagmi";
 import { WalletConnectModal, WalletStatus } from "@/components/WalletConnectModal";
+import { DynamicHeroBackground } from "@/components/DynamicBackground";
 
 const XPLAY_LOGO = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/xplay-logo_cd3b128c.png";
 
@@ -249,6 +250,23 @@ function FloatingParticles() {
   );
 }
 
+// ─── Animated Gradient Mesh Background ─────────────────────────────────────────
+function AnimatedMeshBg() {
+  return (
+    <div className="absolute inset-0 overflow-hidden pointer-events-none" style={{ zIndex: 0 }}>
+      {/* Animated gradient blobs */}
+      <div className="absolute w-[600px] h-[600px] rounded-full blur-[150px] opacity-[0.07]"
+        style={{ background: "#7c5cbf", top: "10%", left: "20%", animation: "float-slow 20s ease-in-out infinite" }} />
+      <div className="absolute w-[500px] h-[500px] rounded-full blur-[130px] opacity-[0.06]"
+        style={{ background: "#4f8ef7", top: "40%", right: "10%", animation: "float-slow 25s ease-in-out infinite reverse" }} />
+      <div className="absolute w-[400px] h-[400px] rounded-full blur-[120px] opacity-[0.05]"
+        style={{ background: "#a78bfa", bottom: "20%", left: "40%", animation: "float-slow 18s ease-in-out infinite 5s" }} />
+      {/* Noise texture overlay */}
+      <div className="absolute inset-0 opacity-[0.02]" style={{ backgroundImage: "url('data:image/svg+xml,%3Csvg viewBox=%220 0 256 256%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22n%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.9%22 numOctaves=%224%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23n)%22/%3E%3C/svg%3E')" }} />
+    </div>
+  );
+}
+
 // ─── Hero Section ──────────────────────────────────────────────────────────────
 function HeroSection({ lang }: { lang: HomeLang }) {
   const t = homeTranslations[lang].hero;
@@ -294,10 +312,11 @@ function HeroSection({ lang }: { lang: HomeLang }) {
         <img src={IMG_HERO_BG} alt="" className="w-full h-full object-cover opacity-35" />
         <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, #080612cc 0%, #080612aa 40%, #080612ee 80%, #080612 100%)" }} />
       </div>
+      {/* Dynamic Canvas Background */}
+      <DynamicHeroBackground />
       {/* Glow orbs */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full blur-[120px] opacity-20" style={{ background: "#7c5cbf" }} />
-      <div className="absolute top-1/3 right-1/4 w-80 h-80 rounded-full blur-[100px] opacity-15" style={{ background: "#4f8ef7" }} />
-      <FloatingParticles />
+      <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full blur-[120px] opacity-20 animate-[float-slow_20s_ease-in-out_infinite]" style={{ background: "#7c5cbf" }} />
+      <div className="absolute top-1/3 right-1/4 w-80 h-80 rounded-full blur-[100px] opacity-15 animate-[float-slow_25s_ease-in-out_infinite_reverse]" style={{ background: "#4f8ef7" }} />
       <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
           {/* Left: Text content */}
