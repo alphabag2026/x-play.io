@@ -23,8 +23,25 @@ import {
 } from "lucide-react";
 
 const WALLET_TOKEN_KEY = "xplaybot_wallet_token";
+const DEMO_TOKEN = "DEMO_MODE";
+
+function isDemoMode(): boolean {
+  try {
+    const hash = window.location.hash || "";
+    // Match /#/demo path or any hash containing demo=true
+    return hash === "#/demo" || hash.startsWith("#/demo?") || hash.startsWith("#/demo/") || hash.includes("demo=true") || hash.includes("demo=1");
+  } catch { return false; }
+}
+
 function getStoredToken() {
-  try { return localStorage.getItem(WALLET_TOKEN_KEY) || ""; } catch { return ""; }
+  try {
+    if (isDemoMode()) {
+      // Must set localStorage immediately so main.tsx getWalletToken() picks it up for tRPC headers
+      localStorage.setItem(WALLET_TOKEN_KEY, DEMO_TOKEN);
+      return DEMO_TOKEN;
+    }
+    return localStorage.getItem(WALLET_TOKEN_KEY) || "";
+  } catch { return ""; }
 }
 function setStoredToken(token: string) {
   try { localStorage.setItem(WALLET_TOKEN_KEY, token); } catch {}
@@ -40,8 +57,9 @@ export default function UserDashboard() {
   const { signMessageAsync } = useSignMessage();
   const { disconnect } = useDisconnect();
   const [, navigate] = useLocation();
+  const demoMode = isDemoMode();
 
-  const [walletToken, setWalletToken] = useState(getStoredToken);
+  const [walletToken, setWalletToken] = useState(() => demoMode ? DEMO_TOKEN : getStoredToken());
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [activePanel, setActivePanel] = useState<PanelType>(null);
   const [selectedProduct, setSelectedProduct] = useState<number | null>(null);
@@ -100,15 +118,15 @@ export default function UserDashboard() {
   });
 
   // 포트폴리오 데이터
-  const portfolioInput = useMemo(() => ({ walletAddress: address || "" }), [address]);
+  const portfolioInput = useMemo(() => ({ walletAddress: demoMode ? "0xdemo" : (address || "") }), [address, demoMode]);
   const { data: portfolioData } = trpc.wallet.getPortfolio.useQuery(portfolioInput, {
-    enabled: !!walletToken && !!address,
+    enabled: !!walletToken && (demoMode || !!address),
     retry: false,
   });
   // 알림 데이터
-  const notifInput = useMemo(() => ({ walletAddress: address || "" }), [address]);
+  const notifInput = useMemo(() => ({ walletAddress: demoMode ? "0xdemo" : (address || "") }), [address, demoMode]);
   const { data: notifData, refetch: refetchNotifs } = trpc.wallet.getNotifications.useQuery(notifInput, {
-    enabled: !!walletToken && !!address,
+    enabled: !!walletToken && (demoMode || !!address),
     retry: false,
     refetchInterval: 60000,
   });
@@ -160,12 +178,20 @@ export default function UserDashboard() {
   };
 
   useEffect(() => {
-    if (isConnected && address && !walletToken) handleAuthenticate();
-  }, [isConnected, address]);
+    if (!demoMode && isConnected && address && !walletToken) handleAuthenticate();
+  }, [isConnected, address, demoMode]);
 
   useEffect(() => {
-    if (!isConnected) navigate("/");
-  }, [isConnected]);
+    if (!demoMode && !isConnected) navigate("/");
+  }, [isConnected, demoMode]);
+
+  // Demo mode: set token in localStorage so tRPC headers pick it up
+  useEffect(() => {
+    if (demoMode) {
+      localStorage.setItem(WALLET_TOKEN_KEY, DEMO_TOKEN);
+      setWalletToken(DEMO_TOKEN);
+    }
+  }, [demoMode]);
 
   async function handleAuthenticate() {
     if (!address) return;
@@ -245,7 +271,7 @@ export default function UserDashboard() {
     setTxHashInput("");
   }
 
-  const shortAddr = address ? `${address.slice(0, 6)}...${address.slice(-4)}` : "";
+  const shortAddr = demoMode ? "0xDemo...Mode" : (address ? `${address.slice(0, 6)}...${address.slice(-4)}` : "");
 
   const activeSubs = useMemo(() => subscriptions?.filter(s => s.status === "active") ?? [], [subscriptions]);
   const totalInvested = useMemo(() => activeSubs.reduce((a, s) => a + parseFloat(s.amount), 0), [activeSubs]);
@@ -263,14 +289,14 @@ export default function UserDashboard() {
   ];
 
   // ─── Auth screens ──────────────────────────────────────────────────────────
-  if (!isConnected) {
+  if (!demoMode && !isConnected) {
     return (
       <div className="min-h-screen bg-[#0a0a0f] flex items-center justify-center">
         <p className="text-gray-400">지갑을 연결해 주세요.</p>
       </div>
     );
   }
-  if (!walletToken) {
+  if (!demoMode && !walletToken) {
     return (
       <div className="min-h-screen bg-[#0a0a0f] flex items-center justify-center">
         <Card className="bg-[#111118] border-gray-800 w-80">
@@ -1385,8 +1411,8 @@ export default function UserDashboard() {
                         <span className="text-blue-400 font-mono text-[10px] truncate max-w-[200px]">{r.txHash}</span>
                       </div>
                     )}
-                    {r.reviewNote && (
-                      <p className="text-gray-500 text-xs mt-1">리뷰: {r.reviewNote}</p>
+                    {(r as any).reviewNote && (
+                      <p className="text-gray-500 text-xs mt-1">리뷰: {(r as any).reviewNote}</p>
                     )}
                   </div>
                 ))

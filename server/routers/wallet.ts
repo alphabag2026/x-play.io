@@ -32,14 +32,35 @@ async function verifyWalletToken(token: string | undefined): Promise<typeof botU
   return result[0] ?? null;
 }
 
+// Demo user object for preview mode
+const DEMO_USER = {
+  id: 0,
+  uid: "DEMO0001",
+  walletAddress: "0xdemo...preview",
+  nickname: "Demo User",
+  inviteCode: "DEMO123",
+  level: 3,
+  isActive: true,
+  receiveAddress: "0x1234...5678",
+  walletNonce: "DEMO_MODE",
+  referrerUid: null,
+  autoRenew: true,
+  createdAt: new Date("2025-01-01"),
+  updatedAt: new Date(),
+} as unknown as typeof botUsers.$inferSelect;
+
 // Custom wallet procedure - reads X-Wallet-Token header
 const walletProcedure = publicProcedure.use(async ({ ctx, next }) => {
   const token = (ctx.req.headers["x-wallet-token"] as string) || "";
+  // Demo mode bypass
+  if (token === "DEMO_MODE") {
+    return next({ ctx: { ...ctx, walletUser: DEMO_USER, isDemo: true } });
+  }
   const walletUser = await verifyWalletToken(token);
   if (!walletUser) {
     throw new TRPCError({ code: "UNAUTHORIZED", message: "Wallet authentication required" });
   }
-  return next({ ctx: { ...ctx, walletUser } });
+  return next({ ctx: { ...ctx, walletUser, isDemo: false } });
 });
 
 // ─── Wallet Router ────────────────────────────────────────────────────────────
@@ -142,6 +163,18 @@ export const walletRouter = router({
   // Get current wallet user profile
   getProfile: walletProcedure
     .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) {
+        return {
+          uid: "DEMO0001", walletAddress: "0xdemo...preview", nickname: "Demo User",
+          level: 3, inviteCode: "DEMO123", receiveAddress: "0x1234...5678",
+          isActive: true, createdAt: new Date("2025-01-01"),
+          activeSubscriptions: [
+            { id: 1, orderId: "DEMO-ORD-001", amount: "5000", dailyRoi: "1.2", totalEarned: "180.5000", status: "active", startedAt: new Date("2025-02-01"), expiresAt: new Date("2025-05-01") },
+            { id: 2, orderId: "DEMO-ORD-002", amount: "3000", dailyRoi: "0.8", totalEarned: "72.0000", status: "active", startedAt: new Date("2025-03-01"), expiresAt: new Date("2025-06-01") },
+          ],
+          totalEarnings: "252.5000",
+        };
+      }
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
@@ -372,6 +405,13 @@ export const walletRouter = router({
   // Get my subscriptions (Order Record)
   getMySubscriptions: walletProcedure
     .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) {
+        return [
+          { id: 1, orderId: "DEMO-ORD-001", amount: "5000", currency: "USDT", dailyRoi: "1.2", totalEarned: "180.5000", status: "active", startedAt: new Date("2025-02-01"), expiresAt: new Date("2025-05-01"), createdAt: new Date("2025-02-01"), txHash: "0xabc...demo1", productId: 1, productName: "Sprint Bot", productNameKo: "Sprint Bot", cycleDays: 90 },
+          { id: 2, orderId: "DEMO-ORD-002", amount: "3000", currency: "USDT", dailyRoi: "0.8", totalEarned: "72.0000", status: "active", startedAt: new Date("2025-03-01"), expiresAt: new Date("2025-06-01"), createdAt: new Date("2025-03-01"), txHash: "0xdef...demo2", productId: 2, productName: "Velocity Bot", productNameKo: "Velocity Bot", cycleDays: 90 },
+          { id: 3, orderId: "DEMO-ORD-003", amount: "1000", currency: "USDT", dailyRoi: "1.0", totalEarned: "30.0000", status: "completed", startedAt: new Date("2024-12-01"), expiresAt: new Date("2025-03-01"), createdAt: new Date("2024-12-01"), txHash: "0xghi...demo3", productId: 1, productName: "Sprint Bot", productNameKo: "Sprint Bot", cycleDays: 90 },
+        ];
+      }
       const db = await getDb();
       if (!db) return [];
 
@@ -402,6 +442,17 @@ export const walletRouter = router({
   // Get earnings history (Revenue Record)
   getMyEarnings: walletProcedure
     .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) {
+        const demoHistory = Array.from({ length: 15 }, (_, i) => ({
+          id: i + 1, orderId: i < 10 ? "DEMO-ORD-001" : "DEMO-ORD-002",
+          amount: (Math.random() * 5 + 1).toFixed(4),
+          type: i % 4 === 0 ? "referral" : i % 5 === 0 ? "bonus" : "daily",
+          status: "distributed",
+          distributedAt: new Date(Date.now() - i * 86400000),
+          createdAt: new Date(Date.now() - i * 86400000),
+        }));
+        return { history: demoHistory, total: "252.5000" };
+      }
       const db = await getDb();
       if (!db) return { history: [], total: "0" };
 
@@ -472,6 +523,16 @@ export const walletRouter = router({
   // Get my community (direct referrals + their stats)
   getMyCommunity: walletProcedure
     .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) {
+        return {
+          members: [
+            { uid: "D0000002", nickname: "Alice", walletAddress: "0xaaa1...1111", level: 2, createdAt: new Date("2025-02-15"), isActive: true, totalVolume: "8000", subReferrals: 3 },
+            { uid: "D0000003", nickname: "Bob", walletAddress: "0xbbb2...2222", level: 1, createdAt: new Date("2025-03-01"), isActive: true, totalVolume: "3000", subReferrals: 1 },
+            { uid: "D0000004", nickname: "Charlie", walletAddress: "0xccc3...3333", level: 0, createdAt: new Date("2025-03-10"), isActive: false, totalVolume: "0", subReferrals: 0 },
+          ],
+          summary: { totalMembers: 3, activeMembers: 2, totalTeamVolume: "11000.00", referralEarnings: "55.0000" },
+        };
+      }
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
@@ -529,6 +590,18 @@ export const walletRouter = router({
   // Get detailed earnings breakdown
   getEarningsBreakdown: walletProcedure
     .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) {
+        return {
+          daily: "180.5000", referral: "55.0000", bonus: "17.0000",
+          total: "252.5000",
+          recent: Array.from({ length: 10 }, (_, i) => ({
+            id: i + 1, amount: (Math.random() * 5 + 1).toFixed(4),
+            type: i % 3 === 0 ? "referral" : i % 4 === 0 ? "bonus" : "daily",
+            status: "distributed", createdAt: new Date(Date.now() - i * 86400000),
+            orderId: i < 7 ? "DEMO-ORD-001" : "DEMO-ORD-002",
+          })),
+        };
+      }
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
@@ -586,6 +659,19 @@ export const walletRouter = router({
   getEarningsTrend: walletProcedure
     .input(z.object({ days: z.number().min(7).max(90).default(30) }))
     .query(async ({ ctx, input }) => {
+      if ((ctx as any).isDemo) {
+        let cumulative = 0;
+        const trend = Array.from({ length: input.days }, (_, i) => {
+          const d = new Date(); d.setDate(d.getDate() - (input.days - 1 - i));
+          const daily = parseFloat((Math.random() * 6 + 2).toFixed(4));
+          const referral = parseFloat((Math.random() * 2).toFixed(4));
+          const bonus = i % 7 === 0 ? parseFloat((Math.random() * 3).toFixed(4)) : 0;
+          const total = parseFloat((daily + referral + bonus).toFixed(4));
+          cumulative = parseFloat((cumulative + total).toFixed(4));
+          return { date: d.toISOString().slice(0, 10), daily, referral, bonus, total, cumulative };
+        });
+        return { trend };
+      }
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
@@ -698,6 +784,20 @@ export const walletRouter = router({
   // ─── Community Tree (2-level deep) ───
   getCommunityTree: walletProcedure
     .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) {
+        return {
+          tree: [
+            { uid: "D0000002", nickname: "Alice", walletAddress: "0xaaa1...1111", level: 2, isActive: true, createdAt: new Date("2025-02-15"), totalVolume: "8000", subCount: 2, children: [
+              { uid: "D0000005", nickname: "Dave", walletAddress: "0xddd4...4444", level: 1, isActive: true, createdAt: new Date("2025-03-05"), totalVolume: "2000", subCount: 0, children: [] },
+              { uid: "D0000006", nickname: "Eve", walletAddress: "0xeee5...5555", level: 0, isActive: true, createdAt: new Date("2025-03-12"), totalVolume: "1000", subCount: 0, children: [] },
+            ]},
+            { uid: "D0000003", nickname: "Bob", walletAddress: "0xbbb2...2222", level: 1, isActive: true, createdAt: new Date("2025-03-01"), totalVolume: "3000", subCount: 1, children: [
+              { uid: "D0000007", nickname: "Frank", walletAddress: "0xfff6...6666", level: 0, isActive: false, createdAt: new Date("2025-03-20"), totalVolume: "0", subCount: 0, children: [] },
+            ]},
+          ],
+          summary: { totalLevel1: 2, totalLevel2: 3, totalTeam: 5 },
+        };
+      }
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
@@ -895,6 +995,7 @@ export const walletRouter = router({
 
   getAutoRenewStatus: walletProcedure
     .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) return { autoRenew: true };
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
@@ -908,6 +1009,9 @@ export const walletRouter = router({
   // ─── Level Limits API ───────────────────────────────────────────────────────────
   getMyLevelLimit: walletProcedure
     .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) {
+        return { level: 3, maxInvestment: 50000, maxSubscriptions: 10, description: "Lv.3 limit", currentInvested: 8000, currentSubscriptions: 2 };
+      }
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
@@ -954,6 +1058,14 @@ export const walletRouter = router({
   // 레벨 승급 진행률 조회
   getLevelProgress: walletProcedure
     .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) {
+        return {
+          currentLevel: 3, nextLevel: 4, isMaxLevel: false,
+          referrals: { current: 3, required: 10, progress: 30 },
+          teamSales: { current: 11000, required: 50000, progress: 22 },
+          allCriteria: { 1: { minReferrals: 1, minTeamSales: 1000 }, 2: { minReferrals: 3, minTeamSales: 5000 }, 3: { minReferrals: 5, minTeamSales: 10000 }, 4: { minReferrals: 10, minTeamSales: 50000 }, 5: { minReferrals: 20, minTeamSales: 200000 } },
+        };
+      }
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
@@ -1079,6 +1191,11 @@ export const walletRouter = router({
   // 내 환급 신청 목록
   getMyRefunds: walletProcedure
     .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) {
+        return [
+          { id: 1, userUid: "DEMO0001", orderId: "DEMO-ORD-003", amount: "1000", walletAddress: "0x1234...5678", reason: "만기 환급", status: "approved", requestedAt: new Date("2025-03-15"), processedAt: new Date("2025-03-16"), txHash: "0xrefund...demo" },
+        ];
+      }
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
@@ -1094,6 +1211,12 @@ export const walletRouter = router({
   // ─── Notification Preferences ─────────────────────────────────────────────
   getNotificationSettings: walletProcedure
     .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) {
+        return {
+          telegramEnabled: true, inAppEnabled: true, emailEnabled: false,
+          notifyEarnings: true, notifyExpiry: true, notifyPayment: true, notifyLevelUp: true, notifySystem: true,
+        };
+      }
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 

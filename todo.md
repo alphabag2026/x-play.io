@@ -310,3 +310,8 @@
 - [x] 클라이언트: LiveEarnings 타입에 botBreakdown + BotEarningsBreakdown 필드 추가
 - [x] UI: AdminDashboard 라이브 모니터에 봇별 수익 카드 (6색 그라데이션 + share% + per-sec rate)
 - [x] 테스트: 봇별 수익 계산 로직 검증 (7개 테스트 케이스 - 그룹핑/수익/share%/avgRoi/정렬/unknown/per-sec)
+
+## 지갑 연결 바이패스 - 데모 모드
+- [x] UserDashboard에서 지갑 미연결 시에도 데모 데이터로 전체 UI 표시 (/#/demo 경로)
+- [x] 모든 펼침 패널(bot-subscribe, community, team-revenue, my-earnings, order-history, wallet-settings, refund, level-progress) 내용 확인 완료
+- [x] 서버 API에서 DEMO_MODE 토큰으로 12개 API 가상 데이터 반환 처리 완료

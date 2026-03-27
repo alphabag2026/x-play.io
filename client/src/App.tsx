@@ -61,6 +61,7 @@ function AppRoutes() {
       {/* Public Site */}
       <Route path="/" component={Home} />
       <Route path="/dashboard" component={UserDashboard} />
+      <Route path="/demo" component={UserDashboard} />
 
       {/* Admin Login - NO layout wrapper */}
       <Route path="/admin/login" component={AdminLogin} />
