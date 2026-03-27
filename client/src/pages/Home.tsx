@@ -155,7 +155,7 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
               {t.admin}
             </Button>
             {isConnected ? <WalletStatus /> : (
-              <Button size="sm" onClick={() => setWalletModalOpen(true)}
+              <Button size="sm" onClick={() => navigate("/demo")}
                 className="bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] hover:from-[#9b7fd4] hover:to-[#6ba3f9] text-white border-0 shadow-[0_0_20px_#7c5cbf50]">
                 {t.connectWallet}
               </Button>
@@ -183,7 +183,7 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
                 <Button variant="outline" size="sm" onClick={() => { navigate("/admin/login"); setIsOpen(false); }}
                   className="w-full border-[#3a2a6e] text-[#b8a8e8]">{t.adminLogin}</Button>
                 {isConnected ? <div className="px-2"><WalletStatus onDisconnect={() => setIsOpen(false)} /></div> : (
-                  <Button size="sm" onClick={() => { setWalletModalOpen(true); setIsOpen(false); }}
+                  <Button size="sm" onClick={() => { navigate("/demo"); setIsOpen(false); }}
                     className="w-full bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] text-white border-0">
                     {t.connectWallet}
                   </Button>
@@ -314,7 +314,7 @@ function HeroSection({ lang }: { lang: HomeLang }) {
             </h1>
             <p className="text-lg max-w-xl mb-8 leading-relaxed" style={{ color: "#9080c0" }}>{ht.desc}</p>
             <div className="flex flex-col sm:flex-row gap-3 mb-10">
-              <Button size="lg" onClick={() => scrollToSection("products")}
+              <Button size="lg" onClick={() => navigate("/demo")}
                 className="px-8 py-6 text-base font-semibold text-white border-0"
                 style={{ background: "linear-gradient(135deg, #7c5cbf, #4f8ef7)", boxShadow: "0 0 30px #7c5cbf50" }}>
                 <Bot className="w-5 h-5 mr-2" />
@@ -496,7 +496,7 @@ function ProfitFlowSection({ lang }: { lang: HomeLang }) {
 
         {/* CTA */}
         <div className="text-center mt-12">
-          <Button size="lg" onClick={() => scrollToSection("products")}
+          <Button size="lg" onClick={() => window.location.hash = "#/demo"}
             className="px-10 py-6 text-base font-semibold text-white border-0"
             style={{ background: "linear-gradient(135deg, #7c5cbf, #4f8ef7)", boxShadow: "0 0 30px #7c5cbf40" }}>
             <Zap className="w-5 h-5 mr-2" />{tx.cta}
@@ -582,7 +582,7 @@ function BotCardSlider({ products, t }: { products: any[]; t: any }) {
                       </li>
                     ))}
                   </ul>
-                  <Button onClick={() => scrollToSection("guide")} className="w-full font-semibold text-white border-0 text-sm"
+                  <Button onClick={() => window.location.hash = "#/demo"} className="w-full font-semibold text-white border-0 text-sm"
                     style={{ background: `linear-gradient(135deg, ${product.accentColor}80, ${product.accentColor}40)`, border: `1px solid ${product.accentColor}40` }}>
                     {t.getStarted} <ArrowRight className="w-4 h-4 ml-1" />
                   </Button>
@@ -755,7 +755,7 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
                   </li>
                 ))}
               </ul>
-              <Button onClick={() => scrollToSection("guide")} className="w-full font-semibold text-white border-0"
+              <Button onClick={() => window.location.hash = "#/demo"} className="w-full font-semibold text-white border-0"
                 style={{ background: `linear-gradient(135deg, ${product.accentColor}80, ${product.accentColor}40)`, border: `1px solid ${product.accentColor}40` }}>
                 {t.getStarted} <ArrowRight className="w-4 h-4 ml-2" />
               </Button>

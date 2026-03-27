@@ -315,3 +315,7 @@
 - [x] UserDashboard에서 지갑 미연결 시에도 데모 데이터로 전체 UI 표시 (/#/demo 경로)
 - [x] 모든 펼침 패널(bot-subscribe, community, team-revenue, my-earnings, order-history, wallet-settings, refund, level-progress) 내용 확인 완료
 - [x] 서버 API에서 DEMO_MODE 토큰으로 12개 API 가상 데이터 반환 처리 완료
+
+## 지갑 연결하기 → 대시보드 바로 이동
+- [x] 홈페이지 "지갑 연결" 버튼 클릭 시 대시보드(데모 모드)로 바로 이동
+- [x] 대시보드에서 모든 실행 메뉴를 바로 확인할 수 있도록 처리 (AI봇시작/봇카드/가이드CTA 모두 /demo로 연결)
