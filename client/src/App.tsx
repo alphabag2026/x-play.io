@@ -26,6 +26,11 @@ import AdminSecurity from "./pages/admin/AdminSecurity";
 import AdminPaymentApproval from "./pages/admin/AdminPaymentApproval";
 import AdminRefundReview from "./pages/admin/AdminRefundReview";
 import UserDashboard from "./pages/UserDashboard";
+import OrderHistory from "./pages/OrderHistory";
+import EarningsHistory from "./pages/EarningsHistory";
+import RevenueAddress from "./pages/RevenueAddress";
+import FAQ from "./pages/FAQ";
+import Blog from "./pages/Blog";
 
 // Wrap each admin page with AdminLayout
 function withAdminLayout(Component: React.ComponentType) {
@@ -62,6 +67,11 @@ function AppRoutes() {
       <Route path="/" component={Home} />
       <Route path="/dashboard" component={UserDashboard} />
       <Route path="/demo" component={UserDashboard} />
+      <Route path="/orders" component={OrderHistory} />
+      <Route path="/earnings" component={EarningsHistory} />
+      <Route path="/revenue-address" component={RevenueAddress} />
+      <Route path="/faq" component={FAQ} />
+      <Route path="/blog" component={Blog} />
 
       {/* Admin Login - NO layout wrapper */}
       <Route path="/admin/login" component={AdminLogin} />

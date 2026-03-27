@@ -153,7 +153,7 @@
 - [ ] 봇 제품 슬라이더 UI - 실제 앱처럼 카드 슬라이더 (Matrix Contract Bot)
 - [ ] FAQ 별도 페이지 (/faq)
 - [ ] Blog 페이지 (/blog)
-- [ ] 지갑 연결 후 자동으로 대시보드로 이동 (UX 개선)
+- [x] 지갑 연결 후 자동으로 대시보드로 이동 (WalletConnectModal에 이미 구현됨)
 
 ### 백오피스 누락 기능
 - [x] 대시보드 차트 3종 실제 DB 데이터 연동 (7일 사용자/주문/거래량 차트)
@@ -337,3 +337,15 @@
 - [x] 관리자 로그인 페이지에 "데모 로그인" 버튼 추가 (비밀번호/2FA 없이 바로 접속)
 - [x] 서버: 데모 로그인 API 추가 (admin.demoLogin - 고정 데모 토큰 발급)
 - [x] 데모 모드에서 관리자 페이지 전체 접근 가능
+
+## 미구현 기능 전체 구현
+- [x] DB: botSubscriptions → exchangeOrders 테이블로 이미 처리 (별도 테이블 불필요)
+- [x] DB: earningsHistory → rewardDistributions 테이블로 이미 처리 (별도 테이블 불필요)
+- [x] 주문 기록 독립 페이지 (/orders) - 내 봇 구독 주문 목록
+- [x] 수익 기록 독립 페이지 (/earnings) - 수익 내역 상세
+- [x] 수익 주소 설정 독립 페이지 (/revenue-address) - 수익 받을 지갑 주소 설정
+- [x] Blog 페이지 (/blog) - 블로그 글 목록 + 상세
+- [x] FAQ 별도 페이지 (/faq) - 전체 FAQ 아코디언
+- [x] 텔레그램 봇 명령어 처리 (/start, /status, /balance, /orders, /help)
+- [x] 지갑 연결 후 자동으로 대시보드로 이동 (WalletConnectModal에 이미 구현됨)
+- [x] 네비게이션에 Blog, FAQ 메뉴 링크 추가

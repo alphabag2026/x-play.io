@@ -116,13 +116,18 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
     { key: "products", label: t.products },
     { key: "games", label: lang === "ko" ? "게임" : lang === "zh" ? "游戏" : lang === "ja" ? "ゲーム" : "Games" },
     { key: "features", label: t.features },
-    { key: "faq", label: t.faq },
+    { key: "faq", label: t.faq, route: "/faq" },
+    { key: "blog", label: "Blog", route: "/blog" },
     { key: "guide", label: t.guide },
   ];
 
-  const handleNavClick = (e: React.MouseEvent, key: string) => {
+  const handleNavClick = (e: React.MouseEvent, key: string, route?: string) => {
     e.preventDefault();
-    scrollToSection(key);
+    if (route) {
+      navigate(route);
+    } else {
+      scrollToSection(key);
+    }
     setIsOpen(false);
   };
 
@@ -140,7 +145,7 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
           {/* Desktop Menu */}
           <div className="hidden md:flex items-center gap-7">
             {navItems.map((item) => (
-              <button key={item.key} onClick={(e) => handleNavClick(e, item.key)}
+              <button key={item.key} onClick={(e) => handleNavClick(e, item.key, (item as any).route)}
                 className="text-sm text-[#9080c0] hover:text-white transition-colors duration-200 bg-transparent border-0 cursor-pointer">
                 {item.label}
               </button>
@@ -173,7 +178,7 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
           <div className="md:hidden py-4 border-t border-[#2a1f4e]">
             <div className="flex flex-col gap-4">
               {navItems.map((item) => (
-                <button key={item.key} onClick={(e) => handleNavClick(e, item.key)}
+                <button key={item.key} onClick={(e) => handleNavClick(e, item.key, (item as any).route)}
                   className="text-sm text-[#9080c0] hover:text-white px-2 bg-transparent border-0 cursor-pointer text-left">
                   {item.label}
                 </button>

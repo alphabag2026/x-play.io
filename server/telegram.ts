@@ -188,10 +188,40 @@ export async function handleBotCommand(chatId: string, command: string): Promise
           `Visit the dashboard for detailed analytics.`,
       });
       break;
+    case "/balance":
+      await sendMessage({
+        chatId,
+        text: `💰 <b>Balance Overview</b>\n\n` +
+          `📊 To check your full balance and earnings:\n\n` +
+          `1️⃣ Open the XPlayBot dashboard\n` +
+          `2️⃣ Go to "My Earnings" section\n` +
+          `3️⃣ View detailed breakdown by type\n\n` +
+          `🔗 <a href="https://xplaybot-pxokmdsp.manus.space/#/dashboard">Open Dashboard</a>\n\n` +
+          `💡 Tip: Set your receiving address in Wallet Settings to auto-receive daily profits.`,
+      });
+      break;
+    case "/orders":
+      await sendMessage({
+        chatId,
+        text: `📝 <b>My Orders</b>\n\n` +
+          `📊 To view your complete order history:\n\n` +
+          `1️⃣ Open the XPlayBot dashboard\n` +
+          `2️⃣ Go to "Order History" section\n` +
+          `3️⃣ Filter by status (Active/Pending/Completed)\n\n` +
+          `🔗 <a href="https://xplaybot-pxokmdsp.manus.space/#/orders">View Orders</a>\n\n` +
+          `💡 Tip: You can also check your Tx Hash on BSCScan for verification.`,
+      });
+      break;
     case "/help":
       await sendMessage({
         chatId,
         text: `🆘 <b>XPlayBot Help</b>\n\n` +
+          `<b>Available Commands:</b>\n` +
+          `/start - Welcome message\n` +
+          `/status - Check bot status\n` +
+          `/balance - View your balance\n` +
+          `/orders - Recent orders\n` +
+          `/help - Show this message\n\n` +
           `For support, please contact our team.\n` +
           `📧 Visit: app.xplaybot.com`,
       });

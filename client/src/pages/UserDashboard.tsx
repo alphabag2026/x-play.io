@@ -283,11 +283,11 @@ export default function UserDashboard() {
     { id: "bot-subscribe" as PanelType, icon: Bot, label: "봇 구독", desc: "AI 트레이딩 봇 상품 구독", color: "#a78bfa", count: activeSubs.length },
     { id: "community" as PanelType, icon: Users, label: "커뮤니티", desc: "내 추천 네트워크 관리", color: "#7dd3fc", count: community?.summary.totalMembers },
     { id: "team-revenue" as PanelType, icon: BarChart3, label: "산하 매출", desc: "팀 거래량 및 실적 현황", color: "#34d399", count: null },
-    { id: "my-earnings" as PanelType, icon: TrendingUp, label: "나의 수익", desc: "수익 내역 상세 분석", color: "#fbbf24", count: null },
-    { id: "order-history" as PanelType, icon: History, label: "주문 기록", desc: "전체 주문 및 거래 내역", color: "#fb923c", count: subscriptions?.length },
+    { id: "my-earnings" as PanelType, icon: TrendingUp, label: "나의 수익", desc: "수익 내역 상세 분석", color: "#fbbf24", count: null, route: "/earnings" },
+    { id: "order-history" as PanelType, icon: History, label: "주문 기록", desc: "전체 주문 및 거래 내역", color: "#fb923c", count: subscriptions?.length, route: "/orders" },
     { id: "refund" as PanelType, icon: DollarSign, label: "환급 신청", desc: "만료 주문 원금 환급 신청", color: "#f97316", count: null },
     { id: "level-progress" as PanelType, icon: Zap, label: "레벨 승급", desc: "승급 조건 및 진행률 확인", color: "#eab308", count: null },
-    { id: "wallet-settings" as PanelType, icon: Settings, label: "지갑 설정", desc: "수익 주소 및 프로필 관리", color: "#f472b6", count: null },
+    { id: "wallet-settings" as PanelType, icon: Settings, label: "지갑 설정", desc: "수익 주소 및 프로필 관리", color: "#f472b6", count: null, route: "/revenue-address" },
   ];
 
   // ─── Auth screens ──────────────────────────────────────────────────────────
@@ -584,7 +584,7 @@ export default function UserDashboard() {
             {menuCards.map((item, idx) => (
               <button
                 key={item.id}
-                onClick={() => setActivePanel(item.id)}
+                onClick={() => (item as any).route ? navigate((item as any).route) : setActivePanel(item.id)}
                 className="group relative bg-[#111118] border border-gray-800/50 rounded-xl p-4 text-left hover:border-gray-600/60 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg overflow-hidden"
                 style={{ animationDelay: `${idx * 0.05}s` }}
               >
