@@ -290,3 +290,17 @@
 - [x] UI: 백오피스 레벨 한도 테이블에 추천 보너스 비율(%) 컨럼 추가
 - [x] 서버: 수익 예측 API에 botSummary 데이터 포함 (봇별 투자액, 일 수익, 주문 수)
 - [x] UI: 관리자 대시보드 봇별 투자 비중 + 일 예상 수익 도넛 파이차트 (RechartsPieChart) + 요약 테이블
+
+## 프라이빗 키 암호화 + 알림 푸시 설정 + 실시간 모니터링
+- [x] 서버: AES-256 암호화/복호화 유틸리티 모듈 (encryption.ts)
+- [x] DB: systemSettings에 암호화된 프라이빗 키 저장 (encrypted_payout_private_key)
+- [x] 서버: 프라이빗 키 설정/조회/삭제 API (secureConfig 라우터)
+- [x] 서버: usdtTransfer.ts에서 DB 암호화 키 사용하도록 변경 (setPrivateKeyFromDb + 런타임 캐시)
+- [x] UI: 백오피스 보안 설정에 프라이빗 키 등록/변경/삭제 폼 추가 (PrivateKeyManagement)
+- [x] DB: notification_preferences 테이블 생성 (채널별 + 유형별 ON/OFF)
+- [x] 서버: 알림 설정 조회/변경 API (wallet.getNotificationSettings, wallet.updateNotificationSettings)
+- [x] 서버: 알림 발송 시 사용자별 설정 체크 로직 추가
+- [x] UI: 사용자 대시보드 알림 설정 패널 (NotificationPreferencesPanel 컴포넌트)
+- [x] 서버: 실시간 수익 누적 계산 (fetchLiveEarnings - 활성 주문 기반 초당 수익률)
+- [x] 서버: Socket.io 실시간 수익 브로드캐스트 (earnings:live, 3초 간격)
+- [x] UI: 관리자 대시보드 라이브 카운터 (requestAnimationFrame 기반 실시간 수익 누적 애니메이션)

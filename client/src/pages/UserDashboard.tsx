@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
+import NotificationPreferencesPanel from "@/components/NotificationPreferencesPanel";
 import { useLocation } from "wouter";
 import { useRealtime } from "@/hooks/useRealtime";
 import {
@@ -1241,6 +1242,9 @@ export default function UserDashboard() {
                 </button>
               </div>
             </div>
+
+            {/* Notification Preferences */}
+            <NotificationPreferencesPanel walletToken={walletToken} />
 
             {/* Level Limit Info */}
             {levelLimit && (

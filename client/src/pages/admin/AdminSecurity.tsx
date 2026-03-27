@@ -1,10 +1,184 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
-import { Shield, Key, Smartphone, CheckCircle, AlertCircle, Eye, EyeOff, Users, RotateCcw, ShieldOff, Copy, Download, RefreshCw } from "lucide-react";
+import { Shield, Key, Smartphone, CheckCircle, AlertCircle, Eye, EyeOff, Users, RotateCcw, ShieldOff, Copy, Download, RefreshCw, Lock, Unlock, Trash2, Wallet, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
+
+function PrivateKeyManagement() {
+  const [privateKey, setPrivateKey] = useState("");
+  const [rpcUrl, setRpcUrl] = useState("");
+  const [showKey, setShowKey] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const keyStatus = trpc.secureConfig.getPrivateKeyStatus.useQuery();
+  const rpcStatus = trpc.secureConfig.getRpcUrl.useQuery();
+  const setKeyMutation = trpc.secureConfig.setPrivateKey.useMutation({
+    onSuccess: (data) => {
+      if (data.success) {
+        toast.success("Payout private key encrypted and saved to database");
+        setPrivateKey("");
+        setRpcUrl("");
+        keyStatus.refetch();
+        rpcStatus.refetch();
+      }
+    },
+    onError: (err) => toast.error(err.message || "Failed to save key"),
+  });
+  const deleteKeyMutation = trpc.secureConfig.deletePrivateKey.useMutation({
+    onSuccess: () => {
+      toast.success("Payout private key removed from database");
+      setConfirmDelete(false);
+      keyStatus.refetch();
+    },
+    onError: (err) => toast.error(err.message || "Failed to delete key"),
+  });
+
+  return (
+    <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-6 lg:col-span-2">
+      <div className="flex items-center gap-3 mb-6">
+        <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+          <Lock className="w-5 h-5 text-emerald-400" />
+        </div>
+        <div>
+          <h2 className="text-base font-display font-semibold text-white">Payout Wallet Key (AES-256 Encrypted)</h2>
+          <p className="text-xs text-[oklch(0.5_0.02_260)]">Manage encrypted private key for automated USDT transfers</p>
+        </div>
+      </div>
+
+      {/* Current Status */}
+      <div className={`flex items-center gap-2 p-3 rounded-lg border text-sm mb-4 ${
+        keyStatus.data?.configured
+          ? "bg-green-500/10 border-green-500/20 text-green-400"
+          : "bg-orange-500/10 border-orange-500/20 text-orange-400"
+      }`}>
+        {keyStatus.data?.configured ? (
+          <>
+            <CheckCircle className="w-4 h-4" />
+            <span>Key configured via <strong>{keyStatus.data.source === "database" ? "Database (AES-256-GCM)" : "Environment Variable"}</strong></span>
+            {keyStatus.data.maskedKey && (
+              <code className="ml-2 px-2 py-0.5 bg-[oklch(0.08_0.015_260)] rounded text-xs font-mono">{keyStatus.data.maskedKey}</code>
+            )}
+          </>
+        ) : (
+          <><AlertCircle className="w-4 h-4" /> No payout private key configured — auto USDT transfer is disabled</>
+        )}
+      </div>
+
+      {/* RPC URL Status */}
+      {rpcStatus.data && (
+        <div className="flex items-center gap-2 p-3 rounded-lg border text-sm mb-4 bg-[oklch(0.1_0.02_260)] border-[oklch(0.18_0.025_260)] text-[oklch(0.6_0.02_260)]">
+          <Globe className="w-4 h-4" />
+          <span>RPC URL: {rpcStatus.data.url ? <code className="text-xs font-mono text-[oklch(0.7_0.15_180)]">{rpcStatus.data.url.substring(0, 50)}...</code> : <span className="text-orange-400">Not set</span>}</span>
+          <span className="text-xs text-[oklch(0.4_0.02_260)] ml-auto">Source: {rpcStatus.data.source}</span>
+        </div>
+      )}
+
+      <div className="grid md:grid-cols-2 gap-4">
+        {/* Set New Key */}
+        <div className="space-y-3">
+          <h3 className="text-sm font-medium text-white flex items-center gap-2">
+            <Wallet className="w-4 h-4 text-emerald-400" /> Set Payout Private Key
+          </h3>
+          <div className="flex items-start gap-2 p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+            <AlertCircle className="w-3.5 h-3.5 text-amber-400 mt-0.5 flex-shrink-0" />
+            <p className="text-xs text-amber-300">The key will be encrypted with AES-256-GCM before storing in the database. It is never stored in plaintext.</p>
+          </div>
+          <div>
+            <label className="text-xs text-[oklch(0.55_0.02_260)] mb-1.5 block">Private Key (Hex)</label>
+            <div className="relative">
+              <Input
+                type={showKey ? "text" : "password"}
+                value={privateKey}
+                onChange={(e) => setPrivateKey(e.target.value.trim())}
+                placeholder="0x..."
+                className="bg-[oklch(0.1_0.02_260)] border-[oklch(0.22_0.035_260)] text-white pr-10 font-mono text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => setShowKey(!showKey)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[oklch(0.5_0.02_260)]"
+              >
+                {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+          <div>
+            <label className="text-xs text-[oklch(0.55_0.02_260)] mb-1.5 block">Polygon RPC URL (optional)</label>
+            <Input
+              value={rpcUrl}
+              onChange={(e) => setRpcUrl(e.target.value.trim())}
+              placeholder="https://polygon-rpc.com"
+              className="bg-[oklch(0.1_0.02_260)] border-[oklch(0.22_0.035_260)] text-white text-xs"
+            />
+          </div>
+          <Button
+            onClick={() => setKeyMutation.mutate({ privateKey, rpcUrl: rpcUrl || undefined })}
+            disabled={!privateKey || setKeyMutation.isPending}
+            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            {setKeyMutation.isPending ? "Encrypting & Saving..." : "Encrypt & Save to Database"}
+          </Button>
+        </div>
+
+        {/* Delete Key */}
+        <div className="space-y-3">
+          <h3 className="text-sm font-medium text-white flex items-center gap-2">
+            <Trash2 className="w-4 h-4 text-red-400" /> Remove Key from Database
+          </h3>
+          <div className="flex items-start gap-2 p-2.5 bg-red-500/10 border border-red-500/20 rounded-lg">
+            <AlertCircle className="w-3.5 h-3.5 text-red-400 mt-0.5 flex-shrink-0" />
+            <p className="text-xs text-red-300">Removing the key will disable automatic USDT transfers. You can re-add it anytime.</p>
+          </div>
+          <div className="p-4 bg-[oklch(0.1_0.02_260)] rounded-lg border border-[oklch(0.18_0.025_260)]">
+            <div className="text-sm text-[oklch(0.6_0.02_260)] mb-3">
+              {keyStatus.data?.configured && keyStatus.data.source === "database" ? (
+                <span className="flex items-center gap-2"><Lock className="w-4 h-4 text-emerald-400" /> Key stored in DB (encrypted)</span>
+              ) : keyStatus.data?.configured && keyStatus.data.source === "env" ? (
+                <span className="flex items-center gap-2"><Unlock className="w-4 h-4 text-yellow-400" /> Key from environment variable (not encrypted)</span>
+              ) : (
+                <span className="flex items-center gap-2"><AlertCircle className="w-4 h-4 text-[oklch(0.5_0.02_260)]" /> No key configured</span>
+              )}
+            </div>
+            {confirmDelete ? (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-red-400">Are you sure?</span>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => deleteKeyMutation.mutate()}
+                  disabled={deleteKeyMutation.isPending}
+                  className="h-7 text-xs"
+                >
+                  {deleteKeyMutation.isPending ? "Deleting..." : "Yes, Delete"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setConfirmDelete(false)}
+                  className="h-7 text-xs border-[oklch(0.22_0.035_260)] text-[oklch(0.6_0.02_260)]"
+                >
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setConfirmDelete(true)}
+                disabled={!keyStatus.data?.configured || keyStatus.data?.source !== "database"}
+                className="h-8 text-xs border-red-500/30 text-red-400 hover:bg-red-500/10"
+              >
+                <Trash2 className="w-3 h-3 mr-1" /> Remove Encrypted Key
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function BackupCodesDisplay({ codes, onClose }: { codes: string[]; onClose: () => void }) {
   const copyAll = () => {
@@ -470,6 +644,9 @@ export default function AdminSecurity() {
           </div>
         </div>
 
+        {/* Payout Private Key Management */}
+        <PrivateKeyManagement />
+
         {/* Security Info */}
         <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-6 lg:col-span-2">
           <div className="flex items-center gap-3 mb-4">
@@ -484,6 +661,7 @@ export default function AdminSecurity() {
               { label: "Audit Logging", status: "active", desc: "All admin actions logged" },
               { label: "Address Masking", status: "active", desc: "Wallet addresses masked in UI" },
               { label: "2FA (TOTP)", status: "optional", desc: "Google Authenticator support" },
+              { label: "Key Encryption", status: "active", desc: "AES-256-GCM encrypted storage" },
             ].map((item) => (
               <div key={item.label} className="flex items-start gap-3 p-3 bg-[oklch(0.1_0.02_260)] rounded-lg border border-[oklch(0.18_0.025_260)]">
                 <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${item.status === "active" ? "bg-green-400" : "bg-yellow-400"}`} />

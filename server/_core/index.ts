@@ -10,6 +10,7 @@ import { serveStatic, setupVite } from "./vite";
 import { initSocketIO } from "../realtime";
 import { initTelegramBot } from "../telegram";
 import { startCronScheduler } from "../cronjob";
+import { initSecureConfig } from "../initSecureConfig";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -44,6 +45,9 @@ async function startServer() {
   if (telegramToken) {
     initTelegramBot(telegramToken);
   }
+
+  // Load encrypted payout key from DB
+  await initSecureConfig();
 
   // Start daily ROI distribution cron job
   startCronScheduler();

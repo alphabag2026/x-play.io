@@ -2,7 +2,7 @@ import { Server as SocketIOServer, Socket } from "socket.io";
 import { Server as HTTPServer } from "http";
 import { getDb } from "./db";
 import { botUsers, exchangeOrders, arbitrageOrders, rewardDistributions } from "../drizzle/schema";
-import { count, eq, sql } from "drizzle-orm";
+import { count, eq, sql, gte } from "drizzle-orm";
 
 let io: SocketIOServer | null = null;
 
@@ -158,15 +158,79 @@ export function broadcastCronJobComplete(result: {
   });
 }
 
+async function fetchLiveEarnings() {
+  const db = await getDb();
+  if (!db) return null;
+
+  try {
+    // Get all active orders with their dailyRoi
+    const activeOrdersData = await db.select({
+      amount: exchangeOrders.amount,
+      dailyRoi: exchangeOrders.dailyRoi,
+    }).from(exchangeOrders)
+      .where(eq(exchangeOrders.status, "active"));
+
+    // Calculate total daily earnings and per-second rate
+    let totalDailyEarnings = 0;
+    let totalActiveInvestment = 0;
+    let activeOrderCount = 0;
+
+    for (const order of activeOrdersData) {
+      const amount = parseFloat(order.amount || "0");
+      const roi = parseFloat(order.dailyRoi || "0");
+      const dailyEarning = amount * (roi / 100);
+      totalDailyEarnings += dailyEarning;
+      totalActiveInvestment += amount;
+      activeOrderCount++;
+    }
+
+    const perSecondRate = totalDailyEarnings / 86400; // 24*60*60
+
+    // Get today's total distributed rewards
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const [todayRewards] = await db.select({
+      total: sql<string>`COALESCE(SUM(amount), 0)`,
+      count: count(),
+    }).from(rewardDistributions)
+      .where(gte(rewardDistributions.createdAt, todayStart));
+
+    return {
+      activeOrderCount,
+      totalActiveInvestment: totalActiveInvestment.toFixed(2),
+      totalDailyEarnings: totalDailyEarnings.toFixed(4),
+      perSecondRate: perSecondRate.toFixed(8),
+      todayDistributed: todayRewards?.total ?? "0",
+      todayDistributedCount: todayRewards?.count ?? 0,
+      timestamp: new Date(),
+    };
+  } catch (err) {
+    return null;
+  }
+}
+
 function startStatsBroadcast(): void {
+  // Stats broadcast every 5 seconds
   setInterval(async () => {
     if (!io) return;
     const adminSockets = await io.in("admin").fetchSockets();
-    if (adminSockets.length === 0) return; // No admins connected, skip
+    if (adminSockets.length === 0) return;
 
     const stats = await fetchLiveStats();
     if (stats) {
       io.to("admin").emit("stats:update", stats);
     }
-  }, 5000); // Every 5 seconds
+  }, 5000);
+
+  // Live earnings broadcast every 3 seconds
+  setInterval(async () => {
+    if (!io) return;
+    const adminSockets = await io.in("admin").fetchSockets();
+    if (adminSockets.length === 0) return;
+
+    const earnings = await fetchLiveEarnings();
+    if (earnings) {
+      io.to("admin").emit("earnings:live", earnings);
+    }
+  }, 3000);
 }

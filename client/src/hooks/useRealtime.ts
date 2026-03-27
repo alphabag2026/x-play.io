@@ -41,6 +41,16 @@ export interface CronJobNotification {
   timestamp: Date;
 }
 
+export interface LiveEarnings {
+  activeOrderCount: number;
+  totalActiveInvestment: string;
+  totalDailyEarnings: string;
+  perSecondRate: string;
+  todayDistributed: string;
+  todayDistributedCount: number;
+  timestamp: Date;
+}
+
 interface UseRealtimeOptions {
   isAdmin?: boolean;
   userUid?: string;
@@ -50,11 +60,13 @@ interface UseRealtimeOptions {
   onRedemptionRequest?: (data: { id: number; userUid: string; amount: string }) => void;
   onRewardDistributed?: (reward: RewardNotification) => void;
   onCronJobComplete?: (result: CronJobNotification) => void;
+  onLiveEarnings?: (earnings: LiveEarnings) => void;
 }
 
 export function useRealtime(options: UseRealtimeOptions = {}) {
   const [connected, setConnected] = useState(false);
   const [liveStats, setLiveStats] = useState<LiveStats | null>(null);
+  const [liveEarnings, setLiveEarnings] = useState<LiveEarnings | null>(null);
   const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
@@ -83,6 +95,13 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
       setLiveStats(stats);
     });
 
+    socket.on("earnings:live", (earnings: LiveEarnings) => {
+      setLiveEarnings(earnings);
+      if (options.onLiveEarnings) {
+        options.onLiveEarnings(earnings);
+      }
+    });
+
     if (options.onNewOrder) {
       socket.on("order:new", options.onNewOrder);
     }
@@ -107,5 +126,5 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
     };
   }, [options.isAdmin, options.userUid]);
 
-  return { connected, liveStats, socket: socketRef.current };
+  return { connected, liveStats, liveEarnings, socket: socketRef.current };
 }

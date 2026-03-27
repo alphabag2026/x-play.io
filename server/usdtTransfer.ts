@@ -30,9 +30,22 @@ interface TransferConfig {
   usdtAddress?: string;
 }
 
+// 런타임 캐시: DB에서 로드된 키를 메모리에 저장
+let _cachedPrivateKey: string | null = null;
+let _cachedRpcUrl: string | null = null;
+
+/**
+ * DB에서 복호화된 프라이빗 키를 런타임 캐시에 설정
+ */
+export function setPrivateKeyFromDb(privateKey: string, rpcUrl: string): void {
+  _cachedPrivateKey = privateKey || null;
+  _cachedRpcUrl = rpcUrl || null;
+}
+
 function getTransferConfig(): TransferConfig | null {
-  const rpcUrl = process.env.POLYGON_RPC_URL;
-  const privateKey = process.env.PAYOUT_PRIVATE_KEY;
+  // 1. 런타임 캐시 (DB 암호화 키) 우선
+  const privateKey = _cachedPrivateKey || process.env.PAYOUT_PRIVATE_KEY;
+  const rpcUrl = _cachedRpcUrl || process.env.POLYGON_RPC_URL;
 
   if (!rpcUrl || !privateKey) {
     return null;
@@ -166,5 +179,7 @@ export async function getPayoutWalletBalance(): Promise<{
  * 자동 송금 설정 여부 확인
  */
 export function isAutoTransferConfigured(): boolean {
-  return !!(process.env.POLYGON_RPC_URL && process.env.PAYOUT_PRIVATE_KEY);
+  const hasDbKey = !!(_cachedPrivateKey && _cachedRpcUrl);
+  const hasEnvKey = !!(process.env.POLYGON_RPC_URL && process.env.PAYOUT_PRIVATE_KEY);
+  return hasDbKey || hasEnvKey;
 }

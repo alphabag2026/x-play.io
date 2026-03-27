@@ -1,8 +1,8 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { trpc } from "@/lib/trpc";
 import { Users, ShoppingCart, TrendingUp, DollarSign, Activity, Clock, BarChart3, ArrowUpRight, Wifi, WifiOff, Bell, PieChart, Download, Play, Loader2 } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LineChart, Line, Legend, PieChart as RechartsPieChart, Pie, Cell } from "recharts";
-import { useRealtime, LiveOrder, LiveUser } from "@/hooks/useRealtime";
+import { useRealtime, LiveOrder, LiveUser, LiveEarnings } from "@/hooks/useRealtime";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
 
@@ -101,7 +101,11 @@ export default function AdminDashboard() {
     setLiveFeed(prev => [{ type, message, time }, ...prev].slice(0, 20));
   }, []);
 
-  const { connected, liveStats } = useRealtime({
+  const [accumulatedEarnings, setAccumulatedEarnings] = useState(0);
+  const earningsRef = useRef<{ rate: number; lastUpdate: number; base: number }>({ rate: 0, lastUpdate: 0, base: 0 });
+  const animFrameRef = useRef<number>(0);
+
+  const { connected, liveStats, liveEarnings } = useRealtime({
     isAdmin: true,
     onNewOrder: useCallback((order: LiveOrder) => {
       addFeedItem("order", `New order ${order.orderId} — ${order.amount} ${order.currency}`);
@@ -116,6 +120,36 @@ export default function AdminDashboard() {
       toast.warning(`Redemption request: ${data.amount} USDT`, { duration: 5000 });
     }, [addFeedItem]),
   });
+
+  // Live earnings counter animation
+  useEffect(() => {
+    if (liveEarnings) {
+      const rate = parseFloat(liveEarnings.perSecondRate || "0");
+      earningsRef.current = {
+        rate,
+        lastUpdate: Date.now(),
+        base: parseFloat(liveEarnings.todayDistributed || "0"),
+      };
+    }
+  }, [liveEarnings]);
+
+  useEffect(() => {
+    let running = true;
+    const tick = () => {
+      if (!running) return;
+      const { rate, lastUpdate, base } = earningsRef.current;
+      if (rate > 0 && lastUpdate > 0) {
+        const elapsed = (Date.now() - lastUpdate) / 1000;
+        setAccumulatedEarnings(base + rate * elapsed);
+      }
+      animFrameRef.current = requestAnimationFrame(tick);
+    };
+    animFrameRef.current = requestAnimationFrame(tick);
+    return () => {
+      running = false;
+      cancelAnimationFrame(animFrameRef.current);
+    };
+  }, []);
 
   // Merge live stats with fetched stats
   const displayStats = liveStats || stats;
@@ -334,6 +368,83 @@ export default function AdminDashboard() {
                 <LiveFeedItem key={i} type={item.type} message={item.message} time={item.time} />
               ))
             )}
+          </div>
+        </div>
+      </div>
+
+      {/* Live Earnings Monitor */}
+      <div className="bg-gradient-to-br from-[oklch(0.14_0.04_260)] to-[oklch(0.12_0.03_280)] border border-[oklch(0.25_0.06_260)] rounded-xl p-5 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-48 h-48 bg-[oklch(0.55_0.22_25/0.05)] rounded-full -translate-y-1/2 translate-x-1/2" />
+        <div className="relative">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h3 className="text-sm font-display font-semibold text-white flex items-center gap-2">
+                <Activity className="w-4 h-4 text-[oklch(0.65_0.22_25)]" />
+                Live Transaction Monitor
+              </h3>
+              <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">Real-time earnings accumulation from active orders</p>
+            </div>
+            {connected && liveEarnings && (
+              <div className="flex items-center gap-1.5 text-green-400 text-xs">
+                <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+                Live
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+            {/* Live Counter - Main */}
+            <div className="col-span-2 bg-[oklch(0.1_0.02_260)] rounded-xl p-5 border border-[oklch(0.2_0.04_260)]">
+              <div className="text-xs text-[oklch(0.5_0.02_260)] mb-2">Today's Accumulated Earnings</div>
+              <div className="text-3xl font-display font-bold text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-emerald-300 tabular-nums">
+                ${accumulatedEarnings > 0 ? accumulatedEarnings.toFixed(6) : (liveEarnings ? parseFloat(liveEarnings.todayDistributed || "0").toFixed(6) : "0.000000")}
+              </div>
+              <div className="text-xs text-[oklch(0.45_0.02_260)] mt-1">
+                +${liveEarnings ? parseFloat(liveEarnings.perSecondRate || "0").toFixed(8) : "0.00000000"}/sec
+              </div>
+            </div>
+
+            {/* Active Orders */}
+            <div className="bg-[oklch(0.1_0.02_260)] rounded-xl p-4 border border-[oklch(0.2_0.04_260)]">
+              <div className="text-xs text-[oklch(0.5_0.02_260)] mb-1">Active Orders</div>
+              <div className="text-xl font-display font-bold text-white">
+                {liveEarnings?.activeOrderCount ?? displayStats?.activeOrders ?? 0}
+              </div>
+              <div className="text-xs text-[oklch(0.45_0.02_260)] mt-1">generating revenue</div>
+            </div>
+
+            {/* Daily Projection */}
+            <div className="bg-[oklch(0.1_0.02_260)] rounded-xl p-4 border border-[oklch(0.2_0.04_260)]">
+              <div className="text-xs text-[oklch(0.5_0.02_260)] mb-1">Daily Projection</div>
+              <div className="text-xl font-display font-bold text-yellow-400">
+                ${liveEarnings ? parseFloat(liveEarnings.totalDailyEarnings || "0").toFixed(2) : "0.00"}
+              </div>
+              <div className="text-xs text-[oklch(0.45_0.02_260)] mt-1">estimated daily</div>
+            </div>
+          </div>
+
+          {/* Progress Bars */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <div className="flex justify-between text-xs mb-1.5">
+                <span className="text-[oklch(0.55_0.02_260)]">Active Investment</span>
+                <span className="text-white font-mono">${liveEarnings ? parseFloat(liveEarnings.totalActiveInvestment || "0").toLocaleString() : "0"}</span>
+              </div>
+              <div className="h-2 bg-[oklch(0.1_0.02_260)] rounded-full overflow-hidden">
+                <div className="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full transition-all duration-1000"
+                  style={{ width: `${Math.min(100, (parseFloat(liveEarnings?.totalActiveInvestment || "0") / Math.max(parseFloat((displayStats as any)?.totalVolume || liveEarnings?.totalActiveInvestment || "1"), 1)) * 100)}%` }} />
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between text-xs mb-1.5">
+                <span className="text-[oklch(0.55_0.02_260)]">Today Distributed</span>
+                <span className="text-white font-mono">{liveEarnings?.todayDistributedCount ?? 0} txns</span>
+              </div>
+              <div className="h-2 bg-[oklch(0.1_0.02_260)] rounded-full overflow-hidden">
+                <div className="h-full bg-gradient-to-r from-emerald-500 to-green-400 rounded-full transition-all duration-1000"
+                  style={{ width: `${Math.min(100, (liveEarnings?.todayDistributedCount ?? 0) / Math.max(liveEarnings?.activeOrderCount ?? 1, 1) * 100)}%` }} />
+              </div>
+            </div>
           </div>
         </div>
       </div>

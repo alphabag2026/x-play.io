@@ -2,7 +2,7 @@ import { publicProcedure, router } from "../_core/trpc";
 import { z } from "zod";
 import { getDb } from "../db";
 import {
-  botUsers, botProducts, exchangeOrders, rewardDistributions, redemptionReviews, systemSettings, notifications, levelLimits,
+  botUsers, botProducts, exchangeOrders, rewardDistributions, redemptionReviews, systemSettings, notifications, levelLimits, notificationPreferences,
 } from "../../drizzle/schema";
 import { eq, desc, and, sum, count, gte } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -1089,5 +1089,79 @@ export const walletRouter = router({
         .orderBy(desc(refundRequests.requestedAt));
 
       return refunds;
+    }),
+
+  // ─── Notification Preferences ─────────────────────────────────────────────
+  getNotificationSettings: walletProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const [prefs] = await db.select().from(notificationPreferences)
+        .where(eq(notificationPreferences.userUid, ctx.walletUser.uid));
+
+      if (!prefs) {
+        // Return defaults
+        return {
+          telegramEnabled: true,
+          inAppEnabled: true,
+          emailEnabled: false,
+          notifyEarnings: true,
+          notifyExpiry: true,
+          notifyPayment: true,
+          notifyLevelUp: true,
+          notifySystem: true,
+        };
+      }
+
+      return {
+        telegramEnabled: prefs.telegramEnabled,
+        inAppEnabled: prefs.inAppEnabled,
+        emailEnabled: prefs.emailEnabled,
+        notifyEarnings: prefs.notifyEarnings,
+        notifyExpiry: prefs.notifyExpiry,
+        notifyPayment: prefs.notifyPayment,
+        notifyLevelUp: prefs.notifyLevelUp,
+        notifySystem: prefs.notifySystem,
+      };
+    }),
+
+  updateNotificationSettings: walletProcedure
+    .input(z.object({
+      telegramEnabled: z.boolean().optional(),
+      inAppEnabled: z.boolean().optional(),
+      emailEnabled: z.boolean().optional(),
+      notifyEarnings: z.boolean().optional(),
+      notifyExpiry: z.boolean().optional(),
+      notifyPayment: z.boolean().optional(),
+      notifyLevelUp: z.boolean().optional(),
+      notifySystem: z.boolean().optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const [existing] = await db.select().from(notificationPreferences)
+        .where(eq(notificationPreferences.userUid, ctx.walletUser.uid));
+
+      if (existing) {
+        await db.update(notificationPreferences)
+          .set(input)
+          .where(eq(notificationPreferences.userUid, ctx.walletUser.uid));
+      } else {
+        await db.insert(notificationPreferences).values({
+          userUid: ctx.walletUser.uid,
+          telegramEnabled: input.telegramEnabled ?? true,
+          inAppEnabled: input.inAppEnabled ?? true,
+          emailEnabled: input.emailEnabled ?? false,
+          notifyEarnings: input.notifyEarnings ?? true,
+          notifyExpiry: input.notifyExpiry ?? true,
+          notifyPayment: input.notifyPayment ?? true,
+          notifyLevelUp: input.notifyLevelUp ?? true,
+          notifySystem: input.notifySystem ?? true,
+        });
+      }
+
+      return { success: true };
     }),
 });

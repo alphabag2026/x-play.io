@@ -15,7 +15,8 @@ import { hashPassword, verifyPassword, generateTotpSecret, generateQRCode, verif
 import { broadcastNewOrder, broadcastNewUser, broadcastRedemptionRequest, broadcastOrderUpdate } from "./realtime";
 import { walletRouter } from "./routers/wallet";
 import { notifyAdminNewUser, notifyAdminRedemptionRequest, notifyAdminLargeOrder, notifyRedemptionStatus, isTelegramConfigured, sendMessage, notifyPaymentApproved, notifyPaymentRejected, notifyAdminNewPayment } from "./telegram";
-import { transferUSDT, isAutoTransferConfigured, getPayoutWalletBalance } from "./usdtTransfer";
+import { transferUSDT, isAutoTransferConfigured, getPayoutWalletBalance, setPrivateKeyFromDb } from "./usdtTransfer";
+import { encryptData, decryptData, maskPrivateKey, isEncrypted } from "./encryption";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function maskAddress(addr: string): string {
@@ -1368,6 +1369,119 @@ const refundRouter = router({
     }),
 });
 
+// ─── Secure Config Router (암호화 설정 관리) ─────────────────────────────────
+const secureConfigRouter = router({
+  // 프라이빗 키 설정 (AES-256 암호화 DB 저장)
+  setPrivateKey: customAdminProcedure
+    .input(z.object({
+      privateKey: z.string().min(1),
+      rpcUrl: z.string().optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB not available");
+
+      // AES-256-GCM 암호화
+      const encryptedKey = encryptData(input.privateKey);
+
+      // DB에 저장 (upsert)
+      await db.insert(systemSettings).values({
+        key: "encrypted_payout_private_key",
+        value: encryptedKey,
+        description: "AES-256-GCM encrypted payout wallet private key",
+        category: "security",
+        updatedBy: ctx.adminUser?.id,
+      }).onDuplicateKeyUpdate({
+        set: { value: encryptedKey, updatedBy: ctx.adminUser?.id },
+      });
+
+      // RPC URL도 저장
+      if (input.rpcUrl) {
+        await db.insert(systemSettings).values({
+          key: "polygon_rpc_url",
+          value: input.rpcUrl,
+          description: "Polygon RPC endpoint URL",
+          category: "security",
+          updatedBy: ctx.adminUser?.id,
+        }).onDuplicateKeyUpdate({
+          set: { value: input.rpcUrl, updatedBy: ctx.adminUser?.id },
+        });
+      }
+
+      // 런타임에 바로 적용
+      setPrivateKeyFromDb(input.privateKey, input.rpcUrl || process.env.POLYGON_RPC_URL || "");
+
+      // 감사 로그
+      await db.insert(auditLogs).values({
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
+        action: "SET_PAYOUT_PRIVATE_KEY",
+        targetType: "system_settings",
+        description: `Payout private key updated (encrypted with AES-256-GCM)`,
+      });
+
+      return { success: true, maskedKey: maskPrivateKey(input.privateKey) };
+    }),
+
+  // 프라이빗 키 상태 조회 (마스킹)
+  getPrivateKeyStatus: customAdminProcedure
+    .query(async () => {
+      const db = await getDb();
+      if (!db) return { configured: false, maskedKey: null, source: null };
+
+      // DB에서 암호화된 키 확인
+      const [dbKey] = await db.select().from(systemSettings).where(eq(systemSettings.key, "encrypted_payout_private_key"));
+      if (dbKey?.value) {
+        try {
+          const decrypted = decryptData(dbKey.value);
+          return { configured: true, maskedKey: maskPrivateKey(decrypted), source: "database" as const };
+        } catch {
+          return { configured: false, maskedKey: null, source: "database_error" as const };
+        }
+      }
+
+      // 환경변수 fallback
+      if (process.env.PAYOUT_PRIVATE_KEY) {
+        return { configured: true, maskedKey: maskPrivateKey(process.env.PAYOUT_PRIVATE_KEY), source: "env" as const };
+      }
+
+      return { configured: false, maskedKey: null, source: null };
+    }),
+
+  // RPC URL 조회
+  getRpcUrl: customAdminProcedure
+    .query(async () => {
+      const db = await getDb();
+      if (!db) return { url: process.env.POLYGON_RPC_URL || "", source: "env" };
+
+      const [dbRpc] = await db.select().from(systemSettings).where(eq(systemSettings.key, "polygon_rpc_url"));
+      if (dbRpc?.value) {
+        return { url: dbRpc.value, source: "database" };
+      }
+      return { url: process.env.POLYGON_RPC_URL || "", source: "env" };
+    }),
+
+  // 프라이빗 키 삭제
+  deletePrivateKey: customAdminProcedure
+    .mutation(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB not available");
+
+      await db.delete(systemSettings).where(eq(systemSettings.key, "encrypted_payout_private_key"));
+      setPrivateKeyFromDb("", "");
+
+      await db.insert(auditLogs).values({
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
+        action: "DELETE_PAYOUT_PRIVATE_KEY",
+        targetType: "system_settings",
+        description: "Payout private key removed from database",
+      });
+
+      return { success: true };
+    }),
+});
+
 // ─── Revenue Forecast API (수익 예측) ────────────────────────────────────
 const forecastRouter = router({
   getRevenueForecast: customAdminProcedure
@@ -1669,6 +1783,7 @@ export const appRouter = router({
   wallet: walletRouter,
   refund: refundRouter,
   forecast: forecastRouter,
+  secureConfig: secureConfigRouter,
 });
 
 export type AppRouter = typeof appRouter;

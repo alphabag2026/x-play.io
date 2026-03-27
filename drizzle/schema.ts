@@ -309,3 +309,23 @@ export const refundRequests = mysqlTable("refund_requests", {
 
 export type RefundRequest = typeof refundRequests.$inferSelect;
 export type InsertRefundRequest = typeof refundRequests.$inferInsert;
+
+// ─── Notification Preferences (알림 설정) ────────────────────────────────────
+export const notificationPreferences = mysqlTable("notification_preferences", {
+  id: int("id").autoincrement().primaryKey(),
+  userUid: varchar("userUid", { length: 20 }).notNull().unique(),
+  telegramEnabled: boolean("telegramEnabled").default(true).notNull(),
+  inAppEnabled: boolean("inAppEnabled").default(true).notNull(),
+  emailEnabled: boolean("emailEnabled").default(false).notNull(),
+  // 알림 유형별 세부 설정
+  notifyEarnings: boolean("notifyEarnings").default(true).notNull(),
+  notifyExpiry: boolean("notifyExpiry").default(true).notNull(),
+  notifyPayment: boolean("notifyPayment").default(true).notNull(),
+  notifyLevelUp: boolean("notifyLevelUp").default(true).notNull(),
+  notifySystem: boolean("notifySystem").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type NotificationPreference = typeof notificationPreferences.$inferSelect;
+export type InsertNotificationPreference = typeof notificationPreferences.$inferInsert;

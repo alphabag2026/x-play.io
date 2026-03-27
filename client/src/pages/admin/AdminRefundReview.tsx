@@ -112,7 +112,7 @@ export default function AdminRefundReview() {
           <AlertTriangle className="w-5 h-5 text-yellow-400 flex-shrink-0" />
           <div>
             <p className="text-sm text-yellow-300 font-medium">자동 송금 미설정</p>
-            <p className="text-xs text-[oklch(0.5_0.02_50)]">POLYGON_RPC_URL과 PAYOUT_PRIVATE_KEY 환경 변수를 설정하면 환급 승인 시 자동으로 USDT가 전송됩니다.</p>
+            <p className="text-xs text-[oklch(0.5_0.02_50)]">Security 페이지에서 Payout Private Key를 AES-256 암호화하여 등록하면 환급 승인 시 자동으로 USDT가 전송됩니다.</p>
           </div>
         </div>
       )}
