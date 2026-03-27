@@ -26,12 +26,30 @@ export interface LiveUser {
   createdAt: Date;
 }
 
+export interface RewardNotification {
+  amount: string;
+  type: string;
+  orderId: string;
+  userUid: string;
+  timestamp: Date;
+}
+
+export interface CronJobNotification {
+  processedOrders: number;
+  totalDistributed: string;
+  referralBonuses: number;
+  timestamp: Date;
+}
+
 interface UseRealtimeOptions {
   isAdmin?: boolean;
+  userUid?: string;
   onNewOrder?: (order: LiveOrder) => void;
   onOrderUpdate?: (data: { orderId: string; status: string }) => void;
   onNewUser?: (user: LiveUser) => void;
   onRedemptionRequest?: (data: { id: number; userUid: string; amount: string }) => void;
+  onRewardDistributed?: (reward: RewardNotification) => void;
+  onCronJobComplete?: (result: CronJobNotification) => void;
 }
 
 export function useRealtime(options: UseRealtimeOptions = {}) {
@@ -51,6 +69,9 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
       setConnected(true);
       if (options.isAdmin) {
         socket.emit("join:admin");
+      }
+      if (options.userUid) {
+        socket.emit("join:user", options.userUid);
       }
     });
 
@@ -74,11 +95,17 @@ export function useRealtime(options: UseRealtimeOptions = {}) {
     if (options.onRedemptionRequest) {
       socket.on("redemption:new", options.onRedemptionRequest);
     }
+    if (options.onRewardDistributed) {
+      socket.on("reward:distributed", options.onRewardDistributed);
+    }
+    if (options.onCronJobComplete) {
+      socket.on("cronjob:complete", options.onCronJobComplete);
+    }
 
     return () => {
       socket.disconnect();
     };
-  }, [options.isAdmin]);
+  }, [options.isAdmin, options.userUid]);
 
   return { connected, liveStats, socket: socketRef.current };
 }

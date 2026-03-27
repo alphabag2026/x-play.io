@@ -26,8 +26,13 @@ function UserDetailModal({ uid, onClose }: { uid: string; onClose: () => void })
     onSuccess: () => { toast.success("원금회수 상태 변경 완료"); utils.botUsers.getDetail.invalidate({ uid }); utils.botUsers.list.invalidate(); },
     onError: (e) => toast.error(e.message),
   });
+  const setThresholdMutation = trpc.botUsers.setThreshold.useMutation({
+    onSuccess: () => { toast.success("임계값 변경 완료"); utils.botUsers.getDetail.invalidate({ uid }); utils.botUsers.list.invalidate(); },
+    onError: (e) => toast.error(e.message),
+  });
 
   const [tagInput, setTagInput] = useState("");
+  const [thresholdInput, setThresholdInput] = useState("");
 
   if (isLoading) {
     return (
@@ -135,6 +140,30 @@ function UserDetailModal({ uid, onClose }: { uid: string; onClose: () => void })
             </div>
           </div>
 
+          {/* Threshold Control */}
+          <div className="bg-[oklch(0.16_0.028_260)] rounded-xl p-4 border border-[oklch(0.22_0.035_260)]">
+            <h3 className="text-xs font-semibold text-[oklch(0.5_0.02_260)] mb-2 uppercase tracking-wider">발급 임계값</h3>
+            <div className="flex gap-1">
+              <Input
+                value={thresholdInput || user.threshold || "5"}
+                onChange={e => setThresholdInput(e.target.value)}
+                placeholder="임계값 (USDT)"
+                type="number"
+                step="0.01"
+                min="0"
+                className="h-8 text-xs bg-[oklch(0.18_0.03_260)] border-[oklch(0.25_0.04_260)] text-white"
+              />
+              <Button size="sm" className="h-8 px-2 bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] border-0"
+                onClick={() => setThresholdMutation.mutate({ uid, threshold: thresholdInput || user.threshold || "5" })}>
+                <DollarSign className="w-3 h-3" />
+              </Button>
+            </div>
+            <p className="text-[10px] text-[oklch(0.45_0.02_260)] mt-1">현재: {user.threshold || "5"} USDT 이상 시 발급</p>
+          </div>
+        </div>
+
+        {/* Second Row Controls */}
+        <div className="grid grid-cols-2 gap-3">
           {/* Principal Return */}
           <div className="bg-[oklch(0.16_0.028_260)] rounded-xl p-4 border border-[oklch(0.22_0.035_260)]">
             <h3 className="text-xs font-semibold text-[oklch(0.5_0.02_260)] mb-2 uppercase tracking-wider">원금회수</h3>
@@ -147,6 +176,22 @@ function UserDetailModal({ uid, onClose }: { uid: string; onClose: () => void })
                 onClick={() => setReturnedMutation.mutate({ uid, isReturned: !user.isReturned })}>
                 <RotateCcw className="w-3 h-3 mr-1" />
                 {user.isReturned ? "취소" : "회수 처리"}
+              </Button>
+            </div>
+          </div>
+
+          {/* Pause Reward */}
+          <div className="bg-[oklch(0.16_0.028_260)] rounded-xl p-4 border border-[oklch(0.22_0.035_260)]">
+            <h3 className="text-xs font-semibold text-[oklch(0.5_0.02_260)] mb-2 uppercase tracking-wider">발급 일시중지</h3>
+            <div className="flex items-center gap-2">
+              <Badge className={user.isPausedReward ? "bg-red-500/20 text-red-400 border-red-500/30 text-xs" : "bg-green-500/20 text-green-400 border-green-500/30 text-xs"}>
+                {user.isPausedReward ? "중지됨" : "활성"}
+              </Badge>
+              <Button size="sm" variant="outline"
+                className={`h-8 px-2 text-xs ${user.isPausedReward ? "border-green-500/30 text-green-400 hover:bg-green-500/10" : "border-red-500/30 text-red-400 hover:bg-red-500/10"}`}
+                onClick={() => toast.info("발급 일시중지 토글 기능 준비 중")}>
+                {user.isPausedReward ? <Play className="w-3 h-3 mr-1" /> : <Pause className="w-3 h-3 mr-1" />}
+                {user.isPausedReward ? "재개" : "중지"}
               </Button>
             </div>
           </div>

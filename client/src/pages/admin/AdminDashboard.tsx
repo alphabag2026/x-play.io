@@ -68,14 +68,22 @@ const tooltipStyle = {
   }
 };
 
+const PERIOD_OPTIONS = [
+  { label: "7일", value: 7 },
+  { label: "30일", value: 30 },
+  { label: "90일", value: 90 },
+] as const;
+
 export default function AdminDashboard() {
   const { t } = useI18n();
+  const [chartPeriod, setChartPeriod] = useState(7);
   const { data: stats, isLoading } = trpc.admin.getDashboardStats.useQuery(undefined, {
     refetchInterval: 30000,
   });
-  const { data: chartData, isLoading: chartLoading } = trpc.admin.getChartData.useQuery(undefined, {
-    refetchInterval: 60000,
-  });
+  const { data: chartData, isLoading: chartLoading } = trpc.admin.getChartData.useQuery(
+    { days: chartPeriod },
+    { refetchInterval: 60000 }
+  );
 
   const [liveFeed, setLiveFeed] = useState<Array<{ type: "order" | "user" | "redemption"; message: string; time: string }>>([]);
 
@@ -188,6 +196,24 @@ export default function AdminDashboard() {
         />
       </div>
 
+      {/* Period Filter */}
+      <div className="flex items-center gap-2 justify-end">
+        <span className="text-xs text-[oklch(0.5_0.02_260)] mr-1">기간:</span>
+        {PERIOD_OPTIONS.map(opt => (
+          <button
+            key={opt.value}
+            onClick={() => setChartPeriod(opt.value)}
+            className={`px-3 py-1.5 text-xs rounded-lg font-medium transition-all ${
+              chartPeriod === opt.value
+                ? "bg-[oklch(0.55_0.22_25)] text-white shadow-[0_0_8px_oklch(0.55_0.22_25/0.3)]"
+                : "bg-[oklch(0.15_0.02_260)] text-[oklch(0.55_0.02_260)] border border-[oklch(0.22_0.035_260)] hover:border-[oklch(0.35_0.1_25/0.5)]"
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
       {/* Charts Row 1: User Growth + Volume */}
       <div className="grid lg:grid-cols-2 gap-6">
         {/* User Growth Chart - Real Data */}
@@ -196,7 +222,7 @@ export default function AdminDashboard() {
             <div>
               <h3 className="text-sm font-display font-semibold text-white">{t.dashboard.userGrowth}</h3>
               <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">
-                {t.dashboard.last7days}
+                지난 {chartPeriod}일
                 {chartLoading && <span className="ml-2 text-[oklch(0.45_0.02_260)]">Loading...</span>}
               </p>
             </div>
@@ -231,7 +257,7 @@ export default function AdminDashboard() {
             <div>
               <h3 className="text-sm font-display font-semibold text-white">{t.dashboard.tradingVolume}</h3>
               <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">
-                {t.dashboard.last7daysUSDT}
+                지난 {chartPeriod}일 USDT
                 {chartLoading && <span className="ml-2 text-[oklch(0.45_0.02_260)]">Loading...</span>}
               </p>
             </div>

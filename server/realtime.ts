@@ -24,6 +24,12 @@ export function initSocketIO(httpServer: HTTPServer): SocketIOServer {
       console.log(`[Socket.io] Admin joined: ${socket.id}`);
     });
 
+    // Join user-specific room for personal notifications
+    socket.on("join:user", (userUid: string) => {
+      socket.join(`user:${userUid}`);
+      console.log(`[Socket.io] User ${userUid} joined: ${socket.id}`);
+    });
+
     socket.on("disconnect", () => {
       console.log(`[Socket.io] Client disconnected: ${socket.id}`);
     });
@@ -111,6 +117,32 @@ async function fetchLiveStats() {
   } catch (err) {
     return null;
   }
+}
+
+// ─── User Reward Notification ────────────────────────────────────────────────
+export function broadcastRewardDistributed(userUid: string, reward: {
+  amount: string;
+  type: string;
+  orderId: string;
+}): void {
+  if (!io) return;
+  io.to(`user:${userUid}`).emit("reward:distributed", {
+    ...reward,
+    userUid,
+    timestamp: new Date(),
+  });
+}
+
+export function broadcastCronJobComplete(result: {
+  processedOrders: number;
+  totalDistributed: string;
+  referralBonuses: number;
+}): void {
+  if (!io) return;
+  io.to("admin").emit("cronjob:complete", {
+    ...result,
+    timestamp: new Date(),
+  });
 }
 
 function startStatsBroadcast(): void {

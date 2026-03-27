@@ -5,6 +5,8 @@
 import { getDb } from "./db";
 import { exchangeOrders, rewardDistributions, botUsers, botProducts } from "../drizzle/schema";
 import { eq, and, sql, isNotNull } from "drizzle-orm";
+import { notifyRewardDistributed } from "./telegram";
+import { broadcastRewardDistributed, broadcastCronJobComplete } from "./realtime";
 
 // 추천인 보너스 비율 (레벨별)
 const REFERRAL_BONUS_RATES: Record<number, number> = {
@@ -150,6 +152,29 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
         totalDistributed += dailyEarning;
         processedOrders++;
 
+        // 실시간 인앱 알림 발송
+        broadcastRewardDistributed(order.userUid, {
+          amount: dailyEarning.toFixed(8),
+          type: "daily",
+          orderId: order.orderId,
+        });
+
+        // 텔레그램 알림 발송 (telegramChatId가 있는 경우)
+        const [userForTg] = await db
+          .select({ telegramChatId: botUsers.telegramChatId })
+          .from(botUsers)
+          .where(eq(botUsers.uid, order.userUid));
+        if (userForTg?.telegramChatId) {
+          notifyRewardDistributed(
+            userForTg.telegramChatId,
+            {
+              amount: dailyEarning.toFixed(8),
+              currency: "USDT",
+              type: "daily",
+            }
+          ).catch(() => {}); // fire and forget
+        }
+
         // 6. 추천인 보너스 계산
         if (user.referrerUid) {
           try {
@@ -200,6 +225,14 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
 
     lastCronResult = result;
     console.log(`[CronJob] Daily ROI distribution completed: ${processedOrders} orders, $${totalDistributed.toFixed(4)} distributed, ${referralBonuses} referral bonuses`);
+
+    // 관리자에게 크론잡 완료 알림
+    broadcastCronJobComplete({
+      processedOrders,
+      totalDistributed: totalDistributed.toFixed(8),
+      referralBonuses,
+    });
+
     return result;
   } catch (err: any) {
     const result: CronJobResult = {

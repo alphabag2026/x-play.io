@@ -321,11 +321,14 @@ const adminRouter = router({
     };
   }),
 
-  getChartData: customAdminProcedure.query(async () => {
+  getChartData: customAdminProcedure
+    .input(z.object({ days: z.number().min(1).max(90).default(7) }).optional())
+    .query(async ({ input }) => {
     const db = await getDb();
     if (!db) return [];
+    const days = input?.days ?? 7;
     const result = [];
-    for (let i = 6; i >= 0; i--) {
+    for (let i = days - 1; i >= 0; i--) {
       const date = new Date();
       date.setDate(date.getDate() - i);
       const startOfDay = new Date(date);
@@ -719,6 +722,24 @@ const botUsersRouter = router({
         targetId: input.uid,
         description: `Set user ${input.uid} isReturned to ${input.isReturned}`,
         newValue: { isReturned: input.isReturned },
+      });
+      return { success: true };
+    }),
+
+  setThreshold: customAdminProcedure
+    .input(z.object({ uid: z.string(), threshold: z.string() }))
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      await db.update(botUsers).set({ threshold: input.threshold }).where(eq(botUsers.uid, input.uid));
+      await db.insert(auditLogs).values({
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
+        action: "SET_USER_THRESHOLD",
+        targetType: "bot_user",
+        targetId: input.uid,
+        description: `Set user ${input.uid} threshold to ${input.threshold}`,
+        newValue: { threshold: input.threshold },
       });
       return { success: true };
     }),

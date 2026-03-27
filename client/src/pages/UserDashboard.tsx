@@ -10,6 +10,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
 import { useLocation } from "wouter";
+import { useRealtime } from "@/hooks/useRealtime";
 import {
   Copy, Share2, Users, Gift, Bot, TrendingUp, Wallet, History,
   ChevronRight, ChevronDown, ChevronUp, ArrowLeft, Zap, Cpu, Flame, CheckCircle, X,
@@ -74,6 +75,19 @@ export default function UserDashboard() {
     enabled: !!walletToken && activePanel === "my-earnings",
     retry: false,
   });
+  // 실시간 수익 알림
+  useRealtime({
+    userUid: profile?.uid,
+    onRewardDistributed: (reward) => {
+      toast.success(`💰 수익 발급! +$${parseFloat(reward.amount).toFixed(4)} (${reward.type})`, {
+        duration: 8000,
+        description: `주문: ${reward.orderId}`,
+      });
+      refetchEarnings();
+      refetchProfile();
+    },
+  });
+
   const { data: communityTree } = trpc.wallet.getCommunityTree.useQuery(undefined, {
     enabled: !!walletToken && activePanel === "community",
     retry: false,

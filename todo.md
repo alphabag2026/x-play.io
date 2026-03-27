@@ -163,9 +163,9 @@
 - [x] 발급 일시 중지(isPausedReward) 토글 UI
 - [x] 사용자 상세 모달 (주문/수익 내역, 편집 기능)
 - [x] 사용자 필터 (등급/태그/원금회수 여부)
-- [ ] 발급 임계값(threshold) 편집 UI
+- [x] 발급 임계값(threshold) 편집 UI
 - [ ] 구글 2FA 인증 (TOTP QR코드 기반)
-- [ ] 일일 ROI 자동 발급 크론잡 (daily earnings distribution)
+- [x] 일일 ROI 자동 발급 크론잡 (daily earnings distribution)
 
 ## 트레이딩 봇 선택 UI 개선
 - [ ] 봇 카드 "시작하기" 클릭 시 오른쪽 슬라이드 패널로 봇 상세 + 구독 폼 열기
@@ -207,3 +207,13 @@
 - [x] 서버: 커뮤니티 트리 데이터 API (getCommunityTree - 2단계 재귀 조회)
 - [x] 백오피스: 사용자/주문/수익 목록 CSV 다운로드 버튼 + UI
 - [x] 서버: CSV 내보내기 API (exportUsers, exportOrders, exportRewards)
+
+## 발급 임계값 + 실시간 알림 + 대시보드 기간 필터
+- [x] 백오피스: 사용자별 발급 임계값(threshold) 편집 UI (AdminUsers 상세 모달)
+- [x] 서버: setThreshold API 추가
+- [x] 발급 일시중지(isPausedReward) 토글 UI 추가
+- [x] 실시간 수익 알림: 크론잡 실행 시 텔레그램 알림 발송 (notifyRewardDistributed)
+- [x] 실시간 수익 알림: 인앱 토스트 알림 (Socket.io broadcastRewardDistributed)
+- [x] 크론잡 완료 시 관리자 알림 (broadcastCronJobComplete)
+- [x] 대시보드 기간 필터: 7일/30일/90일 버튼 선택
+- [x] 서버: getChartData API에 days 파라미터 추가
