@@ -90,6 +90,7 @@ function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () =
         { label: t.nav.exchangeOrders, icon: <ArrowLeftRight className="w-4 h-4" />, href: "/admin/exchange-orders" },
         { label: t.nav.arbitrageOrders, icon: <Activity className="w-4 h-4" />, href: "/admin/arbitrage-orders" },
         { label: t.nav.redemptionReview, icon: <RefreshCw className="w-4 h-4" />, href: "/admin/redemption-review" },
+        { label: t.nav.paymentApproval, icon: <ShoppingCart className="w-4 h-4" />, href: "/admin/payment-approval" },
       ],
     },
     {
@@ -239,6 +240,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { label: t.nav.exchangeOrders, href: "/admin/exchange-orders" },
     { label: t.nav.arbitrageOrders, href: "/admin/arbitrage-orders" },
     { label: t.nav.redemptionReview, href: "/admin/redemption-review" },
+    { label: t.nav.paymentApproval, href: "/admin/payment-approval" },
     { label: t.nav.botProducts, href: "/admin/bot-products" },
     { label: t.nav.dailyReports, href: "/admin/daily-reports" },
     { label: t.nav.auditLogs, href: "/admin/audit-logs" },

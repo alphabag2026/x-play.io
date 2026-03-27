@@ -23,6 +23,7 @@ import AdminExchangeConfig from "./pages/admin/AdminExchangeConfig";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminLogin from "./pages/admin/AdminLogin";
 import AdminSecurity from "./pages/admin/AdminSecurity";
+import AdminPaymentApproval from "./pages/admin/AdminPaymentApproval";
 import UserDashboard from "./pages/UserDashboard";
 
 // Wrap each admin page with AdminLayout
@@ -50,6 +51,7 @@ const AdminAuditLogsPage = withAdminLayout(AdminAuditLogs);
 const AdminExchangeConfigPage = withAdminLayout(AdminExchangeConfig);
 const AdminSettingsPage = withAdminLayout(AdminSettings);
 const AdminSecurityPage = withAdminLayout(AdminSecurity);
+const AdminPaymentApprovalPage = withAdminLayout(AdminPaymentApproval);
 
 function AppRoutes() {
   return (
@@ -70,6 +72,7 @@ function AppRoutes() {
       <Route path="/admin/arbitrage-orders" component={AdminArbitrageOrdersPage} />
       <Route path="/admin/bot-products" component={AdminBotProductsPage} />
       <Route path="/admin/redemption-review" component={AdminRedemptionReviewPage} />
+      <Route path="/admin/payment-approval" component={AdminPaymentApprovalPage} />
       <Route path="/admin/daily-reports" component={AdminDailyReportsPage} />
       <Route path="/admin/contract-addresses" component={AdminContractAddressesPage} />
       <Route path="/admin/arbitrage-addresses" component={AdminArbitrageAddressesPage} />

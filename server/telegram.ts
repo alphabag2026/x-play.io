@@ -203,3 +203,56 @@ export async function handleBotCommand(chatId: string, command: string): Promise
       });
   }
 }
+
+// ─── Payment Notification Templates ───────────────────────────────────────────────────────────────────
+
+export async function notifyPaymentApproved(chatId: string, data: {
+  orderId: string;
+  amount: string;
+  product: string;
+  cycleDays: number;
+}): Promise<void> {
+  await sendMessage({
+    chatId,
+    text: `✅ <b>결제 승인 완료!</b>\n\n` +
+      `📋 주문: <code>${data.orderId}</code>\n` +
+      `💰 금액: <b>${data.amount} USDT</b>\n` +
+      `🤖 상품: ${data.product}\n` +
+      `📅 사이클: ${data.cycleDays}일\n\n` +
+      `🚀 봇이 활성화되었습니다! 대시보드에서 실시간 수익을 확인하세요.`,
+  });
+}
+
+export async function notifyPaymentRejected(chatId: string, data: {
+  orderId: string;
+  amount: string;
+  reason?: string;
+}): Promise<void> {
+  await sendMessage({
+    chatId,
+    text: `❌ <b>결제 거절</b>\n\n` +
+      `📋 주문: <code>${data.orderId}</code>\n` +
+      `💰 금액: ${data.amount} USDT\n` +
+      `${data.reason ? `📝 사유: ${data.reason}\n` : ""}` +
+      `\n문의사항은 고객센터로 연락해 주세요.`,
+  });
+}
+
+export async function notifyAdminNewPayment(adminChatId: string, data: {
+  orderId: string;
+  userUid: string;
+  amount: string;
+  product: string;
+  txHash?: string;
+}): Promise<void> {
+  await sendMessage({
+    chatId: adminChatId,
+    text: `💳 <b>새 결제 대기</b>\n\n` +
+      `📋 주문: <code>${data.orderId}</code>\n` +
+      `👤 사용자: <code>${data.userUid}</code>\n` +
+      `💰 금액: <b>${data.amount} USDT</b>\n` +
+      `🤖 상품: ${data.product}\n` +
+      `${data.txHash ? `🔗 TX: <code>${data.txHash.slice(0, 12)}...${data.txHash.slice(-8)}</code>` : "⚠️ TX Hash 미제출"}\n\n` +
+      `⚡ 관리자 패널에서 확인해 주세요.`,
+  });
+}

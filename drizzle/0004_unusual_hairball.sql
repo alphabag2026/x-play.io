@@ -1,0 +1,1 @@
+ALTER TABLE `bot_users` ADD `telegramChatId` varchar(50);

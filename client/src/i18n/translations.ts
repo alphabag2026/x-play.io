@@ -78,6 +78,7 @@ export interface Translations {
     exchangeOrders: string;
     arbitrageOrders: string;
     redemptionReview: string;
+    paymentApproval: string;
     products: string;
     botProducts: string;
     reports: string;
@@ -353,7 +354,7 @@ const en: Translations = {
     overview: "Overview", dashboard: "Dashboard", userManagement: "User Management",
     userList: "User List", userTree: "User Tree", financial: "Financial",
     exchangeOrders: "Exchange Orders", arbitrageOrders: "Arbitrage Orders",
-    redemptionReview: "Redemption Review", products: "Products", botProducts: "Bot Products",
+    redemptionReview: "Redemption Review", paymentApproval: "Payment Approval", products: "Products", botProducts: "Bot Products",
     reports: "Reports", dailyReports: "Daily Reports", auditLogs: "Audit Logs",
     system: "System", contractAddresses: "Contract Addresses", arbitrageAddresses: "Arbitrage Addresses",
     exchangeConfig: "Exchange Config", settings: "Settings", security: "Security & 2FA", logout: "Logout",
@@ -484,7 +485,7 @@ const ko: Translations = {
     overview: "개요", dashboard: "대시보드", userManagement: "사용자 관리",
     userList: "사용자 목록", userTree: "사용자 트리", financial: "재무",
     exchangeOrders: "환전 주문", arbitrageOrders: "차익거래 주문",
-    redemptionReview: "환매 심사", products: "제품", botProducts: "봇 제품",
+    redemptionReview: "환매 심사", paymentApproval: "결제 승인", products: "제품", botProducts: "봇 제품",
     reports: "보고서", dailyReports: "일일 보고서", auditLogs: "감사 로그",
     system: "시스템", contractAddresses: "계약 주소", arbitrageAddresses: "차익거래 주소",
     exchangeConfig: "환전 설정", settings: "시스템 설정", security: "보안 & 2FA", logout: "로그아웃",
@@ -615,7 +616,7 @@ const zh: Translations = {
     overview: "概览", dashboard: "仪表盘", userManagement: "用户管理",
     userList: "用户列表", userTree: "用户树", financial: "财务",
     exchangeOrders: "兑换订单", arbitrageOrders: "套利订单",
-    redemptionReview: "赎回审核", products: "产品", botProducts: "机器人产品",
+    redemptionReview: "赎回审核", paymentApproval: "支付审批", products: "产品", botProducts: "机器人产品",
     reports: "报告", dailyReports: "每日报告", auditLogs: "审计日志",
     system: "系统", contractAddresses: "合约地址", arbitrageAddresses: "套利地址",
     exchangeConfig: "兑换配置", settings: "系统设置", security: "安全 & 2FA", logout: "退出登录",
@@ -746,7 +747,7 @@ const ja: Translations = {
     overview: "概要", dashboard: "ダッシュボード", userManagement: "ユーザー管理",
     userList: "ユーザー一覧", userTree: "ユーザーツリー", financial: "財務",
     exchangeOrders: "両替注文", arbitrageOrders: "アービトラージ注文",
-    redemptionReview: "償還審査", products: "製品", botProducts: "ボット製品",
+    redemptionReview: "償還審査", paymentApproval: "決済承認", products: "製品", botProducts: "ボット製品",
     reports: "レポート", dailyReports: "日次レポート", auditLogs: "監査ログ",
     system: "システム", contractAddresses: "コントラクトアドレス", arbitrageAddresses: "アービトラージアドレス",
     exchangeConfig: "両替設定", settings: "システム設定", security: "セキュリティ & 2FA", logout: "ログアウト",

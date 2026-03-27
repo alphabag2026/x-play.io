@@ -14,7 +14,7 @@ import { nanoid } from "nanoid";
 import { hashPassword, verifyPassword, generateTotpSecret, generateQRCode, verifyTotp } from "./totp";
 import { broadcastNewOrder, broadcastNewUser, broadcastRedemptionRequest, broadcastOrderUpdate } from "./realtime";
 import { walletRouter } from "./routers/wallet";
-import { notifyAdminNewUser, notifyAdminRedemptionRequest, notifyAdminLargeOrder, notifyRedemptionStatus, isTelegramConfigured, sendMessage } from "./telegram";
+import { notifyAdminNewUser, notifyAdminRedemptionRequest, notifyAdminLargeOrder, notifyRedemptionStatus, isTelegramConfigured, sendMessage, notifyPaymentApproved, notifyPaymentRejected, notifyAdminNewPayment } from "./telegram";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function maskAddress(addr: string): string {
@@ -408,6 +408,21 @@ const adminRouter = router({
         .set({ status: "active", startedAt, expiresAt })
         .where(eq(exchangeOrders.orderId, input.orderId));
 
+      // Send telegram notification to user
+      if (isTelegramConfigured()) {
+        try {
+          const user = await db.select().from(botUsers).where(eq(botUsers.uid, o.userUid)).limit(1);
+          if (user.length > 0 && user[0].telegramChatId) {
+            await notifyPaymentApproved(user[0].telegramChatId, {
+              orderId: input.orderId,
+              amount: String(o.amount),
+              product: product.length > 0 ? (product[0].nameKo || product[0].name) : "Bot",
+              cycleDays,
+            });
+          }
+        } catch (e) { console.error("[Telegram] notify error:", e); }
+      }
+
       return { success: true, message: "Payment approved, bot activated" };
     }),
 
@@ -419,9 +434,31 @@ const adminRouter = router({
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
+      const order = await db.select().from(exchangeOrders)
+        .where(and(eq(exchangeOrders.orderId, input.orderId), eq(exchangeOrders.status, "pending")))
+        .limit(1);
+
+      if (order.length === 0) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Pending order not found" });
+      }
+
       await db.update(exchangeOrders)
         .set({ status: "cancelled" })
-        .where(and(eq(exchangeOrders.orderId, input.orderId), eq(exchangeOrders.status, "pending")));
+        .where(eq(exchangeOrders.orderId, input.orderId));
+
+      // Send telegram notification to user
+      if (isTelegramConfigured()) {
+        try {
+          const user = await db.select().from(botUsers).where(eq(botUsers.uid, order[0].userUid)).limit(1);
+          if (user.length > 0 && user[0].telegramChatId) {
+            await notifyPaymentRejected(user[0].telegramChatId, {
+              orderId: input.orderId,
+              amount: String(order[0].amount),
+              reason: input.reason,
+            });
+          }
+        } catch (e) { console.error("[Telegram] notify error:", e); }
+      }
 
       return { success: true, message: "Payment rejected" };
     }),

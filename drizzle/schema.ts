@@ -54,6 +54,7 @@ export const botUsers = mysqlTable("bot_users", {
   userType: mysqlEnum("userType", ["normal", "internal"]).default("normal").notNull(),
   walletNonce: varchar("walletNonce", { length: 100 }),
   nickname: varchar("nickname", { length: 100 }),
+  telegramChatId: varchar("telegramChatId", { length: 50 }),
   lastLoginAt: timestamp("lastLoginAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

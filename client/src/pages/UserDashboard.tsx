@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
 import { useLocation } from "wouter";
@@ -470,6 +471,20 @@ export default function UserDashboard() {
                     <Shield className="w-4 h-4 text-green-400" />
                     <span className="text-white text-sm font-medium">입금 주소 ({paymentInfo?.network || "TRC-20"})</span>
                   </div>
+                  {paymentInfo?.depositAddress && (
+                    <div className="flex justify-center my-4">
+                      <div className="bg-white p-3 rounded-xl">
+                        <QRCodeSVG
+                          value={paymentInfo.depositAddress}
+                          size={160}
+                          level="H"
+                          includeMargin={false}
+                          bgColor="#ffffff"
+                          fgColor="#000000"
+                        />
+                      </div>
+                    </div>
+                  )}
                   <div className="bg-[#08061280] rounded-lg px-3 py-3 mb-3">
                     <p className="text-yellow-400 font-mono text-xs break-all select-all">
                       {paymentInfo?.depositAddress || "입금 주소가 설정되지 않았습니다. 관리자에게 문의하세요."}
