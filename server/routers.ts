@@ -486,9 +486,66 @@ const adminRouter = router({
       }
       return { success: true };
     }),
-});
 
-// ─── Bot Users Router (custom admin token auth) ───────────────────────────────
+  // ─── Cron Job Management ───
+  getCronStatus: customAdminProcedure.query(async () => {
+    const { getLastCronResult, isCronRunning } = await import("./cronjob");
+    return {
+      running: isCronRunning(),
+      lastResult: getLastCronResult(),
+    };
+  }),
+
+  runCronManually: customAdminProcedure.mutation(async () => {
+    const { runDailyRoiDistribution } = await import("./cronjob");
+    const result = await runDailyRoiDistribution();
+    return result;
+  }),
+
+  // ─── CSV Export ───
+  exportUsers: customAdminProcedure.query(async () => {
+    const db = await getDb();
+    if (!db) return { csv: "" };
+    const rows = await db.select().from(botUsers).orderBy(desc(botUsers.createdAt));
+    const headers = ["uid","walletAddress","referrerUid","inviteCode","level","tag","isReturned","pendingAmount","threshold","receiveAddress","isPausedReward","isActive","nickname","createdAt"];
+    const csvRows = rows.map(r => headers.map(h => {
+      const val = (r as any)[h];
+      if (val instanceof Date) return val.toISOString();
+      if (val === null || val === undefined) return "";
+      return String(val).replace(/,/g, " ");
+    }).join(","));
+    return { csv: [headers.join(","), ...csvRows].join("\n") };
+  }),
+
+  exportOrders: customAdminProcedure.query(async () => {
+    const db = await getDb();
+    if (!db) return { csv: "" };
+    const rows = await db.select().from(exchangeOrders).orderBy(desc(exchangeOrders.createdAt));
+    const headers = ["orderId","userUid","amount","currency","status","dailyRoi","totalEarned","txHash","createdAt"];
+    const csvRows = rows.map(r => headers.map(h => {
+      const val = (r as any)[h];
+      if (val instanceof Date) return val.toISOString();
+      if (val === null || val === undefined) return "";
+      return String(val).replace(/,/g, " ");
+    }).join(","));
+    return { csv: [headers.join(","), ...csvRows].join("\n") };
+  }),
+
+  exportRewards: customAdminProcedure.query(async () => {
+    const db = await getDb();
+    if (!db) return { csv: "" };
+    const rows = await db.select().from(rewardDistributions).orderBy(desc(rewardDistributions.createdAt));
+    const headers = ["id","userUid","orderId","amount","type","status","distributedAt","createdAt"];
+    const csvRows = rows.map(r => headers.map(h => {
+      const val = (r as any)[h];
+      if (val instanceof Date) return val.toISOString();
+      if (val === null || val === undefined) return "";
+      return String(val).replace(/,/g, " ");
+    }).join(","));
+    return { csv: [headers.join(","), ...csvRows].join("\n") };
+  }),
+});
+// ─── Bot Users Router (custom admin token auth) ─────────────────────────────────────────
 const botUsersRouter = router({
   list: customAdminProcedure
     .input(z.object({

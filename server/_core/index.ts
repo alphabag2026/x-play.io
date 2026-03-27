@@ -9,6 +9,7 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { initSocketIO } from "../realtime";
 import { initTelegramBot } from "../telegram";
+import { startCronScheduler } from "../cronjob";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -43,6 +44,9 @@ async function startServer() {
   if (telegramToken) {
     initTelegramBot(telegramToken);
   }
+
+  // Start daily ROI distribution cron job
+  startCronScheduler();
 
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);

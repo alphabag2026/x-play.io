@@ -544,4 +544,80 @@ export const walletRouter = router({
         recent,
       };
     }),
+
+  // ─── Community Tree (2-level deep) ───
+  getCommunityTree: walletProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      // Level 1: direct referrals
+      const level1 = await db.select({
+        uid: botUsers.uid,
+        nickname: botUsers.nickname,
+        walletAddress: botUsers.walletAddress,
+        level: botUsers.level,
+        isActive: botUsers.isActive,
+        createdAt: botUsers.createdAt,
+      }).from(botUsers)
+        .where(eq(botUsers.referrerUid, ctx.walletUser.uid))
+        .orderBy(desc(botUsers.createdAt));
+
+      // Level 2: sub-referrals for each level 1 member
+      const tree = await Promise.all(level1.map(async (member) => {
+        const level2 = await db.select({
+          uid: botUsers.uid,
+          nickname: botUsers.nickname,
+          walletAddress: botUsers.walletAddress,
+          level: botUsers.level,
+          isActive: botUsers.isActive,
+          createdAt: botUsers.createdAt,
+        }).from(botUsers)
+          .where(eq(botUsers.referrerUid, member.uid))
+          .orderBy(desc(botUsers.createdAt));
+
+        // Get order volume for each member
+        const memberVolume = await db.select({ total: sum(exchangeOrders.amount) })
+          .from(exchangeOrders)
+          .where(eq(exchangeOrders.userUid, member.uid));
+
+        const children = await Promise.all(level2.map(async (sub) => {
+          const subVolume = await db.select({ total: sum(exchangeOrders.amount) })
+            .from(exchangeOrders)
+            .where(eq(exchangeOrders.userUid, sub.uid));
+          const subSubCount = await db.select({ count: count() })
+            .from(botUsers)
+            .where(eq(botUsers.referrerUid, sub.uid));
+          return {
+            ...sub,
+            walletAddress: sub.walletAddress.slice(0, 6) + "..." + sub.walletAddress.slice(-4),
+            totalVolume: subVolume[0]?.total ?? "0",
+            subCount: subSubCount[0]?.count ?? 0,
+            children: [] as any[],
+          };
+        }));
+
+        return {
+          ...member,
+          walletAddress: member.walletAddress.slice(0, 6) + "..." + member.walletAddress.slice(-4),
+          totalVolume: memberVolume[0]?.total ?? "0",
+          subCount: level2.length,
+          children,
+        };
+      }));
+
+      // Summary stats
+      const totalLevel1 = level1.length;
+      const totalLevel2 = tree.reduce((acc, m) => acc + m.children.length, 0);
+      const totalTeam = totalLevel1 + totalLevel2;
+
+      return {
+        tree,
+        summary: {
+          totalLevel1,
+          totalLevel2,
+          totalTeam,
+        },
+      };
+    }),
 });

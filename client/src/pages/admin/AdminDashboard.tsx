@@ -1,6 +1,6 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
-import { Users, ShoppingCart, TrendingUp, DollarSign, Activity, Clock, BarChart3, ArrowUpRight, Wifi, WifiOff, Bell, PieChart } from "lucide-react";
+import { Users, ShoppingCart, TrendingUp, DollarSign, Activity, Clock, BarChart3, ArrowUpRight, Wifi, WifiOff, Bell, PieChart, Download, Play, Loader2 } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LineChart, Line, Legend } from "recharts";
 import { useRealtime, LiveOrder, LiveUser } from "@/hooks/useRealtime";
 import { toast } from "sonner";
@@ -322,6 +322,159 @@ export default function AdminDashboard() {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Data Export & Cron Management */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* CSV Export */}
+        <CsvExportSection />
+        {/* Cron Job Management */}
+        <CronJobSection />
+      </div>
+    </div>
+  );
+}
+
+function CsvExportSection() {
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const adminToken = localStorage.getItem("admin_token") || "";
+
+  const downloadCsv = async (type: "exportUsers" | "exportOrders" | "exportRewards", filename: string) => {
+    setDownloading(type);
+    try {
+      const res = await fetch(`/api/trpc/admin.${type}`, {
+        headers: { "x-admin-token": adminToken },
+      });
+      const json = await res.json();
+      const csv = json?.result?.data?.csv;
+      if (!csv) { toast.error("데이터가 없습니다."); return; }
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename; a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`${filename} 다운로드 완료`);
+    } catch (e) {
+      toast.error("다운로드 실패");
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  return (
+    <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5">
+      <h3 className="text-sm font-display font-semibold text-white mb-4 flex items-center gap-2">
+        <Download className="w-4 h-4" />데이터 내보내기 (CSV)
+      </h3>
+      <div className="space-y-2">
+        {[
+          { key: "exportUsers" as const, label: "사용자 목록", file: "bot_users.csv", color: "text-blue-400" },
+          { key: "exportOrders" as const, label: "주문 목록", file: "exchange_orders.csv", color: "text-green-400" },
+          { key: "exportRewards" as const, label: "수익 배분 내역", file: "reward_distributions.csv", color: "text-yellow-400" },
+        ].map(item => (
+          <button
+            key={item.key}
+            onClick={() => downloadCsv(item.key, item.file)}
+            disabled={downloading === item.key}
+            className="w-full flex items-center justify-between p-3 rounded-lg border border-gray-800/50 bg-[#0a0a14] hover:border-gray-700 transition-colors text-sm"
+          >
+            <span className={item.color}>{item.label}</span>
+            {downloading === item.key ? (
+              <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
+            ) : (
+              <Download className="w-4 h-4 text-gray-500" />
+            )}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CronJobSection() {
+  const [running, setRunning] = useState(false);
+  const [lastResult, setLastResult] = useState<any>(null);
+  const adminToken = localStorage.getItem("admin_token") || "";
+
+  useEffect(() => {
+    fetch(`/api/trpc/admin.getCronStatus`, { headers: { "x-admin-token": adminToken } })
+      .then(r => r.json())
+      .then(d => {
+        const data = d?.result?.data;
+        if (data) {
+          setRunning(data.running);
+          setLastResult(data.lastResult);
+        }
+      }).catch(() => {});
+  }, []);
+
+  const runManually = async () => {
+    setRunning(true);
+    try {
+      const res = await fetch(`/api/trpc/admin.runCronManually`, {
+        method: "POST",
+        headers: { "x-admin-token": adminToken, "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const json = await res.json();
+      const result = json?.result?.data;
+      setLastResult(result);
+      if (result?.success) {
+        toast.success(`ROI 배분 완료: ${result.processedOrders}건 처리, $${result.totalDistributed} 배분`);
+      } else {
+        toast.error(result?.errors?.join(", ") || "실행 실패");
+      }
+    } catch (e) {
+      toast.error("크론잡 실행 실패");
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5">
+      <h3 className="text-sm font-display font-semibold text-white mb-4 flex items-center gap-2">
+        <Clock className="w-4 h-4" />일일 ROI 크론잡
+      </h3>
+      <div className="space-y-3">
+        <div className="bg-[#0a0a14] rounded-lg p-3 border border-gray-800/50">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-gray-400 text-xs">스케줄</span>
+            <span className="text-white text-xs">매일 00:00 UTC</span>
+          </div>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-gray-400 text-xs">상태</span>
+            <span className={`text-xs ${running ? "text-yellow-400" : "text-green-400"}`}>
+              {running ? "실행 중..." : "대기"}
+            </span>
+          </div>
+          {lastResult && (
+            <>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-gray-400 text-xs">마지막 실행</span>
+                <span className="text-white text-xs">
+                  {lastResult.executedAt ? new Date(lastResult.executedAt).toLocaleString() : "-"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-gray-400 text-xs">처리 주문</span>
+                <span className="text-white text-xs">{lastResult.processedOrders ?? 0}건</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-400 text-xs">배분 금액</span>
+                <span className="text-green-400 text-xs">${lastResult.totalDistributed ?? "0"}</span>
+              </div>
+            </>
+          )}
+        </div>
+        <button
+          onClick={runManually}
+          disabled={running}
+          className="w-full flex items-center justify-center gap-2 p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 text-sm font-medium hover:bg-red-500/20 transition-colors disabled:opacity-50"
+        >
+          {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+          {running ? "실행 중..." : "수동 실행"}
+        </button>
       </div>
     </div>
   );

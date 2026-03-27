@@ -12,8 +12,8 @@ import { useI18n } from "@/i18n";
 import { useLocation } from "wouter";
 import {
   Copy, Share2, Users, Gift, Bot, TrendingUp, Wallet, History,
-  ChevronRight, ArrowLeft, Zap, Cpu, Flame, CheckCircle, X,
-  DollarSign, BarChart3, UserPlus, Shield, Settings, Clock
+  ChevronRight, ChevronDown, ChevronUp, ArrowLeft, Zap, Cpu, Flame, CheckCircle, X,
+  DollarSign, BarChart3, UserPlus, Shield, Settings, Clock, GitBranch
 } from "lucide-react";
 
 const WALLET_TOKEN_KEY = "xplaybot_wallet_token";
@@ -74,6 +74,18 @@ export default function UserDashboard() {
     enabled: !!walletToken && activePanel === "my-earnings",
     retry: false,
   });
+  const { data: communityTree } = trpc.wallet.getCommunityTree.useQuery(undefined, {
+    enabled: !!walletToken && activePanel === "community",
+    retry: false,
+  });
+  const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
+  const toggleNode = (uid: string) => {
+    setExpandedNodes(prev => {
+      const next = new Set(prev);
+      if (next.has(uid)) next.delete(uid); else next.add(uid);
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (isConnected && address && !walletToken) handleAuthenticate();
@@ -635,28 +647,79 @@ export default function UserDashboard() {
                 <Copy className="w-3.5 h-3.5 mr-1" />링크 복사
               </Button>
             </div>
-            {/* Members List */}
+            {/* Tree View */}
             <div>
-              <h3 className="text-white text-sm font-medium mb-3">내 직접 추천 멤버</h3>
-              {!community?.members.length ? (
+              <h3 className="text-white text-sm font-medium mb-3 flex items-center gap-2">
+                <GitBranch className="w-4 h-4 text-[#a78bfa]" />내 추천 네트워크 트리
+              </h3>
+              {communityTree?.summary && (
+                <div className="grid grid-cols-3 gap-2 mb-4">
+                  <div className="bg-[#111118] border border-gray-800/50 rounded-lg p-2 text-center">
+                    <div className="text-lg font-bold text-[#7dd3fc]">{communityTree.summary.totalLevel1}</div>
+                    <div className="text-[10px] text-gray-500">1단계</div>
+                  </div>
+                  <div className="bg-[#111118] border border-gray-800/50 rounded-lg p-2 text-center">
+                    <div className="text-lg font-bold text-[#a78bfa]">{communityTree.summary.totalLevel2}</div>
+                    <div className="text-[10px] text-gray-500">2단계</div>
+                  </div>
+                  <div className="bg-[#111118] border border-gray-800/50 rounded-lg p-2 text-center">
+                    <div className="text-lg font-bold text-[#34d399]">{communityTree.summary.totalTeam}</div>
+                    <div className="text-[10px] text-gray-500">전체</div>
+                  </div>
+                </div>
+              )}
+              {!communityTree?.tree?.length ? (
                 <div className="text-center py-8 text-gray-500 text-sm">아직 추천 멤버가 없습니다.</div>
               ) : (
-                <div className="space-y-2">
-                  {community.members.map(m => (
-                    <div key={m.uid} className="bg-[#111118] border border-gray-800/40 rounded-xl p-3 flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center text-xs font-bold">
-                          {m.nickname ? m.nickname[0].toUpperCase() : "?"}
-                        </div>
-                        <div>
-                          <p className="text-white text-sm font-medium">{m.nickname || m.uid}</p>
-                          <p className="text-gray-600 text-[10px] font-mono">{m.walletAddress?.slice(0, 8)}...</p>
+                <div className="space-y-1">
+                  {communityTree.tree.map(member => (
+                    <div key={member.uid}>
+                      {/* Level 1 Node */}
+                      <div
+                        className="bg-[#111118] border border-gray-800/40 rounded-xl p-3 cursor-pointer hover:border-[#7dd3fc]/40 transition-colors"
+                        onClick={() => member.children.length > 0 && toggleNode(member.uid)}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            {member.children.length > 0 ? (
+                              expandedNodes.has(member.uid) ? <ChevronDown className="w-4 h-4 text-[#7dd3fc]" /> : <ChevronRight className="w-4 h-4 text-gray-500" />
+                            ) : <div className="w-4" />}
+                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center text-xs font-bold text-white">
+                              {member.nickname ? member.nickname[0].toUpperCase() : "?"}
+                            </div>
+                            <div>
+                              <p className="text-white text-sm font-medium">{member.nickname || member.uid}</p>
+                              <p className="text-gray-600 text-[10px] font-mono">{member.walletAddress}</p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-white text-xs font-medium">{parseFloat(member.totalVolume || "0").toFixed(0)} USDT</p>
+                            <p className="text-gray-500 text-[10px]">Lv.{member.level} · 산하 {member.subCount}명</p>
+                          </div>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="text-white text-xs font-medium">{parseFloat(m.totalVolume || "0").toFixed(0)} USDT</p>
-                        <p className="text-gray-500 text-[10px]">Lv.{m.level} · 산하 {m.subReferrals}명</p>
-                      </div>
+                      {/* Level 2 Children */}
+                      {expandedNodes.has(member.uid) && member.children.length > 0 && (
+                        <div className="ml-6 border-l-2 border-[#7dd3fc]/20 pl-3 mt-1 space-y-1">
+                          {member.children.map(child => (
+                            <div key={child.uid} className="bg-[#0a0a14] border border-gray-800/30 rounded-lg p-2.5 flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <div className="w-6 h-6 rounded-full bg-gradient-to-br from-purple-600 to-pink-600 flex items-center justify-center text-[10px] font-bold text-white">
+                                  {child.nickname ? child.nickname[0].toUpperCase() : "?"}
+                                </div>
+                                <div>
+                                  <p className="text-gray-300 text-xs">{child.nickname || child.uid}</p>
+                                  <p className="text-gray-700 text-[9px] font-mono">{child.walletAddress}</p>
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <p className="text-gray-300 text-[11px]">{parseFloat(child.totalVolume || "0").toFixed(0)} USDT</p>
+                                <p className="text-gray-600 text-[9px]">Lv.{child.level}{child.subCount > 0 ? ` · +${child.subCount}` : ""}</p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

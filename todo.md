@@ -197,3 +197,13 @@
 - [x] 입금 주소 QR코드 생성 (qrcode.react 라이브러리, 결제 패널에 QR 표시)
 - [x] 결제 승인 시 텔레그램 알림 발송 (notifyPaymentApproved)
 - [x] 결제 거절 시 텔레그램 알림 발송 (notifyPaymentRejected)
+
+## 일일 ROI 크론잡 + 커뮤니티 트리 + CSV 내보내기
+- [x] 서버: 일일 ROI 자동 발급 크론잡 (매일 00:00 UTC, 활성 주문 대상 수익 계산·배분)
+- [x] 서버: rewardDistributions 테이블에 일일 수익 기록 자동 생성
+- [x] 서버: 추천인 보너스 자동 계산 (레벨별 비율 적용)
+- [x] 백오피스: 크론잡 실행 로그 및 수동 실행 버튼 + 대시보드 UI
+- [x] 프론트: 커뮤니티 트리 시각화 (2단계 산하 팀원, 펼치기/접기 UI)
+- [x] 서버: 커뮤니티 트리 데이터 API (getCommunityTree - 2단계 재귀 조회)
+- [x] 백오피스: 사용자/주문/수익 목록 CSV 다운로드 버튼 + UI
+- [x] 서버: CSV 내보내기 API (exportUsers, exportOrders, exportRewards)
