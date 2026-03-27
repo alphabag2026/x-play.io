@@ -79,8 +79,14 @@ async function getAdminTelegramChatId(): Promise<string | null> {
 
 // ─── Custom Admin Procedure (token-based, no Manus OAuth required) ────────────
 // Reads X-Admin-Token header and validates against adminSessions table
+// Also supports DEMO_ADMIN_TOKEN for demo mode access
+const DEMO_ADMIN_TOKEN = "DEMO_ADMIN_SESSION_TOKEN_XPLAYBOT";
 const customAdminProcedure = publicProcedure.use(async ({ ctx, next }) => {
   const token = (ctx.req.headers["x-admin-token"] as string) || "";
+  // Demo mode bypass
+  if (token === DEMO_ADMIN_TOKEN) {
+    return next({ ctx: { ...ctx, adminUser: { id: 0, name: "DemoAdmin", role: "admin" } } });
+  }
   const admin = await verifyAdminSessionToken(token);
   if (!admin) {
     const { TRPCError } = await import("@trpc/server");
@@ -91,6 +97,21 @@ const customAdminProcedure = publicProcedure.use(async ({ ctx, next }) => {
 
 // ─── Admin Router ─────────────────────────────────────────────────────────────
 const adminRouter = router({
+  // ─── Demo Login (no password/2FA required) ─────────────────────────────
+  demoLogin: publicProcedure
+    .mutation(async () => {
+      return {
+        success: true,
+        message: "Demo login successful",
+        userId: 0,
+        sessionToken: DEMO_ADMIN_TOKEN,
+        username: "DemoAdmin",
+        role: "admin",
+        totpEnabled: false,
+        totpConfigured: false,
+      };
+    }),
+
   login: publicProcedure
     .input(z.object({
       username: z.string(),

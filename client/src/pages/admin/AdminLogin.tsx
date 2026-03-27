@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { Zap, Lock, Eye, EyeOff, Shield } from "lucide-react";
+import { Zap, Lock, Eye, EyeOff, Shield, Play } from "lucide-react";
 import { setAdminSession } from "./AdminLayout";
 import { useI18n, LanguageSwitcher } from "@/i18n";
 
@@ -15,6 +15,7 @@ export default function AdminLogin() {
   const [totpCode, setTotpCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isDemoLoading, setIsDemoLoading] = useState(false);
 
   const loginMutation = trpc.admin.login.useMutation({
     onSuccess: (data: any) => {
@@ -25,7 +26,6 @@ export default function AdminLogin() {
           role: data.role || "admin",
         });
         toast.success(t.login.loginButton + " \u2713");
-        // Warn if 2FA is not enabled
         if (!data.totpEnabled) {
           setTimeout(() => {
             toast.warning("2FA is not enabled. Please set up Google Authenticator for enhanced security.", { duration: 8000 });
@@ -45,6 +45,29 @@ export default function AdminLogin() {
     },
   });
 
+  const demoLoginMutation = trpc.admin.demoLogin.useMutation({
+    onSuccess: (data: any) => {
+      if (data.success && data.sessionToken) {
+        setAdminSession({
+          sessionToken: data.sessionToken,
+          username: data.username,
+          role: data.role,
+        });
+        toast.success("Demo mode activated \u2713");
+        setTimeout(() => {
+          window.location.href = "/#/admin/dashboard";
+        }, 300);
+      } else {
+        toast.error(data.message || "Demo login failed");
+      }
+      setIsDemoLoading(false);
+    },
+    onError: (err) => {
+      toast.error(err.message || "Demo login failed");
+      setIsDemoLoading(false);
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!username || !password || !totpCode) {
@@ -53,6 +76,11 @@ export default function AdminLogin() {
     }
     setIsLoading(true);
     loginMutation.mutate({ username, password, totpCode });
+  };
+
+  const handleDemoLogin = () => {
+    setIsDemoLoading(true);
+    demoLoginMutation.mutate();
   };
 
   return (
@@ -74,6 +102,42 @@ export default function AdminLogin() {
           </div>
           <h1 className="text-2xl font-display font-bold text-white">{t.login.title}</h1>
           <p className="text-[oklch(0.55_0.02_260)] text-sm mt-1">{t.login.subtitle}</p>
+        </div>
+
+        {/* Demo Login Card */}
+        <div className="bg-gradient-to-r from-[oklch(0.2_0.08_150/0.3)] to-[oklch(0.2_0.08_200/0.3)] border border-[oklch(0.4_0.15_150/0.4)] rounded-2xl p-5 mb-4 backdrop-blur-xl">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-white font-semibold text-sm flex items-center gap-2">
+                <Play className="w-4 h-4 text-green-400" />
+                Demo Mode
+              </h3>
+              <p className="text-[oklch(0.6_0.02_260)] text-xs mt-1">
+                비밀번호/2FA 없이 바로 관리자 페이지를 체험해보세요
+              </p>
+            </div>
+            <Button
+              onClick={handleDemoLogin}
+              disabled={isDemoLoading}
+              className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white border-0 font-semibold px-6 shadow-lg shadow-green-900/30"
+            >
+              {isDemoLoading ? (
+                <div className="flex items-center gap-2">
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  접속 중...
+                </div>
+              ) : (
+                "데모 접속"
+              )}
+            </Button>
+          </div>
+        </div>
+
+        {/* Divider */}
+        <div className="flex items-center gap-3 mb-4">
+          <div className="flex-1 h-px bg-[oklch(0.22_0.035_260)]" />
+          <span className="text-xs text-[oklch(0.45_0.02_260)]">또는 관리자 계정으로 로그인</span>
+          <div className="flex-1 h-px bg-[oklch(0.22_0.035_260)]" />
         </div>
 
         {/* Login Card */}
