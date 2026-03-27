@@ -10,6 +10,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
 import NotificationPreferencesPanel from "@/components/NotificationPreferencesPanel";
+import BotTradingTerminal from "@/components/BotTradingTerminal";
 import { useLocation } from "wouter";
 import { useRealtime } from "@/hooks/useRealtime";
 import {
@@ -72,6 +73,7 @@ export default function UserDashboard() {
   const [pendingOrderId, setPendingOrderId] = useState("");
   const [txHashInput, setTxHashInput] = useState("");
   const [chartDays, setChartDays] = useState(30);
+  const [tradingTerminalBot, setTradingTerminalBot] = useState<string | null>(null);
 
   const getNonce = trpc.wallet.getNonce.useMutation();
   const verifySignature = trpc.wallet.verifySignature.useMutation();
@@ -334,11 +336,54 @@ export default function UserDashboard() {
         </div>
       </header>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      {/* Animated background particles + floating elements */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div className="absolute top-20 left-10 w-64 h-64 bg-purple-600/5 rounded-full animate-glow-pulse" />
+        <div className="absolute top-60 right-20 w-48 h-48 bg-cyan-500/5 rounded-full animate-glow-pulse" style={{ animationDelay: '1.5s' }} />
+        <div className="absolute bottom-40 left-1/3 w-56 h-56 bg-red-500/5 rounded-full animate-glow-pulse" style={{ animationDelay: '3s' }} />
+        {/* Floating data streams */}
+        {[...Array(6)].map((_, i) => (
+          <div key={i} className="absolute w-px bg-gradient-to-b from-transparent via-cyan-500/20 to-transparent animate-data-stream"
+            style={{ left: `${15 + i * 15}%`, height: '120px', animationDelay: `${i * 0.8}s`, animationDuration: `${3 + i * 0.5}s` }} />
+        ))}
+      </div>
+
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6 relative z-10">
+        {/* Hero Banner with background image */}
+        <div className="relative rounded-2xl overflow-hidden" style={{ minHeight: '160px' }}>
+          <img src="https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/dashboard-hero-bg-ab5vZZeiJ9M23EQeLWCYsx.webp" alt="" className="absolute inset-0 w-full h-full object-cover opacity-40" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0a0a0f]/90 via-[#0a0a0f]/60 to-transparent" />
+          <div className="relative flex items-center justify-between p-5 sm:p-6">
+            <div className="flex-1">
+              <div className="flex items-center gap-2 mb-2">
+                <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+                <span className="text-green-400 text-xs font-medium tracking-wider" style={{ fontFamily: "'Orbitron', sans-serif" }}>SYSTEM ACTIVE</span>
+              </div>
+              <h2 className="text-white text-xl sm:text-2xl font-bold mb-1" style={{ fontFamily: "'Orbitron', sans-serif" }}>X Play'Bot</h2>
+              <p className="text-gray-400 text-xs sm:text-sm">AI Automated Arbitrage Trading Platform</p>
+              <div className="flex items-center gap-3 mt-3">
+                <div className="flex items-center gap-1.5 bg-green-900/30 border border-green-800/30 rounded-full px-3 py-1">
+                  <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                  <span className="text-green-400 text-[10px] font-medium">봇 가동중</span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-cyan-900/30 border border-cyan-800/30 rounded-full px-3 py-1">
+                  <span className="text-cyan-400 text-[10px] font-medium">BSC Network</span>
+                </div>
+              </div>
+            </div>
+            <div className="hidden sm:block relative w-28 h-28 shrink-0">
+              <img src="https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/bot-avatar-ai-MXkHVaFMARSaSxZ4tS7yEG.webp" alt="AI Bot" className="w-full h-full object-contain animate-float drop-shadow-2xl" />
+              <div className="absolute inset-0 bg-cyan-400/10 rounded-full animate-pulse" style={{ filter: 'blur(20px)' }} />
+            </div>
+          </div>
+        </div>
         {/* Profile + Stats Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
           {/* Profile */}
-          <div className="lg:col-span-1 bg-gradient-to-br from-[#151520] to-[#0d0d18] border border-gray-800/60 rounded-2xl p-5">
+          <div className="lg:col-span-1 bg-gradient-to-br from-[#151520] to-[#0d0d18] border border-gray-800/60 rounded-2xl p-5 relative overflow-hidden">
+            {/* Decorative orbit */}
+            <div className="absolute -top-3 -right-3 w-16 h-16 border border-purple-500/10 rounded-full animate-spin-slow" />
+            <div className="absolute -bottom-2 -left-2 w-12 h-12 border border-cyan-500/10 rounded-full animate-spin-slow" style={{ animationDirection: 'reverse' }} />
             <div className="text-center">
               <div className="w-14 h-14 bg-gradient-to-br from-red-600 to-orange-500 rounded-full flex items-center justify-center text-xl font-bold mx-auto mb-3">
                 {profile?.nickname ? profile.nickname[0].toUpperCase() : "?"}
@@ -528,25 +573,36 @@ export default function UserDashboard() {
 
         {/* Menu Cards Grid */}
         <div>
-          <h2 className="text-base font-bold text-white mb-4">내 활동</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {menuCards.map((item) => (
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-bold text-white">내 활동</h2>
+            <div className="flex items-center gap-1.5">
+              <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
+              <span className="text-gray-500 text-[10px]">실시간 업데이트</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {menuCards.map((item, idx) => (
               <button
                 key={item.id}
                 onClick={() => setActivePanel(item.id)}
-                className="group relative bg-[#111118] border border-gray-800/50 rounded-xl p-4 sm:p-5 text-left hover:border-gray-600/60 transition-all duration-200 hover:-translate-y-0.5"
+                className="group relative bg-[#111118] border border-gray-800/50 rounded-xl p-4 text-left hover:border-gray-600/60 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg overflow-hidden"
+                style={{ animationDelay: `${idx * 0.05}s` }}
               >
-                <div className="flex items-start justify-between mb-3">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: `${item.color}12`, border: `1px solid ${item.color}25` }}>
-                    <item.icon className="w-5 h-5" style={{ color: item.color }} />
+                {/* Hover glow */}
+                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" style={{ background: `radial-gradient(circle at 50% 0%, ${item.color}08 0%, transparent 70%)` }} />
+                <div className="relative">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110" style={{ background: `${item.color}12`, border: `1px solid ${item.color}25` }}>
+                      <item.icon className="w-5 h-5" style={{ color: item.color }} />
+                    </div>
+                    {item.count !== null && item.count !== undefined && (
+                      <Badge className="text-[10px] px-1.5 py-0 bg-gray-800 text-gray-400 border-gray-700">{item.count}</Badge>
+                    )}
                   </div>
-                  {item.count !== null && item.count !== undefined && (
-                    <Badge className="text-[10px] px-1.5 py-0 bg-gray-800 text-gray-400 border-gray-700">{item.count}</Badge>
-                  )}
+                  <h3 className="text-white font-semibold text-sm mb-0.5">{item.label}</h3>
+                  <p className="text-gray-500 text-[11px] leading-relaxed">{item.desc}</p>
                 </div>
-                <h3 className="text-white font-semibold text-sm mb-0.5">{item.label}</h3>
-                <p className="text-gray-500 text-xs leading-relaxed">{item.desc}</p>
-                <ChevronRight className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-700 group-hover:text-gray-400 transition-colors" />
+                <ChevronRight className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-700 group-hover:text-gray-400 group-hover:translate-x-0.5 transition-all" />
               </button>
             ))}
           </div>
@@ -556,27 +612,55 @@ export default function UserDashboard() {
         {activeSubs.length > 0 && (
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h2 className="text-base font-bold text-white">운영 중인 봇</h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-bold text-white">운영 중인 봇</h2>
+                <div className="flex items-center gap-1 bg-green-900/30 border border-green-800/30 rounded-full px-2 py-0.5">
+                  <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                  <span className="text-green-400 text-[9px] font-medium">LIVE</span>
+                </div>
+              </div>
               <button onClick={() => setActivePanel("order-history")} className="text-xs text-gray-500 hover:text-gray-300 flex items-center gap-1">
                 전체 보기 <ChevronRight className="w-3 h-3" />
               </button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {activeSubs.slice(0, 3).map(sub => (
-                <div key={sub.id} className="bg-[#111118] border border-gray-800/50 rounded-xl p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-white font-medium text-sm">{sub.productNameKo || sub.productName || "봇"}</span>
-                    <Badge className="bg-green-900/40 text-green-400 text-[10px] border border-green-800/30">운영중</Badge>
+              {activeSubs.slice(0, 3).map((sub, idx) => (
+                <button key={sub.id} onClick={() => setTradingTerminalBot(sub.productNameKo || sub.productName || "Bot")} className="group relative bg-gradient-to-br from-[#111118] to-[#0d0d18] border border-gray-800/50 rounded-xl p-4 text-left hover:border-purple-500/40 transition-all duration-300 overflow-hidden hover:-translate-y-1 hover:shadow-xl hover:shadow-purple-500/5">
+                  {/* Background chart image */}
+                  <div className="absolute inset-0 opacity-[0.04] group-hover:opacity-[0.08] transition-opacity">
+                    <img src="https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/trading-chart-bg-dgrYG9uAqSzgNMBBDQzQRS.webp" alt="" className="w-full h-full object-cover" />
                   </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-gray-500">{parseFloat(sub.amount).toFixed(0)} USDT</span>
-                    <span className="text-green-400 font-medium">+{sub.dailyRoi}%/일</span>
+                  {/* Shimmer effect */}
+                  <div className="absolute inset-0 animate-shimmer pointer-events-none" />
+                  {/* Glow dot */}
+                  <div className="absolute top-3 right-3 flex items-center gap-1">
+                    <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
                   </div>
-                  <div className="mt-2 pt-2 border-t border-gray-800/30 flex items-center justify-between text-xs">
-                    <span className="text-gray-600">누적 수익</span>
-                    <span className="text-yellow-400 font-medium">{parseFloat(sub.totalEarned || "0").toFixed(4)} USDT</span>
+                  <div className="relative">
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600/20 to-cyan-600/20 border border-purple-500/20 flex items-center justify-center">
+                        <Bot className="w-5 h-5 text-purple-400" />
+                      </div>
+                      <div>
+                        <span className="text-white font-medium text-sm block">{sub.productNameKo || sub.productName || "봇"}</span>
+                        <span className="text-gray-600 text-[10px]">{parseFloat(sub.amount).toFixed(0)} USDT</span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-center bg-[#08061280] rounded-lg p-2">
+                      <div>
+                        <div className="text-green-400 font-bold text-sm">+{sub.dailyRoi}%</div>
+                        <div className="text-[9px] text-gray-600">일일 ROI</div>
+                      </div>
+                      <div>
+                        <div className="text-yellow-400 font-bold text-sm">{parseFloat(sub.totalEarned || "0").toFixed(2)}</div>
+                        <div className="text-[9px] text-gray-600">누적 수익</div>
+                      </div>
+                    </div>
+                    <div className="mt-3 text-center">
+                      <span className="text-[10px] text-purple-400/60 group-hover:text-purple-400 transition-colors">탭하여 트레이딩 터미널 열기</span>
+                    </div>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </div>
@@ -1503,6 +1587,14 @@ export default function UserDashboard() {
           </div>
         </SheetContent>
       </Sheet>
+
+      {/* Bot Trading Terminal Overlay */}
+      {tradingTerminalBot && (
+        <BotTradingTerminal
+          botName={tradingTerminalBot}
+          onClose={() => setTradingTerminalBot(null)}
+        />
+      )}
     </div>
   );
 }

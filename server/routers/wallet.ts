@@ -1193,7 +1193,7 @@ export const walletRouter = router({
     .query(async ({ ctx }) => {
       if ((ctx as any).isDemo) {
         return [
-          { id: 1, userUid: "DEMO0001", orderId: "DEMO-ORD-003", amount: "1000", walletAddress: "0x1234...5678", reason: "만기 환급", status: "approved", requestedAt: new Date("2025-03-15"), processedAt: new Date("2025-03-16"), txHash: "0xrefund...demo" },
+          { id: 1, userUid: "DEMO0001", orderId: "DEMO-ORD-003", amount: "1000", walletAddress: "0x1234...5678", reason: "만기 환급", status: "approved" as const, reviewedBy: null, reviewNote: null, requestedAt: new Date("2025-03-15"), reviewedAt: new Date("2025-03-16"), txHash: "0xrefund...demo" },
         ];
       }
       const db = await getDb();
