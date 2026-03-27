@@ -252,3 +252,15 @@
 - [x] UI: 사용자 대시보드 포트폴리오 도넛 차트 (Recharts PieChart + 범례)
 - [x] 서버: 봇 수익률 일괄 조정 API (admin.bulkUpdateRoi + 활성 주문 동기화)
 - [x] UI: 백오피스 봇 수익률 일괄 조정 다이얼로그 (배율 적용 + 개별 조정 + 미리보기)
+
+## 자동 갱신 + 수익률 히트맵 + 레벨별 구독 한도
+- [x] 서버: 봇 구독 자동 갱신 크론잡 (만료 시 잔여 수익으로 재구독)
+- [x] DB: botUsers 테이블에 autoRenew 플래그 추가
+- [x] 서버: 자동 갱신 로직 (잔여 수익 >= 최소 구독 금액 시 자동 재구독)
+- [x] UI: 대시보드 자동 갱신 설정 토글 (ON/OFF 스위치)
+- [x] 서버: 관리자 수익률 히트맵 데이터 API (getRoiHeatmap - 봇별/일별 ROI)
+- [x] UI: 백오피스 대시보드 수익률 히트맵 (색상 그라데이션 매트릭스)
+- [x] 서버: 레벨별 구독 한도 설정 API + 구독 시 검증 로직 (getMyLevelLimit, updateLevelLimit)
+- [x] DB: levelLimits 테이블 (level, maxInvestment, maxSubscriptions) + 기본 데이터 6개 레벨
+- [x] UI: 백오피스 레벨별 한도 설정 테이블 (AdminBotProducts 하단)
+- [x] UI: 대시보드 지갑 설정에 레벨 한도 정보 + 투자 사용률 진행률 바 표시

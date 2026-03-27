@@ -1,0 +1,9 @@
+{
+  "query": "INSERT INTO level_limits (level, maxInvestment, maxSubscriptions, description) VALUES\n(0, '1000', 2, '기본 레벨 - 신규 사용자'),\n(1, '5000', 5, '브론즈 - 첫 구독 완료'),\n(2, '15000', 10, '실버 - 추천인 3명 이상'),\n(3, '50000', 20, '골드 - 팀 매출 $10,000+'),\n(4, '100000', 30, '플래티넘 - 팀 매출 $50,000+'),\n(5, '500000', 50, 'VIP - 최고 등급')\nON DUPLICATE KEY UPDATE maxInvestment = VALUES(maxInvestment), maxSubscriptions = VALUES(maxSubscriptions), description = VALUES(description);",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user ZhmXq2fuwbq2e6E.dc8b36d1b002 --database PXokMdspU6JqhQBBpgZpDu --execute INSERT INTO level_limits (level, maxInvestment, maxSubscriptions, description) VALUES\n(0, '1000', 2, '기본 레벨 - 신규 사용자'),\n(1, '5000', 5, '브론즈 - 첫 구독 완료'),\n(2, '15000', 10, '실버 - 추천인 3명 이상'),\n(3, '50000', 20, '골드 - 팀 매출 $10,000+'),\n(4, '100000', 30, '플래티넘 - 팀 매출 $50,000+'),\n(5, '500000', 50, 'VIP - 최고 등급')\nON DUPLICATE KEY UPDATE maxInvestment = VALUES(maxInvestment), maxSubscriptions = VALUES(maxSubscriptions), description = VALUES(description);",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1549
+}

@@ -7,9 +7,9 @@ import { getDb } from "./db";
 import {
   users, botUsers, botProducts, exchangeOrders, arbitrageOrders,
   rewardDistributions, contractAddresses, dailyReports, auditLogs,
-  systemSettings, exchangeConfigs, redemptionReviews, adminSessions
+  systemSettings, exchangeConfigs, redemptionReviews, adminSessions, levelLimits
 } from "../drizzle/schema";
-import { eq, desc, like, and, or, count, sql, gte, lte } from "drizzle-orm";
+import { eq, desc, like, and, or, count, sql, gte, lte, sum } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { hashPassword, verifyPassword, generateTotpSecret, generateQRCode, verifyTotp, generateBackupCodes, verifyBackupCode } from "./totp";
 import { broadcastNewOrder, broadcastNewUser, broadcastRedemptionRequest, broadcastOrderUpdate } from "./realtime";
@@ -1064,6 +1064,130 @@ const botProductsRouter = router({
       });
 
       return { success: true, updated: results };
+    }),
+
+  // ─── Level Limits Management ─────────────────────────────────────────────────
+  getLevelLimits: customAdminProcedure
+    .query(async () => {
+      const db = await getDb();
+      if (!db) return [];
+      return db.select().from(levelLimits).orderBy(levelLimits.level);
+    }),
+
+  updateLevelLimit: customAdminProcedure
+    .input(z.object({
+      level: z.number(),
+      maxInvestment: z.string(),
+      maxSubscriptions: z.number(),
+      description: z.string().optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) return { success: false };
+
+      const [existing] = await db.select().from(levelLimits)
+        .where(eq(levelLimits.level, input.level));
+
+      if (existing) {
+        await db.update(levelLimits)
+          .set({
+            maxInvestment: input.maxInvestment,
+            maxSubscriptions: input.maxSubscriptions,
+            description: input.description || existing.description,
+          })
+          .where(eq(levelLimits.level, input.level));
+      } else {
+        await db.insert(levelLimits).values({
+          level: input.level,
+          maxInvestment: input.maxInvestment,
+          maxSubscriptions: input.maxSubscriptions,
+          description: input.description,
+        });
+      }
+
+      await db.insert(auditLogs).values({
+        adminId: ctx.adminUser?.id,
+        adminName: ctx.adminUser?.name || "Admin",
+        action: "UPDATE_LEVEL_LIMIT",
+        description: `Updated level ${input.level} limit: max ₮${input.maxInvestment}, ${input.maxSubscriptions} subs`,
+        newValue: input,
+      });
+
+      return { success: true };
+    }),
+
+  // ─── ROI Heatmap Data ───────────────────────────────────────────────────────
+  getRoiHeatmap: customAdminProcedure
+    .input(z.object({
+      days: z.number().default(30),
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return { products: [], heatmapData: [] };
+
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - input.days);
+
+      // 모든 활성 봇 제품 조회
+      const products = await db.select({
+        id: botProducts.id,
+        name: botProducts.name,
+        dailyRoi: botProducts.dailyRoi,
+      }).from(botProducts).where(eq(botProducts.isActive, true));
+
+      // 일별 수익 분배 데이터 조회 (봇별/일별 그룹핑)
+      const distributions = await db
+        .select({
+          date: sql<string>`DATE(${rewardDistributions.createdAt})`.as("date"),
+          botProductId: exchangeOrders.botProductId,
+          totalAmount: sum(rewardDistributions.amount),
+          orderCount: count(),
+        })
+        .from(rewardDistributions)
+        .innerJoin(exchangeOrders, eq(rewardDistributions.orderId, exchangeOrders.orderId))
+        .where(
+          and(
+            eq(rewardDistributions.type, "daily"),
+            gte(rewardDistributions.createdAt, startDate)
+          )
+        )
+        .groupBy(sql`DATE(${rewardDistributions.createdAt})`, exchangeOrders.botProductId);
+
+      // 봇별 일별 투자 금액 조회 (ROI 계산용)
+      const orderAmounts = await db
+        .select({
+          date: sql<string>`DATE(${exchangeOrders.startedAt})`.as("date"),
+          botProductId: exchangeOrders.botProductId,
+          totalAmount: sum(exchangeOrders.amount),
+        })
+        .from(exchangeOrders)
+        .where(
+          and(
+            eq(exchangeOrders.status, "active"),
+            gte(exchangeOrders.startedAt, startDate)
+          )
+        )
+        .groupBy(sql`DATE(${exchangeOrders.startedAt})`, exchangeOrders.botProductId);
+
+      // 히트맵 데이터 구성
+      const heatmapData = distributions.map(d => {
+        const orderAmt = orderAmounts.find(
+          o => o.date === d.date && o.botProductId === d.botProductId
+        );
+        const totalDist = parseFloat(d.totalAmount || "0");
+        const totalAmt = parseFloat(orderAmt?.totalAmount || "0");
+        const roiPercent = totalAmt > 0 ? (totalDist / totalAmt) * 100 : 0;
+
+        return {
+          date: d.date,
+          botProductId: d.botProductId,
+          totalDistributed: totalDist,
+          orderCount: Number(d.orderCount),
+          roiPercent: parseFloat(roiPercent.toFixed(4)),
+        };
+      });
+
+      return { products, heatmapData };
     }),
 });
 

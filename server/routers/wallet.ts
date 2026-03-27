@@ -2,7 +2,7 @@ import { publicProcedure, router } from "../_core/trpc";
 import { z } from "zod";
 import { getDb } from "../db";
 import {
-  botUsers, botProducts, exchangeOrders, rewardDistributions, redemptionReviews, systemSettings, notifications,
+  botUsers, botProducts, exchangeOrders, rewardDistributions, redemptionReviews, systemSettings, notifications, levelLimits,
 } from "../../drizzle/schema";
 import { eq, desc, and, sum, count, gte } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -270,6 +270,43 @@ export const walletRouter = router({
           code: "BAD_REQUEST",
           message: `Amount must be between ${minAmt} and ${maxAmt} USDT`,
         });
+      }
+
+      // 레벨별 구독 한도 검증
+      const userLevel = ctx.walletUser.level;
+      const [levelLimit] = await db.select()
+        .from(levelLimits)
+        .where(eq(levelLimits.level, userLevel));
+
+      if (levelLimit) {
+        // 현재 활성 구독 통계
+        const [stats] = await db.select({
+          totalInvested: sum(exchangeOrders.amount),
+          activeCount: count(),
+        })
+          .from(exchangeOrders)
+          .where(and(
+            eq(exchangeOrders.userUid, ctx.walletUser.uid),
+            eq(exchangeOrders.status, "active")
+          ));
+
+        const currentInvested = parseFloat(stats?.totalInvested || "0");
+        const currentCount = Number(stats?.activeCount || 0);
+        const maxInvestment = parseFloat(levelLimit.maxInvestment);
+
+        if (currentCount >= levelLimit.maxSubscriptions) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: `레벨 ${userLevel} 최대 구독 수(${levelLimit.maxSubscriptions}개)를 초과했습니다. 레벨 업그레이드 후 이용해 주세요.`,
+          });
+        }
+
+        if (currentInvested + amount > maxInvestment) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: `레벨 ${userLevel} 최대 투자 한도(₮${maxInvestment.toLocaleString()})를 초과합니다. 현재: ₮${currentInvested.toLocaleString()}, 요청: ₮${amount.toLocaleString()}`,
+          });
+        }
       }
 
       const orderId = `ORD-${nanoid(12).toUpperCase()}`;
@@ -840,5 +877,77 @@ export const walletRouter = router({
         })),
         totalInvested,
       };
+    }),
+
+  // ─── Auto-Renew Toggle ─────────────────────────────────────────────────────────
+  toggleAutoRenew: walletProcedure
+    .input(z.object({ enabled: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      await db.update(botUsers)
+        .set({ autoRenew: input.enabled })
+        .where(eq(botUsers.uid, ctx.walletUser.uid));
+
+      return { success: true, autoRenew: input.enabled };
+    }),
+
+  getAutoRenewStatus: walletProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const [user] = await db.select({ autoRenew: botUsers.autoRenew })
+        .from(botUsers)
+        .where(eq(botUsers.uid, ctx.walletUser.uid));
+
+      return { autoRenew: user?.autoRenew ?? false };
+    }),
+
+  // ─── Level Limits API ───────────────────────────────────────────────────────────
+  getMyLevelLimit: walletProcedure
+    .query(async ({ ctx }) => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const user = ctx.walletUser;
+
+      // 레벨 한도 조회
+      const [limit] = await db.select()
+        .from(levelLimits)
+        .where(eq(levelLimits.level, user.level));
+
+      // 현재 활성 구독 통계
+      const [stats] = await db.select({
+        totalInvested: sum(exchangeOrders.amount),
+        activeCount: count(),
+      })
+        .from(exchangeOrders)
+        .where(and(
+          eq(exchangeOrders.userUid, user.uid),
+          eq(exchangeOrders.status, "active")
+        ));
+
+      return {
+        level: user.level,
+        maxInvestment: limit ? parseFloat(limit.maxInvestment) : 99999999,
+        maxSubscriptions: limit?.maxSubscriptions ?? 999,
+        description: limit?.description ?? "No limit set",
+        currentInvested: parseFloat(stats?.totalInvested || "0"),
+        currentSubscriptions: Number(stats?.activeCount || 0),
+      };
+    }),
+
+  getLevelLimits: publicProcedure
+    .query(async () => {
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+
+      const limits = await db.select().from(levelLimits).orderBy(levelLimits.level);
+      return limits.map(l => ({
+        ...l,
+        maxInvestment: parseFloat(l.maxInvestment),
+      }));
     }),
 });

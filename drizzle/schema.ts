@@ -52,6 +52,7 @@ export const botUsers = mysqlTable("bot_users", {
   isActive: boolean("isActive").default(true).notNull(),
   isOnlyUp: boolean("isOnlyUp").default(false).notNull(),
   canViewTeam: boolean("canViewTeam").default(false).notNull(),
+  autoRenew: boolean("autoRenew").default(false).notNull(),
   userType: mysqlEnum("userType", ["normal", "internal"]).default("normal").notNull(),
   walletNonce: varchar("walletNonce", { length: 100 }),
   nickname: varchar("nickname", { length: 100 }),
@@ -274,3 +275,17 @@ export const notifications = mysqlTable("notifications", {
 
 export type Notification = typeof notifications.$inferSelect;
 export type InsertNotification = typeof notifications.$inferInsert;
+
+// ─── Level Limits (레벨별 구독 한도) ─────────────────────────────────────────
+export const levelLimits = mysqlTable("level_limits", {
+  id: int("id").autoincrement().primaryKey(),
+  level: int("level").notNull().unique(),
+  maxInvestment: decimal("maxInvestment", { precision: 18, scale: 8 }).notNull(),
+  maxSubscriptions: int("maxSubscriptions").notNull(),
+  description: varchar("description", { length: 200 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type LevelLimit = typeof levelLimits.$inferSelect;
+export type InsertLevelLimit = typeof levelLimits.$inferInsert;

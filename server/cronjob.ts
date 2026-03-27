@@ -355,6 +355,148 @@ export async function checkSubscriptionExpiry(): Promise<void> {
   }
 }
 
+// ─── Auto-Renewal Check ────────────────────────────────────────────────────────────
+export async function checkAutoRenewal(): Promise<void> {
+  try {
+    const db = await getDb();
+    if (!db) return;
+
+    const now = new Date();
+
+    // 만료된 활성 주문 중 autoRenew 사용자 조회
+    const expiredOrders = await db
+      .select({
+        orderId: exchangeOrders.orderId,
+        userUid: exchangeOrders.userUid,
+        amount: exchangeOrders.amount,
+        botProductId: exchangeOrders.botProductId,
+        dailyRoi: exchangeOrders.dailyRoi,
+      })
+      .from(exchangeOrders)
+      .where(
+        and(
+          eq(exchangeOrders.status, "active"),
+          sql`${exchangeOrders.expiresAt} IS NOT NULL`,
+          sql`${exchangeOrders.expiresAt} <= ${now}`
+        )
+      );
+
+    let renewed = 0;
+    let completed = 0;
+
+    for (const order of expiredOrders) {
+      // 사용자 autoRenew 설정 확인
+      const [user] = await db
+        .select({
+          uid: botUsers.uid,
+          autoRenew: botUsers.autoRenew,
+          pendingAmount: botUsers.pendingAmount,
+          level: botUsers.level,
+        })
+        .from(botUsers)
+        .where(eq(botUsers.uid, order.userUid));
+
+      if (!user || !user.autoRenew) {
+        // 자동 갱신 비활성화 → 주문 완료 처리
+        await db.update(exchangeOrders)
+          .set({ status: "completed" })
+          .where(eq(exchangeOrders.orderId, order.orderId));
+        completed++;
+        continue;
+      }
+
+      // 봇 제품 확인
+      if (!order.botProductId) {
+        await db.update(exchangeOrders)
+          .set({ status: "completed" })
+          .where(eq(exchangeOrders.orderId, order.orderId));
+        completed++;
+        continue;
+      }
+
+      const [product] = await db
+        .select()
+        .from(botProducts)
+        .where(and(eq(botProducts.id, order.botProductId), eq(botProducts.isActive, true)));
+
+      if (!product) {
+        await db.update(exchangeOrders)
+          .set({ status: "completed" })
+          .where(eq(exchangeOrders.orderId, order.orderId));
+        completed++;
+        continue;
+      }
+
+      const orderAmount = parseFloat(order.amount);
+      const minAmount = parseFloat(product.minAmount);
+      const pendingAmount = parseFloat(user.pendingAmount || "0");
+
+      // 잔여 수익이 최소 구독 금액 이상인지 확인
+      const renewAmount = Math.min(orderAmount, pendingAmount);
+      if (renewAmount < minAmount) {
+        // 잔여 수익 부족 → 주문 완료 + 알림
+        await db.update(exchangeOrders)
+          .set({ status: "completed" })
+          .where(eq(exchangeOrders.orderId, order.orderId));
+
+        await db.insert(notifications).values({
+          userUid: order.userUid,
+          type: "system",
+          title: "❌ 자동 갱신 실패",
+          message: `${product.name} 구독의 잔여 수익(₮${pendingAmount.toFixed(2)})\uc774 최소 구독 금액(₮${minAmount.toFixed(2)})보다 적어 자동 갱신이 실패했습니다.`,
+          metadata: { orderId: order.orderId, productName: product.name, pendingAmount, minAmount },
+        });
+
+        completed++;
+        continue;
+      }
+
+      // 자동 갱신 실행: 기존 주문 완료 + 새 주문 생성
+      await db.update(exchangeOrders)
+        .set({ status: "completed" })
+        .where(eq(exchangeOrders.orderId, order.orderId));
+
+      const newOrderId = `ORD-${Date.now().toString(36).toUpperCase()}-AR`;
+      const startDate = new Date();
+      const expiresDate = new Date(startDate.getTime() + product.cycleDays * 24 * 60 * 60 * 1000);
+
+      await db.insert(exchangeOrders).values({
+        orderId: newOrderId,
+        userUid: order.userUid,
+        botProductId: order.botProductId,
+        amount: renewAmount.toFixed(8),
+        currency: "USDT",
+        status: "active",
+        dailyRoi: product.dailyRoi,
+        totalEarned: "0",
+        startedAt: startDate,
+        expiresAt: expiresDate,
+      });
+
+      // pendingAmount 차감
+      const newPending = Math.max(0, pendingAmount - renewAmount);
+      await db.update(botUsers)
+        .set({ pendingAmount: newPending.toFixed(8) })
+        .where(eq(botUsers.uid, order.userUid));
+
+      // 성공 알림
+      await db.insert(notifications).values({
+        userUid: order.userUid,
+        type: "system",
+        title: "✅ 자동 갱신 완료",
+        message: `${product.name} 구독이 ₮${renewAmount.toFixed(2)}로 자동 갱신되었습니다. 새 주문: ${newOrderId}`,
+        metadata: { orderId: newOrderId, oldOrderId: order.orderId, productName: product.name, amount: renewAmount },
+      });
+
+      renewed++;
+    }
+
+    console.log(`[CronJob] Auto-renewal check: ${renewed} renewed, ${completed} completed out of ${expiredOrders.length} expired orders`);
+  } catch (err) {
+    console.error("[CronJob] Auto-renewal check failed:", err);
+  }
+}
+
 // 크론잡 스케줄러 시작 (매일 자정 UTC 실행)
 export function startCronScheduler() {
   const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
@@ -378,15 +520,18 @@ export function startCronScheduler() {
   setTimeout(() => {
     runDailyRoiDistribution();
     checkSubscriptionExpiry();
+    checkAutoRenewal();
     // 이후 24시간마다 반복
     setInterval(() => {
       runDailyRoiDistribution();
       checkSubscriptionExpiry();
+      checkAutoRenewal();
     }, TWENTY_FOUR_HOURS);
   }, msUntilMidnight);
 
   // 구독 만료 체크는 6시간마다도 실행 (더 자주 체크)
   setInterval(() => {
     checkSubscriptionExpiry();
+    checkAutoRenewal();
   }, 6 * 60 * 60 * 1000);
 }

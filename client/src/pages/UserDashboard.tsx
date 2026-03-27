@@ -114,6 +114,19 @@ export default function UserDashboard() {
   const markRead = trpc.wallet.markNotificationsRead.useMutation();
   const [showNotifPanel, setShowNotifPanel] = useState(false);
 
+  // 자동 갱신 토글
+  const toggleAutoRenew = trpc.wallet.toggleAutoRenew.useMutation({
+    onSuccess: (data) => {
+      toast.success(data.autoRenew ? "자동 갱신 활성화" : "자동 갱신 비활성화");
+      refetchProfile();
+    },
+  });
+  // 레벨 한도 조회
+  const { data: levelLimit } = trpc.wallet.getMyLevelLimit.useQuery(undefined, {
+    enabled: !!walletToken,
+    retry: false,
+  });
+
   const { data: communityTree } = trpc.wallet.getCommunityTree.useQuery(undefined, {
     enabled: !!walletToken && activePanel === "community",
     retry: false,
@@ -1176,6 +1189,68 @@ export default function UserDashboard() {
                 </div>
               )}
             </div>
+            {/* Auto Renew Toggle */}
+            <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-white text-sm font-medium">구독 자동 갱신</h3>
+                  <p className="text-gray-500 text-xs mt-1">만료 시 잔여 수익으로 자동 재구독</p>
+                </div>
+                <button
+                  onClick={() => toggleAutoRenew.mutate({ enabled: !(profile as any)?.autoRenew })}
+                  disabled={toggleAutoRenew.isPending}
+                  className={`relative w-12 h-6 rounded-full transition-colors ${
+                    (profile as any)?.autoRenew ? "bg-green-600" : "bg-gray-700"
+                  }`}
+                >
+                  <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${
+                    (profile as any)?.autoRenew ? "translate-x-6" : "translate-x-0"
+                  }`} />
+                </button>
+              </div>
+            </div>
+
+            {/* Level Limit Info */}
+            {levelLimit && (
+              <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4">
+                <h3 className="text-white text-sm font-medium mb-3 flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-yellow-400" />
+                  레벨 {levelLimit.level} 구독 한도
+                </h3>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">최대 투자 한도</span>
+                    <span className="text-yellow-300 font-mono">₮{(levelLimit.maxInvestment || 0).toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">최대 구독 수</span>
+                    <span className="text-yellow-300">{levelLimit.maxSubscriptions}개</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">현재 투자액</span>
+                    <span className="text-white font-mono">₮{(levelLimit.currentInvested || 0).toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">현재 구독 수</span>
+                    <span className="text-white">{levelLimit.currentSubscriptions}개</span>
+                  </div>
+                  {/* 진행률 바 */}
+                  <div className="mt-2 pt-2 border-t border-gray-800/50">
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-gray-500">투자 사용률</span>
+                      <span className="text-gray-400">{levelLimit.maxInvestment > 0 ? Math.round((levelLimit.currentInvested / levelLimit.maxInvestment) * 100) : 0}%</span>
+                    </div>
+                    <div className="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-yellow-500 to-orange-500 rounded-full transition-all" style={{ width: `${levelLimit.maxInvestment > 0 ? Math.min((levelLimit.currentInvested / levelLimit.maxInvestment) * 100, 100) : 0}%` }} />
+                    </div>
+                  </div>
+                  {levelLimit.description && (
+                    <p className="text-gray-500 text-xs mt-2">{levelLimit.description}</p>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Wallet Info */}
             <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4">
               <h3 className="text-white text-sm font-medium mb-3">연결된 지갑</h3>

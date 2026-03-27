@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -287,6 +287,131 @@ export default function AdminBotProducts() {
             </Button>
           </div>
         ))}
+      </div>
+
+      {/* Level Limits Management */}
+      <LevelLimitsSection />
+    </div>
+  );
+}
+
+function LevelLimitsSection() {
+  const adminToken = localStorage.getItem("admin_token") || "";
+  const [limits, setLimits] = useState<any[]>([]);
+  const [editLevel, setEditLevel] = useState<number | null>(null);
+  const [editData, setEditData] = useState({ maxInvestment: "", maxSubscriptions: 0, description: "" });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetch(`/api/trpc/botProducts.getLevelLimits`, { headers: { "x-admin-token": adminToken } })
+      .then(r => r.json())
+      .then(d => setLimits(d?.result?.data || []))
+      .catch(() => {});
+  }, [adminToken]);
+
+  const handleSave = async (level: number) => {
+    setSaving(true);
+    try {
+      await fetch(`/api/trpc/botProducts.updateLevelLimit`, {
+        method: "POST",
+        headers: { "x-admin-token": adminToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ level, ...editData }),
+      });
+      toast.success(`레벨 ${level} 한도 업데이트 완료`);
+      // Refresh
+      const res = await fetch(`/api/trpc/botProducts.getLevelLimits`, { headers: { "x-admin-token": adminToken } });
+      const json = await res.json();
+      setLimits(json?.result?.data || []);
+      setEditLevel(null);
+    } catch {
+      toast.error("저장 실패");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const defaultLevels = [0, 1, 2, 3, 4, 5];
+  const allLevels = Array.from(new Set([...defaultLevels, ...limits.map(l => l.level)])).sort((a, b) => a - b);
+
+  return (
+    <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5">
+      <h3 className="text-sm font-display font-semibold text-white mb-4 flex items-center gap-2">
+        <Sliders className="w-4 h-4 text-yellow-400" />
+        레벨별 구독 한도 관리
+      </h3>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-[oklch(0.5_0.02_260)] text-xs border-b border-[oklch(0.18_0.025_260)]">
+              <th className="text-left p-2">레벨</th>
+              <th className="text-right p-2">최대 투자(₮)</th>
+              <th className="text-right p-2">최대 구독 수</th>
+              <th className="text-left p-2">설명</th>
+              <th className="text-center p-2">액션</th>
+            </tr>
+          </thead>
+          <tbody>
+            {allLevels.map(level => {
+              const existing = limits.find(l => l.level === level);
+              const isEditing = editLevel === level;
+              return (
+                <tr key={level} className="border-b border-[oklch(0.15_0.02_260)] hover:bg-[oklch(0.14_0.02_260)]">
+                  <td className="p-2">
+                    <Badge className="bg-yellow-500/20 text-yellow-300 border-yellow-500/30 text-xs">Lv.{level}</Badge>
+                  </td>
+                  <td className="p-2 text-right">
+                    {isEditing ? (
+                      <Input type="number" value={editData.maxInvestment} onChange={e => setEditData({ ...editData, maxInvestment: e.target.value })}
+                        className="w-32 h-7 text-xs bg-[#0a0a14] border-gray-700 text-white text-right ml-auto" />
+                    ) : (
+                      <span className="text-white font-mono">{existing ? parseFloat(existing.maxInvestment).toLocaleString() : "–"}</span>
+                    )}
+                  </td>
+                  <td className="p-2 text-right">
+                    {isEditing ? (
+                      <Input type="number" value={editData.maxSubscriptions} onChange={e => setEditData({ ...editData, maxSubscriptions: parseInt(e.target.value) || 0 })}
+                        className="w-20 h-7 text-xs bg-[#0a0a14] border-gray-700 text-white text-right ml-auto" />
+                    ) : (
+                      <span className="text-white">{existing?.maxSubscriptions ?? "–"}</span>
+                    )}
+                  </td>
+                  <td className="p-2">
+                    {isEditing ? (
+                      <Input value={editData.description} onChange={e => setEditData({ ...editData, description: e.target.value })}
+                        placeholder="레벨 설명" className="h-7 text-xs bg-[#0a0a14] border-gray-700 text-white" />
+                    ) : (
+                      <span className="text-[oklch(0.55_0.02_260)] text-xs">{existing?.description || "–"}</span>
+                    )}
+                  </td>
+                  <td className="p-2 text-center">
+                    {isEditing ? (
+                      <div className="flex gap-1 justify-center">
+                        <Button size="sm" className="h-7 px-2 bg-green-600 hover:bg-green-700 text-xs" onClick={() => handleSave(level)} disabled={saving}>
+                          <Check className="w-3 h-3" />
+                        </Button>
+                        <Button size="sm" variant="outline" className="h-7 px-2 text-xs border-gray-700" onClick={() => setEditLevel(null)}>
+                          <RotateCcw className="w-3 h-3" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button size="sm" variant="outline" className="h-7 px-2 text-xs border-gray-700 text-gray-400 hover:text-white"
+                        onClick={() => {
+                          setEditLevel(level);
+                          setEditData({
+                            maxInvestment: existing?.maxInvestment || "10000",
+                            maxSubscriptions: existing?.maxSubscriptions ?? 5,
+                            description: existing?.description || "",
+                          });
+                        }}>
+                        수정
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </div>
   );

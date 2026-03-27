@@ -350,6 +350,9 @@ export default function AdminDashboard() {
         </div>
       </div>
 
+      {/* ROI Heatmap */}
+      <RoiHeatmapSection period={chartPeriod} />
+
       {/* Data Export & Cron Management */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* CSV Export */}
@@ -357,6 +360,137 @@ export default function AdminDashboard() {
         {/* Cron Job Management */}
         <CronJobSection />
       </div>
+    </div>
+  );
+}
+
+function RoiHeatmapSection({ period }: { period: number }) {
+  const adminToken = localStorage.getItem("admin_token") || "";
+  const [heatmapData, setHeatmapData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    fetch(`/api/trpc/botProducts.getRoiHeatmap?input=${encodeURIComponent(JSON.stringify({ days: period }))}`, {
+      headers: { "x-admin-token": adminToken },
+    })
+      .then(r => r.json())
+      .then(d => {
+        setHeatmapData(d?.result?.data);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, [period, adminToken]);
+
+  if (loading) {
+    return (
+      <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5">
+        <h3 className="text-sm font-display font-semibold text-white mb-4 flex items-center gap-2">
+          <PieChart className="w-4 h-4 text-[oklch(0.65_0.22_25)]" />
+          수익률 히트맵
+        </h3>
+        <div className="flex items-center justify-center h-48 text-[oklch(0.45_0.02_260)] text-sm">
+          <Loader2 className="w-5 h-5 animate-spin mr-2" />
+          데이터 로딩 중...
+        </div>
+      </div>
+    );
+  }
+
+  const products = heatmapData?.products || [];
+  const data = heatmapData?.heatmapData || [];
+
+  // 날짜 목록 생성
+  const dates = Array.from(new Set(data.map((d: any) => d.date))).sort() as string[];
+
+  // ROI 값 범위에 따른 색상 계산
+  const getHeatColor = (roi: number) => {
+    if (roi === 0) return "bg-[oklch(0.15_0.02_260)]";
+    if (roi < 0.3) return "bg-blue-900/60";
+    if (roi < 0.5) return "bg-blue-700/60";
+    if (roi < 0.8) return "bg-green-800/60";
+    if (roi < 1.0) return "bg-green-600/60";
+    if (roi < 1.5) return "bg-yellow-700/60";
+    if (roi < 2.0) return "bg-orange-600/60";
+    return "bg-red-600/60";
+  };
+
+  const getHeatText = (roi: number) => {
+    if (roi === 0) return "text-[oklch(0.35_0.02_260)]";
+    if (roi < 0.5) return "text-blue-300";
+    if (roi < 1.0) return "text-green-300";
+    if (roi < 1.5) return "text-yellow-300";
+    return "text-red-300";
+  };
+
+  return (
+    <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5">
+      <div className="flex items-center justify-between mb-5">
+        <div>
+          <h3 className="text-sm font-display font-semibold text-white flex items-center gap-2">
+            <PieChart className="w-4 h-4 text-[oklch(0.65_0.22_25)]" />
+            수익률 히트맵 (봇별/일별 ROI)
+          </h3>
+          <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">
+            지난 {period}일간 봇별 실제 수익률 분포
+          </p>
+        </div>
+        <div className="flex items-center gap-2 text-[10px]">
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-blue-700/60" /> 0-0.5%</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-green-600/60" /> 0.5-1%</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-yellow-700/60" /> 1-1.5%</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-red-600/60" /> 1.5%+</span>
+        </div>
+      </div>
+
+      {products.length === 0 || dates.length === 0 ? (
+        <div className="flex items-center justify-center h-32 text-[oklch(0.45_0.02_260)] text-sm">
+          해당 기간에 수익 데이터가 없습니다.
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr>
+                <th className="text-left text-[oklch(0.5_0.02_260)] font-medium p-2 sticky left-0 bg-[oklch(0.12_0.022_260)] z-10 min-w-[120px]">봇 제품</th>
+                {dates.slice(-14).map(date => (
+                  <th key={date} className="text-center text-[oklch(0.5_0.02_260)] font-medium p-1 min-w-[48px]">
+                    {date.slice(5)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {products.map((product: any) => (
+                <tr key={product.id} className="border-t border-[oklch(0.18_0.025_260)]">
+                  <td className="p-2 text-white font-medium sticky left-0 bg-[oklch(0.12_0.022_260)] z-10">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate max-w-[100px]">{product.name}</span>
+                      <span className="text-[oklch(0.5_0.02_260)] text-[10px]">({product.dailyRoi}%)</span>
+                    </div>
+                  </td>
+                  {dates.slice(-14).map(date => {
+                    const cell = data.find((d: any) => d.date === date && d.botProductId === product.id);
+                    const roi = cell?.roiPercent || 0;
+                    return (
+                      <td key={date} className="p-1 text-center">
+                        <div
+                          className={`rounded px-1 py-1.5 ${getHeatColor(roi)} transition-all hover:ring-1 hover:ring-white/20`}
+                          title={`${product.name} | ${date} | ROI: ${roi.toFixed(2)}% | 배분: $${cell?.totalDistributed?.toFixed(2) || '0'}`}
+                        >
+                          <span className={`font-mono text-[10px] ${getHeatText(roi)}`}>
+                            {roi > 0 ? roi.toFixed(1) : "–"}
+                          </span>
+                        </div>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

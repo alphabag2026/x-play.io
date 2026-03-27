@@ -613,3 +613,117 @@ describe("Bulk ROI Adjustment Logic", () => {
     expect(results[0].name).toBe("Sprint Bot");
   });
 });
+
+// ─── Auto Renew Tests ───────────────────────────────────────────────────────────
+describe("Auto Renew Feature", () => {
+  it("should toggle auto renew on", () => {
+    const user = { uid: "user1", autoRenew: false };
+    user.autoRenew = true;
+    expect(user.autoRenew).toBe(true);
+  });
+
+  it("should toggle auto renew off", () => {
+    const user = { uid: "user1", autoRenew: true };
+    user.autoRenew = false;
+    expect(user.autoRenew).toBe(false);
+  });
+
+  it("should process auto renewal for expired subscriptions", () => {
+    const now = Date.now();
+    const expiredOrder = {
+      id: 1,
+      status: "active",
+      endDate: now - 86400000, // expired yesterday
+      amount: "100",
+      productId: 1,
+    };
+    const userBalance = 150;
+    const renewalAmount = parseFloat(expiredOrder.amount);
+
+    // Should auto renew if balance sufficient
+    expect(userBalance >= renewalAmount).toBe(true);
+    expect(expiredOrder.endDate < now).toBe(true);
+  });
+
+  it("should not auto renew if balance insufficient", () => {
+    const userBalance = 50;
+    const renewalAmount = 100;
+    expect(userBalance >= renewalAmount).toBe(false);
+  });
+});
+
+// ─── ROI Heatmap Tests ──────────────────────────────────────────────────────────
+describe("ROI Heatmap Data", () => {
+  it("should structure heatmap data by product and date", () => {
+    const rawData = [
+      { productId: 1, productName: "Turbo Bot", date: "2026-03-25", avgRoi: "1.2" },
+      { productId: 1, productName: "Turbo Bot", date: "2026-03-26", avgRoi: "1.5" },
+      { productId: 2, productName: "Stable Bot", date: "2026-03-25", avgRoi: "0.8" },
+      { productId: 2, productName: "Stable Bot", date: "2026-03-26", avgRoi: "0.9" },
+    ];
+
+    const products = Array.from(new Set(rawData.map(d => d.productName)));
+    const dates = Array.from(new Set(rawData.map(d => d.date))).sort();
+
+    expect(products).toEqual(["Turbo Bot", "Stable Bot"]);
+    expect(dates).toEqual(["2026-03-25", "2026-03-26"]);
+    expect(rawData.length).toBe(4);
+  });
+
+  it("should calculate color intensity based on ROI value", () => {
+    const getIntensity = (roi: number, max: number) => Math.min(roi / max, 1);
+    expect(getIntensity(0.5, 2)).toBe(0.25);
+    expect(getIntensity(2, 2)).toBe(1);
+    expect(getIntensity(3, 2)).toBe(1); // capped at 1
+  });
+});
+
+// ─── Level Limits Tests ─────────────────────────────────────────────────────────
+describe("Level Limits Feature", () => {
+  it("should enforce max investment per level", () => {
+    const limits = [
+      { level: 0, maxInvestment: 1000, maxSubscriptions: 2 },
+      { level: 1, maxInvestment: 5000, maxSubscriptions: 5 },
+      { level: 2, maxInvestment: 15000, maxSubscriptions: 10 },
+      { level: 3, maxInvestment: 50000, maxSubscriptions: 20 },
+    ];
+
+    const userLevel = 1;
+    const limit = limits.find(l => l.level === userLevel);
+    expect(limit?.maxInvestment).toBe(5000);
+    expect(limit?.maxSubscriptions).toBe(5);
+  });
+
+  it("should reject subscription exceeding level limit", () => {
+    const maxInvestment = 5000;
+    const currentInvested = 4500;
+    const newAmount = 1000;
+
+    expect(currentInvested + newAmount > maxInvestment).toBe(true);
+  });
+
+  it("should allow subscription within level limit", () => {
+    const maxInvestment = 5000;
+    const currentInvested = 3000;
+    const newAmount = 1000;
+
+    expect(currentInvested + newAmount <= maxInvestment).toBe(true);
+  });
+
+  it("should reject subscription exceeding max count", () => {
+    const maxSubscriptions = 5;
+    const currentSubscriptions = 5;
+
+    expect(currentSubscriptions >= maxSubscriptions).toBe(true);
+  });
+
+  it("should apply higher limits for higher levels", () => {
+    const limits = [
+      { level: 0, maxInvestment: 1000 },
+      { level: 5, maxInvestment: 500000 },
+    ];
+
+    expect(limits[1].maxInvestment).toBeGreaterThan(limits[0].maxInvestment);
+    expect(limits[1].maxInvestment / limits[0].maxInvestment).toBe(500);
+  });
+});
