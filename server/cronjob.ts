@@ -7,20 +7,29 @@ import { exchangeOrders, rewardDistributions, botUsers, botProducts } from "../d
 import { eq, and, sql, isNotNull, count, sum } from "drizzle-orm";
 import { notifyRewardDistributed, notifySubscriptionExpiring, sendMessage } from "./telegram";
 import { broadcastRewardDistributed, broadcastCronJobComplete, broadcastSubscriptionExpiring } from "./realtime";
-import { notifications } from "../drizzle/schema";
+import { notifications, levelLimits } from "../drizzle/schema";
 
-// 추천인 보너스 비율 (레벨별)
-const REFERRAL_BONUS_RATES: Record<number, number> = {
-  0: 0,      // 레벨 0: 추천 보너스 없음
-  1: 0.05,   // 레벨 1: 5%
-  2: 0.08,   // 레벨 2: 8%
-  3: 0.10,   // 레벨 3: 10%
-  4: 0.12,   // 레벨 4: 12%
-  5: 0.15,   // 레벨 5: 15%
-  6: 0.18,   // 레벨 6: 18%
-  7: 0.20,   // 레벨 7: 20%
-  8: 0.25,   // 레벨 8: 25%
+// 추천인 보너스 비율 폴백 (레벨별) - DB에 데이터 없을 때 사용
+const REFERRAL_BONUS_RATES_FALLBACK: Record<number, number> = {
+  0: 0, 1: 0.05, 2: 0.08, 3: 0.10, 4: 0.12, 5: 0.15, 6: 0.18, 7: 0.20, 8: 0.25,
 };
+
+// DB에서 레벨별 보너스 비율 로드
+async function loadReferralBonusRates(): Promise<Record<number, number>> {
+  try {
+    const db = await getDb();
+    if (!db) return REFERRAL_BONUS_RATES_FALLBACK;
+    const limits = await db.select({ level: levelLimits.level, referralBonusRate: levelLimits.referralBonusRate }).from(levelLimits);
+    if (limits.length === 0) return REFERRAL_BONUS_RATES_FALLBACK;
+    const rates: Record<number, number> = {};
+    for (const l of limits) {
+      rates[l.level] = parseFloat(l.referralBonusRate) / 100; // DB에는 %단위(5=5%), 코드에서는 0.05
+    }
+    return rates;
+  } catch {
+    return REFERRAL_BONUS_RATES_FALLBACK;
+  }
+}
 
 interface CronJobResult {
   success: boolean;
@@ -63,6 +72,10 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
   try {
     const db = await getDb();
     if (!db) throw new Error("Database not available");
+
+    // 0. DB에서 레벨별 추천 보너스 비율 로드
+    const referralBonusRates = await loadReferralBonusRates();
+
     // 1. 활성 주문 조회 (status = 'active', isPausedReward = false)
     const activeOrders = await db
       .select({
@@ -189,7 +202,7 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
               .where(eq(botUsers.uid, user.referrerUid));
 
             if (referrer && !referrer.isPausedReward) {
-              const bonusRate = REFERRAL_BONUS_RATES[referrer.level] || 0;
+              const bonusRate = referralBonusRates[referrer.level] ?? 0;
               if (bonusRate > 0) {
                 const referralBonus = dailyEarning * bonusRate;
 

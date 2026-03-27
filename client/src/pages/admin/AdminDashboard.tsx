@@ -1,10 +1,19 @@
 import { useState, useCallback, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { Users, ShoppingCart, TrendingUp, DollarSign, Activity, Clock, BarChart3, ArrowUpRight, Wifi, WifiOff, Bell, PieChart, Download, Play, Loader2 } from "lucide-react";
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LineChart, Line, Legend } from "recharts";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LineChart, Line, Legend, PieChart as RechartsPieChart, Pie, Cell } from "recharts";
 import { useRealtime, LiveOrder, LiveUser } from "@/hooks/useRealtime";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
+
+const BOT_COLORS = [
+  "oklch(0.7 0.15 260)", // blue
+  "oklch(0.7 0.15 150)", // green
+  "oklch(0.7 0.15 30)",  // orange
+  "oklch(0.7 0.15 320)", // pink
+  "oklch(0.7 0.15 200)", // cyan
+  "oklch(0.7 0.15 80)",  // yellow
+];
 
 function StatCard({
   title, value, subtitle, icon, trend, color, live
@@ -579,6 +588,106 @@ function RevenueForecastSection() {
             <Area yAxisId="right" type="monotone" dataKey="cumulativeRevenue" name="누적 예상 수익" stroke="oklch(0.7 0.15 150)" fill="url(#cumulativeGrad)" strokeWidth={2} strokeDasharray="5 5" />
           </AreaChart>
         </ResponsiveContainer>
+      )}
+      {/* Bot Revenue Pie Chart */}
+      {forecastData?.botSummary && forecastData.botSummary.length > 0 && (
+        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Investment Distribution Donut */}
+          <div className="bg-[oklch(0.15_0.025_260)] rounded-lg p-4 border border-[oklch(0.22_0.035_260)]">
+            <h4 className="text-xs font-semibold text-white mb-3 flex items-center gap-2">
+              <PieChart className="w-3.5 h-3.5 text-purple-400" />
+              봇별 투자 비중
+            </h4>
+            <ResponsiveContainer width="100%" height={200}>
+              <RechartsPieChart>
+                <Pie
+                  data={forecastData.botSummary.map((b: any, i: number) => ({
+                    name: b.name,
+                    value: b.invested,
+                    fill: BOT_COLORS[i % BOT_COLORS.length],
+                  }))}
+                  cx="50%" cy="50%" innerRadius={50} outerRadius={80}
+                  paddingAngle={3} dataKey="value"
+                  label={({ name, percent }: any) => `${name} ${(percent * 100).toFixed(0)}%`}
+                >
+                  {forecastData.botSummary.map((_: any, i: number) => (
+                    <Cell key={i} fill={BOT_COLORS[i % BOT_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip {...tooltipStyle} formatter={(value: number) => [`$${value.toLocaleString()}`, '']} />
+              </RechartsPieChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* Daily Revenue Distribution Donut */}
+          <div className="bg-[oklch(0.15_0.025_260)] rounded-lg p-4 border border-[oklch(0.22_0.035_260)]">
+            <h4 className="text-xs font-semibold text-white mb-3 flex items-center gap-2">
+              <TrendingUp className="w-3.5 h-3.5 text-green-400" />
+              봇별 일 예상 수익
+            </h4>
+            <ResponsiveContainer width="100%" height={200}>
+              <RechartsPieChart>
+                <Pie
+                  data={forecastData.botSummary.map((b: any, i: number) => ({
+                    name: b.name,
+                    value: b.dailyRevenue,
+                    fill: BOT_COLORS[i % BOT_COLORS.length],
+                  }))}
+                  cx="50%" cy="50%" innerRadius={50} outerRadius={80}
+                  paddingAngle={3} dataKey="value"
+                  label={({ name, percent }: any) => `${name} ${(percent * 100).toFixed(0)}%`}
+                >
+                  {forecastData.botSummary.map((_: any, i: number) => (
+                    <Cell key={i} fill={BOT_COLORS[i % BOT_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip {...tooltipStyle} formatter={(value: number) => [`$${value.toLocaleString()}`, '']} />
+              </RechartsPieChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* Bot Summary Table */}
+          <div className="md:col-span-2 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-[oklch(0.5_0.02_260)] text-xs border-b border-[oklch(0.18_0.025_260)]">
+                  <th className="text-left p-2">봇</th>
+                  <th className="text-right p-2">주문 수</th>
+                  <th className="text-right p-2">투자액</th>
+                  <th className="text-right p-2">일 예상 수익</th>
+                  <th className="text-right p-2">투자 비중</th>
+                </tr>
+              </thead>
+              <tbody>
+                {forecastData.botSummary.map((bot: any, i: number) => {
+                  const totalInvested = forecastData.botSummary.reduce((s: number, b: any) => s + b.invested, 0);
+                  const pct = totalInvested > 0 ? ((bot.invested / totalInvested) * 100).toFixed(1) : "0";
+                  return (
+                    <tr key={i} className="border-b border-[oklch(0.15_0.02_260)] hover:bg-[oklch(0.14_0.02_260)]">
+                      <td className="p-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: BOT_COLORS[i % BOT_COLORS.length] }} />
+                          <span className="text-white text-xs">{bot.name}</span>
+                        </div>
+                      </td>
+                      <td className="p-2 text-right text-white font-mono text-xs">{bot.orderCount}</td>
+                      <td className="p-2 text-right text-white font-mono text-xs">${bot.invested.toLocaleString()}</td>
+                      <td className="p-2 text-right text-green-400 font-mono text-xs">${bot.dailyRevenue.toLocaleString()}</td>
+                      <td className="p-2 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <div className="w-16 h-1.5 bg-[oklch(0.18_0.02_260)] rounded-full overflow-hidden">
+                            <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: BOT_COLORS[i % BOT_COLORS.length] }} />
+                          </div>
+                          <span className="text-xs text-gray-400 font-mono">{pct}%</span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </div>
   );

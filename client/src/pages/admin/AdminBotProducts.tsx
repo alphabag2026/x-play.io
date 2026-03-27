@@ -299,7 +299,7 @@ function LevelLimitsSection() {
   const adminToken = localStorage.getItem("admin_token") || "";
   const [limits, setLimits] = useState<any[]>([]);
   const [editLevel, setEditLevel] = useState<number | null>(null);
-  const [editData, setEditData] = useState({ maxInvestment: "", maxSubscriptions: 0, description: "" });
+  const [editData, setEditData] = useState({ maxInvestment: "", maxSubscriptions: 0, referralBonusRate: "0", description: "" });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -346,6 +346,7 @@ function LevelLimitsSection() {
               <th className="text-left p-2">레벨</th>
               <th className="text-right p-2">최대 투자(₮)</th>
               <th className="text-right p-2">최대 구독 수</th>
+              <th className="text-right p-2">추천 보너스(%)</th>
               <th className="text-left p-2">설명</th>
               <th className="text-center p-2">액션</th>
             </tr>
@@ -375,6 +376,14 @@ function LevelLimitsSection() {
                       <span className="text-white">{existing?.maxSubscriptions ?? "–"}</span>
                     )}
                   </td>
+                  <td className="p-2 text-right">
+                    {isEditing ? (
+                      <Input type="number" step="0.5" value={editData.referralBonusRate} onChange={e => setEditData({ ...editData, referralBonusRate: e.target.value })}
+                        className="w-20 h-7 text-xs bg-[#0a0a14] border-gray-700 text-white text-right ml-auto" />
+                    ) : (
+                      <span className="text-green-400 font-mono">{existing?.referralBonusRate ? `${parseFloat(existing.referralBonusRate)}%` : "0%"}</span>
+                    )}
+                  </td>
                   <td className="p-2">
                     {isEditing ? (
                       <Input value={editData.description} onChange={e => setEditData({ ...editData, description: e.target.value })}
@@ -400,6 +409,7 @@ function LevelLimitsSection() {
                           setEditData({
                             maxInvestment: existing?.maxInvestment || "10000",
                             maxSubscriptions: existing?.maxSubscriptions ?? 5,
+                            referralBonusRate: existing?.referralBonusRate || "0",
                             description: existing?.description || "",
                           });
                         }}>

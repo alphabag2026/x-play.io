@@ -277,3 +277,16 @@
 - [x] UI: 백오피스 환급 심사 페이지 (AdminRefundReview - 대기/승인/거절 필터)
 - [x] 서버: 수익 예측 API (getRevenueForecast - 활성 주문 기반 + 누적 수익 + 봇별 요약)
 - [x] UI: 관리자 대시보드 수익 예측 차트 (RevenueForecastSection - 7/30일 + 요약 4개 카드)
+
+## 자동 USDT 송금 + 레벨별 보너스 + 봇별 파이차트
+- [x] 서버: 환급 승인 시 자동 USDT 송금 모듈 (Polygon USDT ERC-20, usdtTransfer.ts, ethers.js)
+- [x] 서버: transferUSDT + getTransferStatus 함수 구현
+- [x] 서버: reviewRefund API에 autoSend 옵션 추가 + txHash 자동 기록
+- [x] 서버: 송금 실패 시 fallback 처리 (상태 롤백 + 관리자 알림)
+- [x] UI: 백오피스 환급 심사에서 자동 송금 체크박스 + 송금 상태 표시 + Polygonscan 링크
+- [x] DB: levelLimits에 referralBonusRate 컨럼 추가 + 기본 데이터 설정 (Lv.0:3% ~ Lv.5:15%)
+- [x] 서버: 크론잡 보너스 배분 로직을 DB 기반 동적 비율로 변경 (levelLimits.referralBonusRate)
+- [x] 서버: updateLevelLimit API에 referralBonusRate 필드 추가
+- [x] UI: 백오피스 레벨 한도 테이블에 추천 보너스 비율(%) 컨럼 추가
+- [x] 서버: 수익 예측 API에 botSummary 데이터 포함 (봇별 투자액, 일 수익, 주문 수)
+- [x] UI: 관리자 대시보드 봇별 투자 비중 + 일 예상 수익 도넛 파이차트 (RechartsPieChart) + 요약 테이블

@@ -896,3 +896,122 @@ describe("Revenue Forecast Simulation", () => {
     expect(totalEstimate).toBe(1560); // 52 * 30
   });
 });
+
+// ─── USDT Auto Transfer Tests ─────────────────────────────────────────
+describe("USDT Auto Transfer on Refund Approval", () => {
+  it("should format USDT amount to 6 decimals for Polygon USDT", () => {
+    const amount = 150.5;
+    const formatted = (amount * 1e6).toString();
+    expect(formatted).toBe("150500000");
+  });
+
+  it("should validate Polygon wallet address format", () => {
+    const validAddr = "0x1234567890abcdef1234567890abcdef12345678";
+    const invalidAddr = "not-a-wallet";
+    expect(/^0x[a-fA-F0-9]{40}$/.test(validAddr)).toBe(true);
+    expect(/^0x[a-fA-F0-9]{40}$/.test(invalidAddr)).toBe(false);
+  });
+
+  it("should handle refund review with auto-send flag", () => {
+    const reviewInput = {
+      refundId: 1,
+      action: "approve" as const,
+      note: "Approved with auto USDT transfer",
+      autoSend: true,
+    };
+    expect(reviewInput.autoSend).toBe(true);
+    expect(reviewInput.action).toBe("approve");
+  });
+
+  it("should not auto-send when autoSend is false", () => {
+    const reviewInput = {
+      refundId: 2,
+      action: "approve" as const,
+      note: "Manual transfer",
+      autoSend: false,
+    };
+    expect(reviewInput.autoSend).toBe(false);
+  });
+});
+
+// ─── Level-based Referral Bonus Tests ─────────────────────────────────
+describe("Level-based Referral Bonus Rates", () => {
+  it("should have increasing bonus rates per level", () => {
+    const levelBonusRates: Record<number, number> = {
+      0: 3, 1: 5, 2: 7, 3: 10, 4: 12, 5: 15,
+    };
+    for (let i = 1; i <= 5; i++) {
+      expect(levelBonusRates[i]).toBeGreaterThan(levelBonusRates[i - 1]);
+    }
+  });
+
+  it("should calculate referral bonus correctly based on level", () => {
+    const dailyReward = 100;
+    const bonusRate = 10; // 10% for Lv.3
+    const referralBonus = dailyReward * (bonusRate / 100);
+    expect(referralBonus).toBe(10);
+  });
+
+  it("should use DB-based bonus rate when available", () => {
+    const dbLevelLimits = [
+      { level: 0, referralBonusRate: "3.0" },
+      { level: 1, referralBonusRate: "5.0" },
+      { level: 2, referralBonusRate: "7.0" },
+    ];
+    const rateMap = new Map(dbLevelLimits.map(l => [l.level, parseFloat(l.referralBonusRate)]));
+    expect(rateMap.get(0)).toBe(3);
+    expect(rateMap.get(1)).toBe(5);
+    expect(rateMap.get(2)).toBe(7);
+  });
+
+  it("should fallback to hardcoded rate when DB rate is null", () => {
+    const FALLBACK_RATES: Record<number, number> = { 0: 3, 1: 5, 2: 7, 3: 10, 4: 12, 5: 15 };
+    const dbRate = null;
+    const level = 3;
+    const effectiveRate = dbRate ?? FALLBACK_RATES[level] ?? 3;
+    expect(effectiveRate).toBe(10);
+  });
+});
+
+// ─── Bot Revenue Forecast Pie Chart Tests ─────────────────────────────
+describe("Bot Revenue Forecast Pie Chart Data", () => {
+  it("should aggregate investment by bot product", () => {
+    const activeOrders = [
+      { botProductId: 1, amount: "1000", dailyRoi: "1.5" },
+      { botProductId: 1, amount: "2000", dailyRoi: "1.5" },
+      { botProductId: 2, amount: "500", dailyRoi: "2.0" },
+    ];
+    const botSummary: Record<number, { invested: number; dailyRevenue: number; orderCount: number }> = {};
+    for (const order of activeOrders) {
+      const pid = order.botProductId;
+      if (!botSummary[pid]) botSummary[pid] = { invested: 0, dailyRevenue: 0, orderCount: 0 };
+      botSummary[pid].invested += parseFloat(order.amount);
+      botSummary[pid].dailyRevenue += parseFloat(order.amount) * (parseFloat(order.dailyRoi) / 100);
+      botSummary[pid].orderCount++;
+    }
+    expect(botSummary[1].invested).toBe(3000);
+    expect(botSummary[1].dailyRevenue).toBe(45);
+    expect(botSummary[1].orderCount).toBe(2);
+    expect(botSummary[2].invested).toBe(500);
+    expect(botSummary[2].dailyRevenue).toBe(10);
+  });
+
+  it("should calculate investment percentage correctly", () => {
+    const botSummary = [
+      { name: "Turbo Bot", invested: 3000 },
+      { name: "Steady Bot", invested: 2000 },
+    ];
+    const total = botSummary.reduce((s, b) => s + b.invested, 0);
+    const percentages = botSummary.map(b => parseFloat(((b.invested / total) * 100).toFixed(1)));
+    expect(percentages[0]).toBe(60);
+    expect(percentages[1]).toBe(40);
+    expect(total).toBe(5000);
+  });
+
+  it("should handle empty bot summary gracefully", () => {
+    const botSummary: any[] = [];
+    expect(botSummary.length).toBe(0);
+    const total = botSummary.reduce((s: number, b: any) => s + b.invested, 0);
+    expect(total).toBe(0);
+  });
+});

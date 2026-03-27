@@ -282,6 +282,7 @@ export const levelLimits = mysqlTable("level_limits", {
   level: int("level").notNull().unique(),
   maxInvestment: decimal("maxInvestment", { precision: 18, scale: 8 }).notNull(),
   maxSubscriptions: int("maxSubscriptions").notNull(),
+  referralBonusRate: decimal("referralBonusRate", { precision: 5, scale: 2 }).notNull().default("0"),
   description: varchar("description", { length: 200 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

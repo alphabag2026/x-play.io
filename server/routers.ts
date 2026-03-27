@@ -15,6 +15,7 @@ import { hashPassword, verifyPassword, generateTotpSecret, generateQRCode, verif
 import { broadcastNewOrder, broadcastNewUser, broadcastRedemptionRequest, broadcastOrderUpdate } from "./realtime";
 import { walletRouter } from "./routers/wallet";
 import { notifyAdminNewUser, notifyAdminRedemptionRequest, notifyAdminLargeOrder, notifyRedemptionStatus, isTelegramConfigured, sendMessage, notifyPaymentApproved, notifyPaymentRejected, notifyAdminNewPayment } from "./telegram";
+import { transferUSDT, isAutoTransferConfigured, getPayoutWalletBalance } from "./usdtTransfer";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function maskAddress(addr: string): string {
@@ -1079,6 +1080,7 @@ const botProductsRouter = router({
       level: z.number(),
       maxInvestment: z.string(),
       maxSubscriptions: z.number(),
+      referralBonusRate: z.string().default("0"),
       description: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
@@ -1093,6 +1095,7 @@ const botProductsRouter = router({
           .set({
             maxInvestment: input.maxInvestment,
             maxSubscriptions: input.maxSubscriptions,
+            referralBonusRate: input.referralBonusRate,
             description: input.description || existing.description,
           })
           .where(eq(levelLimits.level, input.level));
@@ -1101,6 +1104,7 @@ const botProductsRouter = router({
           level: input.level,
           maxInvestment: input.maxInvestment,
           maxSubscriptions: input.maxSubscriptions,
+          referralBonusRate: input.referralBonusRate,
           description: input.description,
         });
       }
@@ -1109,7 +1113,7 @@ const botProductsRouter = router({
         adminId: ctx.adminUser?.id,
         adminName: ctx.adminUser?.name || "Admin",
         action: "UPDATE_LEVEL_LIMIT",
-        description: `Updated level ${input.level} limit: max ₮${input.maxInvestment}, ${input.maxSubscriptions} subs`,
+        description: `Updated level ${input.level} limit: max ₮${input.maxInvestment}, ${input.maxSubscriptions} subs, bonus ${input.referralBonusRate}%`,
         newValue: input,
       });
 
@@ -1278,32 +1282,60 @@ const refundRouter = router({
       status: z.enum(["approved", "rejected"]),
       note: z.string().optional(),
       txHash: z.string().optional(),
+      autoTransfer: z.boolean().default(false),
     }))
     .mutation(async ({ input, ctx }) => {
       const db = await getDb();
       if (!db) throw new Error("DB unavailable");
 
+      // 환급 정보 먼저 조회
+      const [refund] = await db.select().from(refundRequests).where(eq(refundRequests.id, input.id));
+      if (!refund) throw new Error("Refund request not found");
+
+      let finalTxHash = input.txHash;
+      let transferError: string | undefined;
+
+      // 승인 + 자동 송금 활성화 시 USDT 자동 전송
+      if (input.status === "approved" && input.autoTransfer && isAutoTransferConfigured()) {
+        const result = await transferUSDT(refund.walletAddress, refund.amount);
+        if (result.success && result.txHash) {
+          finalTxHash = result.txHash;
+        } else {
+          transferError = result.error;
+          // 자동 송금 실패 시에도 승인은 진행 (수동 송금 필요)
+        }
+      }
+
       await db.update(refundRequests).set({
         status: input.status,
         reviewedBy: ctx.adminUser?.id,
-        reviewNote: input.note,
-        txHash: input.txHash,
+        reviewNote: transferError
+          ? `${input.note || ""} [자동 송금 실패: ${transferError}]`
+          : input.note,
+        txHash: finalTxHash,
         reviewedAt: new Date(),
       }).where(eq(refundRequests.id, input.id));
 
       // 사용자 알림
-      const [refund] = await db.select().from(refundRequests).where(eq(refundRequests.id, input.id));
-      if (refund) {
-        const statusText = input.status === "approved" ? "승인" : "거절";
-        await db.insert(notifications).values({
-          userUid: refund.userUid,
-          type: "system",
-          title: `💰 환급 신청 ${statusText}`,
-          message: input.status === "approved"
-            ? `주문 ${refund.orderId}의 환급(₮${refund.amount})이 승인되었습니다.${input.txHash ? ` TxHash: ${input.txHash}` : ""}`
-            : `주문 ${refund.orderId}의 환급 신청이 거절되었습니다.${input.note ? ` 사유: ${input.note}` : ""}`,
-          metadata: { refundId: input.id, orderId: refund.orderId, status: input.status },
-        });
+      const statusText = input.status === "approved" ? "승인" : "거절";
+      await db.insert(notifications).values({
+        userUid: refund.userUid,
+        type: "system",
+        title: `💰 환급 신청 ${statusText}`,
+        message: input.status === "approved"
+          ? `주문 ${refund.orderId}의 환급(₮${refund.amount})이 승인되었습니다.${finalTxHash ? ` TxHash: ${finalTxHash}` : ""}${transferError ? " (자동 송금 실패, 수동 처리 필요)" : ""}`
+          : `주문 ${refund.orderId}의 환급 신청이 거절되었습니다.${input.note ? ` 사유: ${input.note}` : ""}`,
+        metadata: { refundId: input.id, orderId: refund.orderId, status: input.status, txHash: finalTxHash, autoTransfer: input.autoTransfer, transferError },
+      });
+
+      // 텔레그램 알림
+      const [botUser] = await db.select({ telegramChatId: botUsers.telegramChatId }).from(botUsers).where(eq(botUsers.uid, refund.userUid));
+      if (botUser?.telegramChatId && input.status === "approved") {
+        sendMessage({
+          chatId: botUser.telegramChatId,
+          text: `💰 <b>환급 승인</b>\n\n주문: ${refund.orderId}\n금액: ₮${refund.amount}\n${finalTxHash ? `TxHash: <code>${finalTxHash}</code>` : "수동 처리 예정"}`,
+          parseMode: "HTML",
+        }).catch(() => {});
       }
 
       await db.insert(auditLogs).values({
@@ -1312,11 +1344,27 @@ const refundRouter = router({
         action: `REFUND_${input.status.toUpperCase()}`,
         targetType: "refund_request",
         targetId: String(input.id),
-        description: `${input.status} refund request #${input.id}`,
-        newValue: { status: input.status, note: input.note, txHash: input.txHash },
+        description: `${input.status} refund request #${input.id}${input.autoTransfer ? " (auto transfer)" : ""}`,
+        newValue: { status: input.status, note: input.note, txHash: finalTxHash, autoTransfer: input.autoTransfer, transferError },
       });
 
-      return { success: true };
+      return { success: true, txHash: finalTxHash, transferError };
+    }),
+
+  // 페이아웃 지갑 잔액 조회
+  getPayoutBalance: customAdminProcedure
+    .query(async () => {
+      if (!isAutoTransferConfigured()) {
+        return { configured: false, balance: null };
+      }
+      const balance = await getPayoutWalletBalance();
+      return { configured: true, balance };
+    }),
+
+  // 자동 송금 설정 여부 확인
+  getTransferConfig: customAdminProcedure
+    .query(async () => {
+      return { configured: isAutoTransferConfigured() };
     }),
 });
 
