@@ -305,7 +305,10 @@ function LevelLimitsSection() {
   useEffect(() => {
     fetch(`/api/trpc/botProducts.getLevelLimits`, { headers: { "x-admin-token": adminToken } })
       .then(r => r.json())
-      .then(d => setLimits(d?.result?.data || []))
+      .then(d => {
+        const raw = d?.result?.data;
+        setLimits((raw && typeof raw === 'object' && 'json' in raw ? raw.json : raw) || []);
+      })
       .catch(() => {});
   }, [adminToken]);
 
@@ -321,7 +324,8 @@ function LevelLimitsSection() {
       // Refresh
       const res = await fetch(`/api/trpc/botProducts.getLevelLimits`, { headers: { "x-admin-token": adminToken } });
       const json = await res.json();
-      setLimits(json?.result?.data || []);
+      const rawLimits = json?.result?.data;
+      setLimits((rawLimits && typeof rawLimits === 'object' && 'json' in rawLimits ? rawLimits.json : rawLimits) || []);
       setEditLevel(null);
     } catch {
       toast.error("저장 실패");

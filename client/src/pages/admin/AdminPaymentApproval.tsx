@@ -22,7 +22,12 @@ async function adminFetch(path: string, input?: any) {
   });
   const json = await res.json();
   if (json.error) throw new Error(json.error.message || "API Error");
-  return json.result?.data;
+  const data = json.result?.data;
+  // tRPC with SuperJSON wraps response in {json: ..., meta: ...}
+  if (data && typeof data === 'object' && 'json' in data) {
+    return data.json;
+  }
+  return data;
 }
 
 async function adminMutate(path: string, input: any) {
@@ -38,7 +43,12 @@ async function adminMutate(path: string, input: any) {
   });
   const json = await res.json();
   if (json.error) throw new Error(json.error.message || "API Error");
-  return json.result?.data;
+  const data = json.result?.data;
+  // tRPC with SuperJSON wraps response in {json: ..., meta: ...}
+  if (data && typeof data === 'object' && 'json' in data) {
+    return data.json;
+  }
+  return data;
 }
 
 function formatDate(d: string | Date) {

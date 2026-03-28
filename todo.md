@@ -359,3 +359,6 @@
 - [x] Demo User 프로필 카드 영역 제거
 - [x] 트레이딩 터미널(행성+로그)을 대시보드 메인에 바로 표시 (봇 미구매 유저도 볼 수 있도록)
 - [x] 봇 카드 클릭 없이도 터미널이 항상 보이도록 변경
+
+## 버그 수정
+- [x] 관리자 결제 승인 페이지(payment-approval) TypeError: .filter is not a function 에러 수정 (SuperJSON 래핑 처리)

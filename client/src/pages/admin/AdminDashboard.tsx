@@ -569,7 +569,8 @@ function RoiHeatmapSection({ period }: { period: number }) {
     })
       .then(r => r.json())
       .then(d => {
-        setHeatmapData(d?.result?.data);
+        const raw = d?.result?.data;
+        setHeatmapData(raw && typeof raw === 'object' && 'json' in raw ? raw.json : raw);
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -885,7 +886,9 @@ function CsvExportSection() {
         headers: { "x-admin-token": adminToken },
       });
       const json = await res.json();
-      const csv = json?.result?.data?.csv;
+      const rawData = json?.result?.data;
+      const parsed = rawData && typeof rawData === 'object' && 'json' in rawData ? rawData.json : rawData;
+      const csv = parsed?.csv;
       if (!csv) { toast.error("데이터가 없습니다."); return; }
       const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
@@ -939,7 +942,8 @@ function CronJobSection() {
     fetch(`/api/trpc/admin.getCronStatus`, { headers: { "x-admin-token": adminToken } })
       .then(r => r.json())
       .then(d => {
-        const data = d?.result?.data;
+        const raw = d?.result?.data;
+        const data = raw && typeof raw === 'object' && 'json' in raw ? raw.json : raw;
         if (data) {
           setRunning(data.running);
           setLastResult(data.lastResult);
@@ -956,7 +960,8 @@ function CronJobSection() {
         body: JSON.stringify({}),
       });
       const json = await res.json();
-      const result = json?.result?.data;
+      const rawResult = json?.result?.data;
+      const result = rawResult && typeof rawResult === 'object' && 'json' in rawResult ? rawResult.json : rawResult;
       setLastResult(result);
       if (result?.success) {
         toast.success(`ROI 배분 완료: ${result.processedOrders}건 처리, $${result.totalDistributed} 배분`);
