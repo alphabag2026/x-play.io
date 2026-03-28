@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { useI18n } from "@/i18n";
 import NotificationPreferencesPanel from "@/components/NotificationPreferencesPanel";
 import BotTradingTerminal from "@/components/BotTradingTerminal";
+import InlineTradingTerminal from "@/components/InlineTradingTerminal";
 import { DynamicSheetBackground } from "@/components/DynamicBackground";
 import { useLocation } from "wouter";
 import { useRealtime } from "@/hooks/useRealtime";
@@ -378,43 +379,9 @@ export default function UserDashboard() {
             </div>
           </div>
         </div>
-        {/* Profile + Stats Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
-          {/* Profile */}
-          <div className="lg:col-span-1 bg-gradient-to-br from-[#151520] to-[#0d0d18] border border-gray-800/60 rounded-2xl p-5 relative overflow-hidden">
-            {/* Decorative orbit */}
-            <div className="absolute -top-3 -right-3 w-16 h-16 border border-purple-500/10 rounded-full animate-spin-slow" />
-            <div className="absolute -bottom-2 -left-2 w-12 h-12 border border-cyan-500/10 rounded-full animate-spin-slow" style={{ animationDirection: 'reverse' }} />
-            <div className="text-center">
-              <div className="w-14 h-14 bg-gradient-to-br from-red-600 to-orange-500 rounded-full flex items-center justify-center text-xl font-bold mx-auto mb-3">
-                {profile?.nickname ? profile.nickname[0].toUpperCase() : "?"}
-              </div>
-              <p className="text-white font-semibold text-sm">{profile?.nickname || "닉네임 없음"}</p>
-              <p className="text-gray-500 text-xs font-mono mt-0.5">UID: {profile?.uid}</p>
-              <Badge className="mt-2 bg-red-900/40 text-red-300 text-xs border border-red-800/40">Lv.{profile?.level ?? 0}</Badge>
-            </div>
-            <div className="mt-4 pt-3 border-t border-gray-800/40 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-gray-500">초대코드</span>
-                <div className="flex items-center gap-1">
-                  <span className="text-yellow-400 font-mono">{profile?.inviteCode}</span>
-                  <button onClick={() => {
-                    navigator.clipboard.writeText(`${window.location.origin}/#/?ref=${profile?.inviteCode}`);
-                    toast.success("초대 링크 복사!");
-                  }} className="text-gray-500 hover:text-yellow-400"><Copy className="w-3 h-3" /></button>
-                </div>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-gray-500">수익 주소</span>
-                <span className="text-gray-300 font-mono text-[10px] truncate max-w-[100px]">
-                  {profile?.receiveAddress ? `${profile.receiveAddress.slice(0, 6)}...${profile.receiveAddress.slice(-4)}` : "미설정"}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Stats Cards */}
-          <div className="lg:col-span-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {/* Stats Row */}
+        <div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               { label: "총 수익", value: `${totalEarned.toFixed(2)}`, unit: "USDT", icon: TrendingUp, color: "#34d399" },
               { label: "활성 구독", value: `${activeSubs.length}`, unit: "개", icon: Bot, color: "#a78bfa" },
@@ -607,6 +574,21 @@ export default function UserDashboard() {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Inline Trading Terminal - visible to all users */}
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-bold text-white">트레이딩 모니터</h2>
+              <div className="flex items-center gap-1 bg-green-900/30 border border-green-800/30 rounded-full px-2 py-0.5">
+                <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                <span className="text-green-400 text-[9px] font-medium">LIVE</span>
+              </div>
+            </div>
+            <span className="text-gray-600 text-[10px]">실시간 차익거래 모니터링</span>
+          </div>
+          <InlineTradingTerminal />
         </div>
 
         {/* Quick Active Subscriptions */}
