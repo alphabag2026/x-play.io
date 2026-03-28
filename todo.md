@@ -362,3 +362,12 @@
 
 ## 버그 수정
 - [x] 관리자 결제 승인 페이지(payment-approval) TypeError: .filter is not a function 에러 수정 (SuperJSON 래핑 처리)
+
+## 관리자 페이지 3대 개선
+- [x] SuperJSON 래핑 전수 검사: 모든 관리자 페이지에서 result?.data 패턴 찾아 수정 (8곳 전체 완료)
+- [x] 데모 시드 데이터: 차트/통계가 비어 보이지 않도록 실제와 유사한 데모 데이터 추가
+- [x] 데모 모드 읽기 전용: 생성/수정/삭제 기능 비활성화 (데이터 변경 방지)
+- [x] 서버: customAdminProcedure에 데모 토큰 mutation 자동 차단 (FORBIDDEN 에러)
+- [x] 서버: 20+ API에 데모 시드 데이터 추가 (대시보드/차트/사용자/주문/환급/설정/계약/감사로그 등)
+- [x] UI: 모든 관리자 페이지 mutation 버튼 disabled={isDemo} 처리
+- [x] 테스트: demo-mode.test.ts 14개 테스트 케이스 통과 (시드 데이터 + mutation 차단 로직)

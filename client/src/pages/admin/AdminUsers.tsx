@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { Search, Pause, Play, ChevronLeft, ChevronRight, Eye, Tag, RotateCcw, TrendingUp, ShoppingCart, DollarSign } from "lucide-react";
 import { useI18n } from "@/i18n";
+import { useAdminDemo } from "@/hooks/useAdminDemo";
 
 // ─── User Detail Modal ────────────────────────────────────────────────────────
 function UserDetailModal({ uid, onClose }: { uid: string; onClose: () => void }) {
@@ -97,7 +98,7 @@ function UserDetailModal({ uid, onClose }: { uid: string; onClose: () => void })
             <div><span className="text-[oklch(0.5_0.02_260)]">지갑 주소:</span><br /><span className="font-mono text-[oklch(0.7_0.02_260)]">{user.walletAddress}</span></div>
             <div><span className="text-[oklch(0.5_0.02_260)]">수익 주소:</span><br /><span className="font-mono text-[oklch(0.7_0.02_260)]">{user.receiveAddress || "—"}</span></div>
             <div><span className="text-[oklch(0.5_0.02_260)]">추천인 UID:</span><br /><span className="font-mono text-[oklch(0.7_0.02_260)]">{user.referrerUid || "—"}</span></div>
-            <div><span className="text-[oklch(0.5_0.02_260)]">국가:</span><br /><span className="text-white">{user.country || "—"}</span></div>
+            <div><span className="text-[oklch(0.5_0.02_260)]">국가:</span><br /><span className="text-white">{(user as any).country || "—"}</span></div>
             <div><span className="text-[oklch(0.5_0.02_260)]">가입일:</span><br /><span className="text-white">{new Date(user.createdAt).toLocaleDateString()}</span></div>
             <div><span className="text-[oklch(0.5_0.02_260)]">사용자 유형:</span><br /><Badge className={user.userType === "internal" ? "bg-purple-500/20 text-purple-400 border-purple-500/30 text-xs" : "bg-[oklch(0.22_0.035_260)] text-[oklch(0.6_0.02_260)] text-xs"}>{user.userType}</Badge></div>
           </div>
@@ -242,6 +243,7 @@ function UserDetailModal({ uid, onClose }: { uid: string; onClose: () => void })
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function AdminUsers() {
   const { t } = useI18n();
+  const { isDemo, demoGuard } = useAdminDemo();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
@@ -282,10 +284,10 @@ export default function AdminUsers() {
           <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">{t.users.totalUsers}: {data?.total ?? 0}</p>
         </div>
         <div className="flex gap-2">
-          <Button size="sm" variant="outline" className="border-orange-500/30 text-orange-400 hover:bg-orange-500/10 text-xs" onClick={() => pauseAllMutation.mutate({ paused: true })}>
+          <Button size="sm" variant="outline" className="border-orange-500/30 text-orange-400 hover:bg-orange-500/10 text-xs" disabled={isDemo} onClick={() => { if (demoGuard()) return; pauseAllMutation.mutate({ paused: true }); }}>
             <Pause className="w-3 h-3 mr-1" /> {t.dashboard.pauseAllRewards}
           </Button>
-          <Button size="sm" variant="outline" className="border-green-500/30 text-green-400 hover:bg-green-500/10 text-xs" onClick={() => pauseAllMutation.mutate({ paused: false })}>
+          <Button size="sm" variant="outline" className="border-green-500/30 text-green-400 hover:bg-green-500/10 text-xs" disabled={isDemo} onClick={() => { if (demoGuard()) return; pauseAllMutation.mutate({ paused: false }); }}>
             <Play className="w-3 h-3 mr-1" /> Resume All
           </Button>
         </div>
@@ -383,7 +385,7 @@ export default function AdminUsers() {
                       <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-[oklch(0.6_0.02_260)] hover:text-white" onClick={() => setSelectedUid(user.uid)}>
                         <Eye className="w-3 h-3" />
                       </Button>
-                      <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-[oklch(0.6_0.02_260)] hover:text-white" onClick={() => pauseMutation.mutate({ uid: user.uid, paused: !user.isPausedReward })}>
+                      <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-[oklch(0.6_0.02_260)] hover:text-white" disabled={isDemo} onClick={() => { if (demoGuard()) return; pauseMutation.mutate({ uid: user.uid, paused: !user.isPausedReward }); }}>
                         {user.isPausedReward ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
                       </Button>
                     </div>

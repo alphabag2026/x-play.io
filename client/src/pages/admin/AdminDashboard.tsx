@@ -5,6 +5,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { useRealtime, LiveOrder, LiveUser, LiveEarnings, BotEarningsBreakdown } from "@/hooks/useRealtime";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
+import { useAdminDemo } from "@/hooks/useAdminDemo";
 
 const BOT_COLORS = [
   "oklch(0.7 0.15 260)", // blue
@@ -934,6 +935,7 @@ function CsvExportSection() {
 }
 
 function CronJobSection() {
+  const { isDemo, demoGuard } = useAdminDemo();
   const [running, setRunning] = useState(false);
   const [lastResult, setLastResult] = useState<any>(null);
   const adminToken = localStorage.getItem("admin_token") || "";
@@ -952,6 +954,7 @@ function CronJobSection() {
   }, []);
 
   const runManually = async () => {
+    if (demoGuard()) return;
     setRunning(true);
     try {
       const res = await fetch(`/api/trpc/admin.runCronManually`, {
@@ -1013,7 +1016,7 @@ function CronJobSection() {
         </div>
         <button
           onClick={runManually}
-          disabled={running}
+          disabled={running || isDemo}
           className="w-full flex items-center justify-center gap-2 p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 text-sm font-medium hover:bg-red-500/20 transition-colors disabled:opacity-50"
         >
           {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}

@@ -5,8 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
+import { useAdminDemo } from "@/hooks/useAdminDemo";
 
 function PrivateKeyManagement() {
+  const { isDemo, demoGuard } = useAdminDemo();
   const [privateKey, setPrivateKey] = useState("");
   const [rpcUrl, setRpcUrl] = useState("");
   const [showKey, setShowKey] = useState(false);
@@ -114,8 +116,8 @@ function PrivateKeyManagement() {
             />
           </div>
           <Button
-            onClick={() => setKeyMutation.mutate({ privateKey, rpcUrl: rpcUrl || undefined })}
-            disabled={!privateKey || setKeyMutation.isPending}
+            onClick={() => { if (demoGuard()) return; setKeyMutation.mutate({ privateKey, rpcUrl: rpcUrl || undefined }); }}
+            disabled={!privateKey || setKeyMutation.isPending || isDemo}
             className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
           >
             {setKeyMutation.isPending ? "Encrypting & Saving..." : "Encrypt & Save to Database"}
@@ -147,8 +149,8 @@ function PrivateKeyManagement() {
                 <Button
                   size="sm"
                   variant="destructive"
-                  onClick={() => deleteKeyMutation.mutate()}
-                  disabled={deleteKeyMutation.isPending}
+onClick={() => { if (demoGuard()) return; deleteKeyMutation.mutate(); }}
+                   disabled={deleteKeyMutation.isPending || isDemo}
                   className="h-7 text-xs"
                 >
                   {deleteKeyMutation.isPending ? "Deleting..." : "Yes, Delete"}
@@ -232,6 +234,7 @@ function BackupCodesDisplay({ codes, onClose }: { codes: string[]; onClose: () =
 
 export default function AdminSecurity() {
   const { t } = useI18n();
+  const { isDemo, demoGuard } = useAdminDemo();
   const [setupStep, setSetupStep] = useState<"password" | "qr" | "verify" | "done">("password");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -376,8 +379,8 @@ export default function AdminSecurity() {
                 </div>
               </div>
               <Button
-                onClick={() => getTotpQR.mutate({ username, password })}
-                disabled={!username || !password || getTotpQR.isPending}
+onClick={() => { if (demoGuard()) return; getTotpQR.mutate({ username, password }); }}
+                 disabled={!username || !password || getTotpQR.isPending || isDemo}
                 className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.5_0.22_25)] text-white"
               >
                 {getTotpQR.isPending ? t.common.loading : t.security.scanQR}
@@ -413,8 +416,8 @@ export default function AdminSecurity() {
                 />
               </div>
               <Button
-                onClick={() => enableTotp.mutate({ username, password, totpCode })}
-                disabled={totpCode.length !== 6 || enableTotp.isPending}
+onClick={() => { if (demoGuard()) return; enableTotp.mutate({ username, password, totpCode }); }}
+                 disabled={totpCode.length !== 6 || enableTotp.isPending || isDemo}
                 className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.5_0.22_25)] text-white"
               >
                 {enableTotp.isPending ? t.common.loading : t.security.enable2FA}
@@ -478,8 +481,8 @@ export default function AdminSecurity() {
                   />
                 </div>
                 <Button
-                  onClick={() => sendTestNotification.mutate({ chatId: testChatId, message: testMessage })}
-                  disabled={!testChatId || sendTestNotification.isPending}
+onClick={() => { if (demoGuard()) return; sendTestNotification.mutate({ chatId: testChatId, message: testMessage }); }}
+                   disabled={!testChatId || sendTestNotification.isPending || isDemo}
                   className="w-full bg-blue-600 hover:bg-blue-700 text-white"
                 >
                   {sendTestNotification.isPending ? t.common.loading : "Send Test Notification"}
@@ -563,9 +566,10 @@ export default function AdminSecurity() {
                               <Button
                                 size="sm"
                                 variant="destructive"
-                                onClick={() => {
-                                  resetTotp.mutate({ userId: admin.id });
-                                  setResetConfirmId(null);
+onClick={() => {
+                                   if (demoGuard()) return;
+                                   resetTotp.mutate({ userId: admin.id });
+                                   setResetConfirmId(null);
                                 }}
                                 disabled={resetTotp.isPending}
                                 className="h-7 text-xs"
@@ -632,8 +636,8 @@ export default function AdminSecurity() {
               />
             </div>
             <Button
-              onClick={() => regenerateBackupCodes.mutate({ username, password, totpCode: regenTotpCode })}
-              disabled={regenTotpCode.length !== 6 || !username || !password || regenerateBackupCodes.isPending}
+onClick={() => { if (demoGuard()) return; regenerateBackupCodes.mutate({ username, password, totpCode: regenTotpCode }); }}
+               disabled={regenTotpCode.length !== 6 || !username || !password || regenerateBackupCodes.isPending || isDemo}
               className="w-full bg-amber-600 hover:bg-amber-700 text-white"
             >
               {regenerateBackupCodes.isPending ? t.common.loading : "Regenerate Backup Codes"}

@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { RefreshCw, CheckCircle, XCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { useI18n } from "@/i18n";
+import { useAdminDemo } from "@/hooks/useAdminDemo";
 
 const statusColors: Record<string, string> = {
   pending: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
@@ -15,6 +16,7 @@ const statusColors: Record<string, string> = {
 
 export default function AdminRedemptionReview() {
   const { t } = useI18n();
+  const { isDemo, demoGuard } = useAdminDemo();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<string>("");
   const utils = trpc.useUtils();
@@ -75,10 +77,10 @@ export default function AdminRedemptionReview() {
                   <td className="px-4 py-3">
                     {req.status === "pending" && (
                       <div className="flex gap-1">
-                        <Button size="sm" variant="ghost" className="h-7 px-2 text-green-400 hover:bg-green-500/10" onClick={() => reviewMutation.mutate({ id: req.id, status: "approved" })}>
+                        <Button size="sm" variant="ghost" className="h-7 px-2 text-green-400 hover:bg-green-500/10" disabled={isDemo} onClick={() => { if (demoGuard()) return; reviewMutation.mutate({ id: req.id, status: "approved" }); }}>
                           <CheckCircle className="w-3.5 h-3.5" />
                         </Button>
-                        <Button size="sm" variant="ghost" className="h-7 px-2 text-red-400 hover:bg-red-500/10" onClick={() => reviewMutation.mutate({ id: req.id, status: "rejected" })}>
+                        <Button size="sm" variant="ghost" className="h-7 px-2 text-red-400 hover:bg-red-500/10" disabled={isDemo} onClick={() => { if (demoGuard()) return; reviewMutation.mutate({ id: req.id, status: "rejected" }); }}>
                           <XCircle className="w-3.5 h-3.5" />
                         </Button>
                       </div>

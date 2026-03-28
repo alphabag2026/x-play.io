@@ -37,19 +37,20 @@ export function getAdminSession() {
       localStorage.removeItem("xplaybot_admin_session");
       return null;
     }
-    return session as { token: string; username: string; role: string; expiresAt: string };
+    return session as { token: string; username: string; role: string; expiresAt: string; isDemo?: boolean };
   } catch {
     return null;
   }
 }
 
-export function setAdminSession(data: { sessionToken: string; username: string; role: string }) {
+export function setAdminSession(data: { sessionToken: string; username: string; role: string; isDemo?: boolean }) {
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   const sessionData = JSON.stringify({
     token: data.sessionToken,
     username: data.username,
     role: data.role,
     expiresAt,
+    isDemo: data.isDemo || false,
   });
   // Save to both cookie and localStorage for maximum compatibility
   setCookie("xplaybot_admin", sessionData, 1);
@@ -59,6 +60,11 @@ export function setAdminSession(data: { sessionToken: string; username: string; 
 export function clearAdminSession() {
   deleteCookie("xplaybot_admin");
   try { localStorage.removeItem("xplaybot_admin_session"); } catch {}
+}
+
+export function isAdminDemo(): boolean {
+  const session = getAdminSession();
+  return session?.isDemo === true;
 }
 
 // Hash-based navigation helper - sets window.location.hash for SPA routing
@@ -290,6 +296,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
           </div>
         </header>
+
+        {/* Demo Mode Banner */}
+        {session.isDemo && (
+          <div className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2 flex items-center justify-center gap-2">
+            <Shield className="w-4 h-4 text-amber-400" />
+            <span className="text-xs text-amber-300 font-medium">DEMO MODE — Read Only (데모 모드 — 읽기 전용)</span>
+          </div>
+        )}
 
         {/* Page Content */}
         <main className="flex-1 p-4 sm:p-6 overflow-auto">

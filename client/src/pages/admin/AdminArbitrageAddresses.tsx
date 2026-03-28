@@ -9,9 +9,11 @@ import { toast } from "sonner";
 import { Database, Plus, Trash2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useI18n } from "@/i18n";
+import { useAdminDemo } from "@/hooks/useAdminDemo";
 
 export default function AdminArbitrageAddresses() {
   const { t } = useI18n();
+  const { isDemo, demoGuard } = useAdminDemo();
   const utils = trpc.useUtils();
   const [open, setOpen] = useState(false);
   const { data: addresses, isLoading } = trpc.contracts.list.useQuery({ type: "arbitrage" });
@@ -46,7 +48,7 @@ export default function AdminArbitrageAddresses() {
             <DialogHeader>
               <DialogTitle className="font-display text-white">{t.arbitrage.addAddress}</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleSubmit(d => createMutation.mutate(d))} className="space-y-4 mt-2">
+            <form onSubmit={handleSubmit(d => { if (demoGuard()) return; createMutation.mutate(d); })} className="space-y-4 mt-2">
               <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.arbitrage.walletAddress}</Label><Input {...register("address")} placeholder="0x..." className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1 font-mono" /></div>
               <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.arbitrage.label}</Label><Input {...register("label")} placeholder="Arbitrage Pool #1" className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
               <Button type="submit" disabled={createMutation.isPending} className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0">
@@ -80,7 +82,7 @@ export default function AdminArbitrageAddresses() {
                 <td className="px-4 py-3 text-white text-xs">{parseFloat(addr.balance || "0").toFixed(4)}</td>
                 <td className="px-4 py-3"><Badge className={addr.isActive ? "bg-green-500/20 text-green-400 border-green-500/30 text-xs" : "bg-red-500/20 text-red-400 border-red-500/30 text-xs"}>{addr.isActive ? t.common.active : t.common.inactive}</Badge></td>
                 <td className="px-4 py-3">
-                  <Button size="sm" variant="ghost" className="h-7 px-2 text-red-400 hover:bg-red-500/10" onClick={() => deleteMutation.mutate({ id: addr.id })}>
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-red-400 hover:bg-red-500/10" disabled={isDemo} onClick={() => { if (demoGuard()) return; deleteMutation.mutate({ id: addr.id }); }}>
                     <Trash2 className="w-3.5 h-3.5" />
                   </Button>
                 </td>

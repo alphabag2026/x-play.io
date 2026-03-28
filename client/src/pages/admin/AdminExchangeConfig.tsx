@@ -9,9 +9,11 @@ import { toast } from "sonner";
 import { Sliders, Plus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useI18n } from "@/i18n";
+import { useAdminDemo } from "@/hooks/useAdminDemo";
 
 export default function AdminExchangeConfig() {
   const { t } = useI18n();
+  const { isDemo, demoGuard } = useAdminDemo();
   const utils = trpc.useUtils();
   const [open, setOpen] = useState(false);
   const { data: configs, isLoading } = trpc.settings.listExchangeConfigs.useQuery();
@@ -34,7 +36,7 @@ export default function AdminExchangeConfig() {
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button size="sm" className="bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0">
+            <Button size="sm" disabled={isDemo} className="bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0 disabled:opacity-50">
               <Plus className="w-4 h-4 mr-1" /> {t.exchangeConfig.addConfig}
             </Button>
           </DialogTrigger>
@@ -42,7 +44,7 @@ export default function AdminExchangeConfig() {
             <DialogHeader>
               <DialogTitle className="font-display text-white">{t.exchangeConfig.addConfig}</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleSubmit(d => createMutation.mutate(d))} className="space-y-4 mt-2">
+            <form onSubmit={handleSubmit(d => { if (demoGuard()) return; createMutation.mutate(d); })} className="space-y-4 mt-2">
               <div className="grid grid-cols-2 gap-3">
                 <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.common.name}</Label><Input {...register("name")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
                 <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.common.rate}</Label><Input {...register("rate")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
@@ -51,7 +53,7 @@ export default function AdminExchangeConfig() {
                 <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.exchangeConfig.minAmount}</Label><Input {...register("minAmount")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
                 <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.exchangeConfig.feeRate}</Label><Input {...register("fee")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
               </div>
-              <Button type="submit" disabled={createMutation.isPending} className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0">
+              <Button type="submit" disabled={createMutation.isPending || isDemo} className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0">
                 {createMutation.isPending ? t.common.loading : t.exchangeConfig.addConfig}
               </Button>
             </form>

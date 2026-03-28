@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Bot, Plus, Power, Sliders, ArrowUpDown, Check, RotateCcw } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useI18n } from "@/i18n";
+import { useAdminDemo } from "@/hooks/useAdminDemo";
 
 interface RoiAdjustment {
   productId: number;
@@ -20,6 +21,7 @@ interface RoiAdjustment {
 
 export default function AdminBotProducts() {
   const { t } = useI18n();
+  const { isDemo, demoGuard } = useAdminDemo();
   const utils = trpc.useUtils();
   const { data: products, isLoading } = trpc.botProducts.listAll.useQuery();
   const [open, setOpen] = useState(false);
@@ -81,6 +83,7 @@ export default function AdminBotProducts() {
       toast.info("변경된 항목이 없습니다");
       return;
     }
+    if (demoGuard()) return;
     bulkUpdateMutation.mutate({
       adjustments: changed.map(a => ({
         productId: a.productId,
@@ -203,7 +206,7 @@ export default function AdminBotProducts() {
               {/* Submit */}
               <Button
                 onClick={handleBulkSubmit}
-                disabled={bulkUpdateMutation.isPending || !adjustments.some(a => a.newRoi !== a.currentRoi)}
+                disabled={bulkUpdateMutation.isPending || isDemo || !adjustments.some(a => a.newRoi !== a.currentRoi)}
                 className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0 mt-3"
               >
                 {bulkUpdateMutation.isPending ? (
@@ -226,7 +229,7 @@ export default function AdminBotProducts() {
               <DialogHeader>
                 <DialogTitle className="font-display text-white">{t.botProducts.createProduct}</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleSubmit(d => createMutation.mutate({ ...d, cycleDays: Number(d.cycleDays) }))} className="space-y-4 mt-2">
+              <form onSubmit={handleSubmit(d => { if (demoGuard()) return; createMutation.mutate({ ...d, cycleDays: Number(d.cycleDays) }); })} className="space-y-4 mt-2">
                 <div className="grid grid-cols-2 gap-3">
                   <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.productName}</Label><Input {...register("name")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
                   <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.koreanName}</Label><Input {...register("nameKo")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
@@ -236,7 +239,7 @@ export default function AdminBotProducts() {
                   <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.cycleDays}</Label><Input type="number" {...register("cycleDays")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
                   <div><Label className="text-xs text-[oklch(0.65_0.02_260)]">{t.botProducts.totalRoi}</Label><Input {...register("totalRoi")} className="bg-[oklch(0.16_0.028_260)] border-[oklch(0.25_0.04_260)] text-white mt-1" /></div>
                 </div>
-                <Button type="submit" disabled={createMutation.isPending} className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0">
+                <Button type="submit" disabled={createMutation.isPending || isDemo} className="w-full bg-[oklch(0.55_0.22_25)] hover:bg-[oklch(0.6_0.22_25)] text-white border-0">
                   {createMutation.isPending ? t.common.loading : t.botProducts.createProduct}
                 </Button>
               </form>
@@ -281,7 +284,7 @@ export default function AdminBotProducts() {
               ${parseFloat(product.minAmount).toLocaleString()} – ${parseFloat(product.maxAmount).toLocaleString()} USDT
             </div>
             <Button size="sm" variant="outline" className="w-full border-[oklch(0.25_0.04_260)] text-[oklch(0.6_0.02_260)] hover:text-white text-xs"
-              onClick={() => updateMutation.mutate({ id: product.id, isActive: !product.isActive })}>
+              disabled={isDemo} onClick={() => { if (demoGuard()) return; updateMutation.mutate({ id: product.id, isActive: !product.isActive }); }}>
               <Power className="w-3 h-3 mr-1" />
               {product.isActive ? t.botProducts.deactivate : t.botProducts.activate}
             </Button>
@@ -296,6 +299,7 @@ export default function AdminBotProducts() {
 }
 
 function LevelLimitsSection() {
+  const { isDemo, demoGuard } = useAdminDemo();
   const adminToken = localStorage.getItem("admin_token") || "";
   const [limits, setLimits] = useState<any[]>([]);
   const [editLevel, setEditLevel] = useState<number | null>(null);
@@ -313,6 +317,7 @@ function LevelLimitsSection() {
   }, [adminToken]);
 
   const handleSave = async (level: number) => {
+    if (demoGuard()) return;
     setSaving(true);
     try {
       await fetch(`/api/trpc/botProducts.updateLevelLimit`, {
@@ -399,7 +404,7 @@ function LevelLimitsSection() {
                   <td className="p-2 text-center">
                     {isEditing ? (
                       <div className="flex gap-1 justify-center">
-                        <Button size="sm" className="h-7 px-2 bg-green-600 hover:bg-green-700 text-xs" onClick={() => handleSave(level)} disabled={saving}>
+                        <Button size="sm" className="h-7 px-2 bg-green-600 hover:bg-green-700 text-xs" onClick={() => handleSave(level)} disabled={saving || isDemo}>
                           <Check className="w-3 h-3" />
                         </Button>
                         <Button size="sm" variant="outline" className="h-7 px-2 text-xs border-gray-700" onClick={() => setEditLevel(null)}>

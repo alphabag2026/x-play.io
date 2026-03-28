@@ -52,6 +52,7 @@ export default function AdminLogin() {
           sessionToken: data.sessionToken,
           username: data.username,
           role: data.role,
+          isDemo: true,
         });
         toast.success("Demo mode activated \u2713");
         setTimeout(() => {

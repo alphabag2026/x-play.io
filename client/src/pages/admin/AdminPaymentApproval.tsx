@@ -5,9 +5,10 @@ import {
   AlertTriangle, Search, RefreshCw, ChevronDown, ChevronUp,
   DollarSign, Wallet, ShieldCheck
 } from "lucide-react";
-import { getAdminSession } from "./AdminLayout";
+import { getAdminSession, isAdminDemo } from "./AdminLayout";
 import { useI18n } from "@/i18n";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAdminDemo } from "@/hooks/useAdminDemo";
 
 const API_BASE = "/api/trpc";
 
@@ -88,6 +89,7 @@ type PaymentOrder = {
 export default function AdminPaymentApproval() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
+  const { isDemo, demoGuard } = useAdminDemo();
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -212,12 +214,15 @@ export default function AdminPaymentApproval() {
           </div>
           <div className="flex justify-end mt-4">
             <button
-              onClick={() => settingsMutation.mutate({
-                depositAddress: depositAddress || undefined,
-                network: depositNetwork || undefined,
-                notice: paymentNotice || undefined,
-              })}
-              disabled={settingsMutation.isPending}
+              onClick={() => {
+                if (demoGuard()) return;
+                settingsMutation.mutate({
+                  depositAddress: depositAddress || undefined,
+                  network: depositNetwork || undefined,
+                  notice: paymentNotice || undefined,
+                });
+              }}
+              disabled={settingsMutation.isPending || isDemo}
               className="px-6 py-2 rounded-lg bg-gradient-to-r from-red-600 to-red-700 text-white text-sm font-medium hover:from-red-500 hover:to-red-600 disabled:opacity-50 transition-all"
             >
               {settingsMutation.isPending ? "저장 중..." : "설정 저장"}
@@ -347,11 +352,12 @@ export default function AdminPaymentApproval() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (demoGuard()) return;
                         if (confirm(`${payment.orderId} 결제를 승인하시겠습니까?\n금액: ${payment.amount} ${payment.currency}`)) {
                           approveMutation.mutate(payment.orderId);
                         }
                       }}
-                      disabled={approveMutation.isPending}
+                      disabled={approveMutation.isPending || isDemo}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-600/20 text-green-400 hover:bg-green-600/30 border border-green-600/30 text-xs font-medium transition-colors disabled:opacity-50"
                     >
                       <CheckCircle className="w-3.5 h-3.5" />
@@ -360,9 +366,11 @@ export default function AdminPaymentApproval() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (demoGuard()) return;
                         setShowRejectModal(payment.orderId);
                       }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600/30 border border-red-600/30 text-xs font-medium transition-colors"
+                      disabled={isDemo}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600/30 border border-red-600/30 text-xs font-medium transition-colors ${isDemo ? 'opacity-50 cursor-not-allowed' : ''}`}
                     >
                       <XCircle className="w-3.5 h-3.5" />
                       거절

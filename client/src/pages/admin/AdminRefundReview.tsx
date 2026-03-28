@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { DollarSign, CheckCircle, XCircle, ChevronLeft, ChevronRight, RefreshCw, Wallet, Zap, AlertTriangle } from "lucide-react";
+import { useAdminDemo } from "@/hooks/useAdminDemo";
 
 const statusColors: Record<string, string> = {
   pending: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
@@ -16,6 +17,7 @@ const statusColors: Record<string, string> = {
 };
 
 export default function AdminRefundReview() {
+  const { isDemo, demoGuard } = useAdminDemo();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<string>("");
   const [reviewDialog, setReviewDialog] = useState<{ id: number; action: "approved" | "rejected" } | null>(null);
@@ -157,11 +159,11 @@ export default function AdminRefundReview() {
                     {req.status === "pending" && (
                       <div className="flex gap-1">
                         <Button size="sm" variant="ghost" className="h-7 px-2 text-green-400 hover:bg-green-500/10"
-                          onClick={() => { setReviewDialog({ id: req.id, action: "approved" }); setTxHash(""); setReviewNote(""); setAutoTransfer(!!transferConfig?.configured); }}>
+                          disabled={isDemo} onClick={() => { if (demoGuard()) return; setReviewDialog({ id: req.id, action: "approved" }); setTxHash(""); setReviewNote(""); setAutoTransfer(!!transferConfig?.configured); }}>
                           <CheckCircle className="w-3.5 h-3.5" />
                         </Button>
                         <Button size="sm" variant="ghost" className="h-7 px-2 text-red-400 hover:bg-red-500/10"
-                          onClick={() => { setReviewDialog({ id: req.id, action: "rejected" }); setTxHash(""); setReviewNote(""); setAutoTransfer(false); }}>
+                          disabled={isDemo} onClick={() => { if (demoGuard()) return; setReviewDialog({ id: req.id, action: "rejected" }); setTxHash(""); setReviewNote(""); setAutoTransfer(false); }}>
                           <XCircle className="w-3.5 h-3.5" />
                         </Button>
                       </div>

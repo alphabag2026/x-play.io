@@ -81,18 +81,23 @@ async function getAdminTelegramChatId(): Promise<string | null> {
 // Reads X-Admin-Token header and validates against adminSessions table
 // Also supports DEMO_ADMIN_TOKEN for demo mode access
 const DEMO_ADMIN_TOKEN = "DEMO_ADMIN_SESSION_TOKEN_XPLAYBOT";
-const customAdminProcedure = publicProcedure.use(async ({ ctx, next }) => {
+const customAdminProcedure = publicProcedure.use(async ({ ctx, next, type }) => {
   const token = (ctx.req.headers["x-admin-token"] as string) || "";
   // Demo mode bypass
   if (token === DEMO_ADMIN_TOKEN) {
-    return next({ ctx: { ...ctx, adminUser: { id: 0, name: "DemoAdmin", role: "admin" } } });
+    // Block ALL mutations in demo mode (except demoLogin which uses publicProcedure)
+    if (type === 'mutation') {
+      const { TRPCError } = await import("@trpc/server");
+      throw new TRPCError({ code: "FORBIDDEN", message: "Demo mode: write operations are disabled (데모 모드: 쓰기 작업이 비활성화되었습니다)" });
+    }
+    return next({ ctx: { ...ctx, adminUser: { id: 0, name: "DemoAdmin", role: "admin" }, isAdminDemo: true } });
   }
   const admin = await verifyAdminSessionToken(token);
   if (!admin) {
     const { TRPCError } = await import("@trpc/server");
     throw new TRPCError({ code: "UNAUTHORIZED", message: "Admin authentication required" });
   }
-  return next({ ctx: { ...ctx, adminUser: admin } });
+  return next({ ctx: { ...ctx, adminUser: admin, isAdminDemo: false } });
 });
 
 // ─── Admin Router ─────────────────────────────────────────────────────────────
@@ -390,7 +395,13 @@ const adminRouter = router({
     }),
 
   // ─── List Admin Users (for 2FA management) ─────────────────────────────
-  listAdminUsers: customAdminProcedure.query(async () => {
+  listAdminUsers: customAdminProcedure.query(async ({ ctx }) => {
+    if ((ctx as any).isAdminDemo) {
+      return [
+        { id: 1, name: "SuperAdmin", email: "admin@xplaybot.com", role: "admin" as const, totpEnabled: true, createdAt: new Date(Date.now() - 180 * 86400000), lastSignedIn: new Date(Date.now() - 3600000) },
+        { id: 2, name: "SubAdmin", email: "sub@xplaybot.com", role: "sub_admin" as const, totpEnabled: false, createdAt: new Date(Date.now() - 90 * 86400000), lastSignedIn: new Date(Date.now() - 86400000) },
+      ];
+    }
     const db = await getDb();
     if (!db) return [];
     return db.select({
@@ -419,7 +430,19 @@ const adminRouter = router({
     }),
 
   // ─── Dashboard Stats (custom admin token auth) ────────────────────────────────
-  getDashboardStats: customAdminProcedure.query(async () => {
+  getDashboardStats: customAdminProcedure.query(async ({ ctx }) => {
+    // Demo mode: return seed data
+    if ((ctx as any).isAdminDemo) {
+      return {
+        totalUsers: 1247,
+        totalOrders: 3891,
+        activeOrders: 892,
+        totalAmount: "2847500.00",
+        totalRewards: "428350.75",
+        pendingRewards: "12480.50",
+        pendingRedemptions: 23,
+      };
+    }
     const db = await getDb();
     if (!db) return null;
 
@@ -449,7 +472,23 @@ const adminRouter = router({
 
   getChartData: customAdminProcedure
     .input(z.object({ days: z.number().min(1).max(90).default(7) }).optional())
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+    // Demo mode: return seed chart data
+    if ((ctx as any).isAdminDemo) {
+      const days = input?.days ?? 7;
+      const result = [];
+      for (let i = days - 1; i >= 0; i--) {
+        const date = new Date();
+        date.setDate(date.getDate() - i);
+        result.push({
+          date: `${(date.getMonth() + 1).toString().padStart(2, '0')}/${date.getDate().toString().padStart(2, '0')}`,
+          users: Math.floor(15 + Math.random() * 35),
+          orders: Math.floor(40 + Math.random() * 80),
+          amount: Math.floor(25000 + Math.random() * 75000),
+        });
+      }
+      return result;
+    }
     const db = await getDb();
     if (!db) return [];
     const days = input?.days ?? 7;
@@ -483,7 +522,15 @@ const adminRouter = router({
 
   // Get pending payment orders
   getPendingPayments: customAdminProcedure
-    .query(async () => {
+    .query(async ({ ctx }) => {
+      // Demo mode: return seed pending payments
+      if ((ctx as any).isAdminDemo) {
+        return [
+          { id: 1, orderId: "ORD-20260328-A1B2C3", userUid: "10482731", amount: "500.00", currency: "USDT", txHash: "0x7a3f...8e2d", status: "pending", createdAt: new Date(Date.now() - 2 * 3600000), productName: "Sprint Bot", productNameKo: "\uc2a4\ud504\ub9b0\ud2b8 \ubd07", cycleDays: 30, dailyRoi: "0.005", nickname: "CryptoKing", walletAddress: "0x742d35Cc6634C0532925a3b844Bc9e7595f2bD18" },
+          { id: 2, orderId: "ORD-20260328-D4E5F6", userUid: "20395847", amount: "1000.00", currency: "USDT", txHash: "0x3b1c...9f4a", status: "pending", createdAt: new Date(Date.now() - 5 * 3600000), productName: "Velocity Bot", productNameKo: "\ubca8\ub85c\uc2dc\ud2f0 \ubd07", cycleDays: 45, dailyRoi: "0.008", nickname: "MoonTrader", walletAddress: "0x8Ba1f109551bD432803012645Ac136ddd64DBA72" },
+          { id: 3, orderId: "ORD-20260327-G7H8I9", userUid: "30847261", amount: "2000.00", currency: "USDT", txHash: "0x9d2e...1c7b", status: "pending", createdAt: new Date(Date.now() - 18 * 3600000), productName: "Turbo Bot", productNameKo: "\ud130\ubcf4 \ubd07", cycleDays: 60, dailyRoi: "0.012", nickname: "WhaleBot", walletAddress: "0xdD2FD4581271e230360230F9337D5c0430Bf44C0" },
+        ];
+      }
       const db = await getDb();
       if (!db) return [];
       return db.select({
@@ -512,7 +559,7 @@ const adminRouter = router({
   // Approve payment - activate the order
   approvePayment: customAdminProcedure
     .input(z.object({ orderId: z.string() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const { TRPCError } = await import("@trpc/server");
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
@@ -617,7 +664,21 @@ const adminRouter = router({
     }),
 
   // ─── Cron Job Management ───
-  getCronStatus: customAdminProcedure.query(async () => {
+  getCronStatus: customAdminProcedure.query(async ({ ctx }) => {
+    if ((ctx as any).isAdminDemo) {
+      return {
+        running: true,
+        lastResult: {
+          success: true,
+          processedOrders: 892,
+          totalDistributed: "4256.75",
+          errors: 0,
+          timestamp: new Date(Date.now() - 3600000).toISOString(),
+          expiredOrders: 3,
+          levelUpgrades: 2,
+        },
+      };
+    }
     const { getLastCronResult, isCronRunning } = await import("./cronjob");
     return {
       running: isCronRunning(),
@@ -632,7 +693,10 @@ const adminRouter = router({
   }),
 
   // ─── CSV Export ───
-  exportUsers: customAdminProcedure.query(async () => {
+  exportUsers: customAdminProcedure.query(async ({ ctx }) => {
+    if ((ctx as any).isAdminDemo) {
+      return { csv: "uid,walletAddress,nickname,level,tag,isActive,createdAt\n10482731,0x742d***5f2bD18,CryptoKing,3,VIP,true,2026-02-26\n20395847,0x8Ba1***64DBA72,MoonTrader,2,,true,2026-03-03\n30847261,0xdD2F***Bf44C0,WhaleBot,5,WHALE,true,2026-02-11" };
+    }
     const db = await getDb();
     if (!db) return { csv: "" };
     const rows = await db.select().from(botUsers).orderBy(desc(botUsers.createdAt));
@@ -646,7 +710,10 @@ const adminRouter = router({
     return { csv: [headers.join(","), ...csvRows].join("\n") };
   }),
 
-  exportOrders: customAdminProcedure.query(async () => {
+  exportOrders: customAdminProcedure.query(async ({ ctx }) => {
+    if ((ctx as any).isAdminDemo) {
+      return { csv: "orderId,userUid,amount,currency,status,dailyRoi,createdAt\nORD-A1B2C3,10482731,500.00,USDT,active,0.005,2026-03-25\nORD-D4E5F6,20395847,1000.00,USDT,active,0.008,2026-03-20\nORD-G7H8I9,30847261,2000.00,USDT,completed,0.012,2026-02-15" };
+    }
     const db = await getDb();
     if (!db) return { csv: "" };
     const rows = await db.select().from(exchangeOrders).orderBy(desc(exchangeOrders.createdAt));
@@ -660,7 +727,10 @@ const adminRouter = router({
     return { csv: [headers.join(","), ...csvRows].join("\n") };
   }),
 
-  exportRewards: customAdminProcedure.query(async () => {
+  exportRewards: customAdminProcedure.query(async ({ ctx }) => {
+    if ((ctx as any).isAdminDemo) {
+      return { csv: "id,userUid,orderId,amount,type,status,createdAt\n1,10482731,ORD-A1B2C3,2.50,daily_roi,distributed,2026-03-27\n2,20395847,ORD-D4E5F6,8.00,daily_roi,distributed,2026-03-27\n3,10482731,,1.25,referral_bonus,distributed,2026-03-27" };
+    }
     const db = await getDb();
     if (!db) return { csv: "" };
     const rows = await db.select().from(rewardDistributions).orderBy(desc(rewardDistributions.createdAt));
@@ -687,7 +757,21 @@ const botUsersRouter = router({
       tag: z.string().optional(),
       isReturned: z.boolean().optional(),
     }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      // Demo mode: return seed user data
+      if ((ctx as any).isAdminDemo) {
+        const demoUsers = [
+          { id: 1, uid: "10482731", walletAddress: "0x742d***5f2bD18", nickname: "CryptoKing", level: 3, tag: "VIP", referrerUid: null, inviteCode: "XP7K2M", isReturned: false, pendingAmount: "125.50", threshold: "100", receiveAddress: "0x742d***5f2bD18", isPausedReward: false, isActive: true, userType: "normal" as const, country: "KR", createdAt: new Date(Date.now() - 30 * 86400000), telegramChatId: "123456" },
+          { id: 2, uid: "20395847", walletAddress: "0x8Ba1***64DBA72", nickname: "MoonTrader", level: 2, tag: "", referrerUid: "10482731", inviteCode: "MT9X3P", isReturned: false, pendingAmount: "89.20", threshold: "100", receiveAddress: "0x8Ba1***64DBA72", isPausedReward: false, isActive: true, userType: "normal" as const, country: "US", createdAt: new Date(Date.now() - 25 * 86400000), telegramChatId: "234567" },
+          { id: 3, uid: "30847261", walletAddress: "0xdD2F***Bf44C0", nickname: "WhaleBot", level: 5, tag: "WHALE", referrerUid: "10482731", inviteCode: "WB4L7N", isReturned: true, pendingAmount: "0", threshold: "500", receiveAddress: "0xdD2F***Bf44C0", isPausedReward: false, isActive: true, userType: "normal" as const, country: "JP", createdAt: new Date(Date.now() - 45 * 86400000), telegramChatId: "345678" },
+          { id: 4, uid: "40192837", walletAddress: "0x1234***9AbCdE", nickname: "AlphaBot", level: 1, tag: "", referrerUid: "20395847", inviteCode: "AB2K8R", isReturned: false, pendingAmount: "45.80", threshold: "100", receiveAddress: null, isPausedReward: true, isActive: true, userType: "normal" as const, country: "CN", createdAt: new Date(Date.now() - 15 * 86400000), telegramChatId: null },
+          { id: 5, uid: "50384726", walletAddress: "0x5678***3FgHiJ", nickname: "DeFiMaster", level: 4, tag: "PRO", referrerUid: null, inviteCode: "DM6P1Q", isReturned: false, pendingAmount: "320.00", threshold: "200", receiveAddress: "0x5678***3FgHiJ", isPausedReward: false, isActive: true, userType: "normal" as const, country: "SG", createdAt: new Date(Date.now() - 60 * 86400000), telegramChatId: "456789" },
+          { id: 6, uid: "60473829", walletAddress: "0x9012***7KlMnO", nickname: "BotRunner", level: 2, tag: "", referrerUid: "50384726", inviteCode: "BR3W5T", isReturned: false, pendingAmount: "67.30", threshold: "100", receiveAddress: "0x9012***7KlMnO", isPausedReward: false, isActive: true, userType: "normal" as const, country: "VN", createdAt: new Date(Date.now() - 10 * 86400000), telegramChatId: "567890" },
+          { id: 7, uid: "70582914", walletAddress: "0x3456***1PqRsT", nickname: "YieldFarmer", level: 6, tag: "WHALE", referrerUid: null, inviteCode: "YF8M2V", isReturned: true, pendingAmount: "0", threshold: "1000", receiveAddress: "0x3456***1PqRsT", isPausedReward: false, isActive: true, userType: "normal" as const, country: "TH", createdAt: new Date(Date.now() - 90 * 86400000), telegramChatId: "678901" },
+          { id: 8, uid: "80694015", walletAddress: "0x7890***5UvWxY", nickname: "TestUser", level: 0, tag: "TEST", referrerUid: null, inviteCode: "TU1N4X", isReturned: false, pendingAmount: "0", threshold: "100", receiveAddress: null, isPausedReward: false, isActive: false, userType: "internal" as const, country: null, createdAt: new Date(Date.now() - 5 * 86400000), telegramChatId: null },
+        ];
+        return { data: demoUsers.slice((input.page - 1) * input.pageSize, input.page * input.pageSize), total: demoUsers.length };
+      }
       const db = await getDb();
       if (!db) return { data: [], total: 0 };
 
@@ -819,7 +903,16 @@ const botUsersRouter = router({
 
   getTree: customAdminProcedure
     .input(z.object({ rootUid: z.string().optional() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if ((ctx as any).isAdminDemo) {
+        return [
+          { uid: "10482731", referrerUid: null, level: 3, walletAddress: "0x742d***5f2bD18", country: "KR", createdAt: new Date(Date.now() - 30 * 86400000) },
+          { uid: "20395847", referrerUid: "10482731", level: 2, walletAddress: "0x8Ba1***64DBA72", country: "US", createdAt: new Date(Date.now() - 25 * 86400000) },
+          { uid: "30847261", referrerUid: "10482731", level: 5, walletAddress: "0xdD2F***Bf44C0", country: "JP", createdAt: new Date(Date.now() - 45 * 86400000) },
+          { uid: "40192837", referrerUid: "20395847", level: 1, walletAddress: "0x1234***9AbCdE", country: "CN", createdAt: new Date(Date.now() - 15 * 86400000) },
+          { uid: "50384726", referrerUid: null, level: 4, walletAddress: "0x5678***3FgHiJ", country: "SG", createdAt: new Date(Date.now() - 60 * 86400000) },
+        ];
+      }
       const db = await getDb();
       if (!db) return [];
 
@@ -872,7 +965,16 @@ const botUsersRouter = router({
 
   getDetail: customAdminProcedure
     .input(z.object({ uid: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if ((ctx as any).isAdminDemo) {
+        return {
+          user: { id: 1, uid: input.uid, walletAddress: "0x742d35Cc6634C0532925a3b844Bc9e7595f2bD18", nickname: "DemoUser", level: 3, tag: "VIP", referrerUid: null, inviteCode: "XP7K2M", isReturned: false, pendingAmount: "125.50", threshold: "100", receiveAddress: "0x742d35Cc6634C0532925a3b844Bc9e7595f2bD18", isPausedReward: false, isActive: true, userType: "normal" as const, createdAt: new Date(Date.now() - 30 * 86400000), telegramChatId: "123456" },
+          orders: [],
+          rewards: [],
+          totalInvested: "1500.00",
+          totalEarned: "225.75",
+        };
+      }
       const db = await getDb();
       if (!db) return null;
       const [user] = await db.select().from(botUsers).where(eq(botUsers.uid, input.uid)).limit(1);
@@ -908,7 +1010,17 @@ const exchangeOrdersRouter = router({
       userUid: z.string().optional(),
       status: z.enum(["pending", "active", "completed", "cancelled", "redeemed"]).optional(),
     }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if ((ctx as any).isAdminDemo) {
+        const demoOrders = [
+          { id: 1, orderId: "ORD-20260325-A1B2C3", userUid: "10482731", botProductId: 1, amount: "500.00", currency: "USDT", status: "active" as const, dailyRoi: "0.005", totalEarned: "37.50", txHash: "0x7a3f8e2d1b4c5a6f9d0e3b7c8a1f2d4e6b9c0a3d5f7e8b1c4a6d9f0e2b5c8a", startedAt: new Date(Date.now() - 15 * 86400000), expiresAt: new Date(Date.now() + 15 * 86400000), createdAt: new Date(Date.now() - 15 * 86400000), autoRenew: true },
+          { id: 2, orderId: "ORD-20260320-D4E5F6", userUid: "20395847", botProductId: 2, amount: "1000.00", currency: "USDT", status: "active" as const, dailyRoi: "0.008", totalEarned: "64.00", txHash: "0x3b1c9f4a2e5d7b8c0a1f3e6d9b2c4a7f0e8d1b5c3a6f9e2d4b7c0a1f3e5d8b", startedAt: new Date(Date.now() - 8 * 86400000), expiresAt: new Date(Date.now() + 37 * 86400000), createdAt: new Date(Date.now() - 8 * 86400000), autoRenew: false },
+          { id: 3, orderId: "ORD-20260215-G7H8I9", userUid: "30847261", botProductId: 3, amount: "2000.00", currency: "USDT", status: "completed" as const, dailyRoi: "0.012", totalEarned: "1440.00", txHash: "0x9d2e1c7b4a5f8d0e3b6c9a2f1d4e7b0c3a5f8e1d2b4c7a9f0e3d6b8c1a4f7e", startedAt: new Date(Date.now() - 60 * 86400000), expiresAt: new Date(Date.now() - 1 * 86400000), createdAt: new Date(Date.now() - 60 * 86400000), autoRenew: false },
+          { id: 4, orderId: "ORD-20260327-J1K2L3", userUid: "50384726", botProductId: 1, amount: "750.00", currency: "USDT", status: "pending" as const, dailyRoi: "0.005", totalEarned: "0", txHash: "0x4e7b0c3a5f8e1d2b4c7a9f0e3d6b8c1a4f7e9d2e1c7b4a5f8d0e3b6c9a2f1d", startedAt: null, expiresAt: null, createdAt: new Date(Date.now() - 1 * 86400000), autoRenew: true },
+        ];
+        const filtered = demoOrders.filter(o => (!input.userUid || o.userUid === input.userUid) && (!input.status || o.status === input.status));
+        return { data: filtered.slice((input.page - 1) * input.pageSize, input.page * input.pageSize), total: filtered.length };
+      }
       const db = await getDb();
       if (!db) return { data: [], total: 0 };
 
@@ -938,7 +1050,14 @@ const arbitrageOrdersRouter = router({
       userUid: z.string().optional(),
       status: z.enum(["pending", "running", "completed", "failed"]).optional(),
     }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if ((ctx as any).isAdminDemo) {
+        const demoArb = [
+          { id: 1, orderId: "ARB-20260326-X1Y2Z3", userUid: "10482731", fromExchange: "Binance", toExchange: "Bybit", pair: "BTC/USDT", amount: "0.5", profit: "12.50", status: "completed" as const, txHash: "0xabc123def456", executedAt: new Date(Date.now() - 2 * 86400000), createdAt: new Date(Date.now() - 2 * 86400000) },
+          { id: 2, orderId: "ARB-20260328-A3B4C5", userUid: "50384726", fromExchange: "OKX", toExchange: "Binance", pair: "ETH/USDT", amount: "5.0", profit: "28.75", status: "running" as const, txHash: null, executedAt: null, createdAt: new Date(Date.now() - 3600000) },
+        ];
+        return { data: demoArb, total: demoArb.length };
+      }
       const db = await getDb();
       if (!db) return { data: [], total: 0 };
 
@@ -967,7 +1086,15 @@ const botProductsRouter = router({
     return db.select().from(botProducts).where(eq(botProducts.isActive, true)).orderBy(botProducts.sortOrder);
   }),
 
-  listAll: customAdminProcedure.query(async () => {
+  listAll: customAdminProcedure.query(async ({ ctx }) => {
+    if ((ctx as any).isAdminDemo) {
+      return [
+        { id: 1, name: "Sprint Bot", nameKo: "스프린트 봇", nameEn: "Sprint Bot", type: "sprint" as const, minAmount: "100", maxAmount: "1000", dailyRoi: "0.005", cycleDays: 30, totalRoi: "0.15", description: "30일 단기 투자", isActive: true, sortOrder: 1, createdAt: new Date(Date.now() - 90 * 86400000) },
+        { id: 2, name: "Velocity Bot", nameKo: "벨로시티 봇", nameEn: "Velocity Bot", type: "velocity" as const, minAmount: "500", maxAmount: "5000", dailyRoi: "0.008", cycleDays: 45, totalRoi: "0.36", description: "45일 중기 투자", isActive: true, sortOrder: 2, createdAt: new Date(Date.now() - 90 * 86400000) },
+        { id: 3, name: "Turbo Bot", nameKo: "터보 봇", nameEn: "Turbo Bot", type: "custom" as const, minAmount: "1000", maxAmount: "10000", dailyRoi: "0.012", cycleDays: 60, totalRoi: "0.72", description: "60일 장기 투자", isActive: true, sortOrder: 3, createdAt: new Date(Date.now() - 90 * 86400000) },
+        { id: 4, name: "Quantum Bot", nameKo: "퀀텀 봇", nameEn: "Quantum Bot", type: "custom" as const, minAmount: "2000", maxAmount: "20000", dailyRoi: "0.015", cycleDays: 90, totalRoi: "1.35", description: "90일 프리미엄", isActive: false, sortOrder: 4, createdAt: new Date(Date.now() - 60 * 86400000) },
+      ];
+    }
     const db = await getDb();
     if (!db) return [];
     return db.select().from(botProducts).orderBy(botProducts.sortOrder);
@@ -1091,7 +1218,18 @@ const botProductsRouter = router({
 
   // ─── Level Limits Management ─────────────────────────────────────────────────
   getLevelLimits: customAdminProcedure
-    .query(async () => {
+    .query(async ({ ctx }) => {
+      if ((ctx as any).isAdminDemo) {
+        return [
+          { id: 1, level: 0, maxInvestment: "500", maxSubscriptions: 1, referralBonusRate: "0", description: "Beginner" },
+          { id: 2, level: 1, maxInvestment: "2000", maxSubscriptions: 3, referralBonusRate: "3", description: "Bronze" },
+          { id: 3, level: 2, maxInvestment: "5000", maxSubscriptions: 5, referralBonusRate: "5", description: "Silver" },
+          { id: 4, level: 3, maxInvestment: "10000", maxSubscriptions: 8, referralBonusRate: "7", description: "Gold" },
+          { id: 5, level: 4, maxInvestment: "25000", maxSubscriptions: 12, referralBonusRate: "10", description: "Platinum" },
+          { id: 6, level: 5, maxInvestment: "50000", maxSubscriptions: 20, referralBonusRate: "12", description: "Diamond" },
+          { id: 7, level: 6, maxInvestment: "999999", maxSubscriptions: 999, referralBonusRate: "15", description: "Master" },
+        ];
+      }
       const db = await getDb();
       if (!db) return [];
       return db.select().from(levelLimits).orderBy(levelLimits.level);
@@ -1147,7 +1285,29 @@ const botProductsRouter = router({
     .input(z.object({
       days: z.number().default(30),
     }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if ((ctx as any).isAdminDemo) {
+        const products = [
+          { id: 1, name: "Sprint Bot", dailyRoi: "0.005" },
+          { id: 2, name: "Velocity Bot", dailyRoi: "0.008" },
+          { id: 3, name: "Turbo Bot", dailyRoi: "0.012" },
+        ];
+        const heatmapData: any[] = [];
+        for (let i = input.days - 1; i >= 0; i--) {
+          const d = new Date(); d.setDate(d.getDate() - i);
+          const dateStr = d.toISOString().split('T')[0];
+          for (const p of products) {
+            heatmapData.push({
+              date: dateStr,
+              botProductId: p.id,
+              totalDistributed: parseFloat((Math.random() * 500 + 100).toFixed(2)),
+              orderCount: Math.floor(Math.random() * 50 + 10),
+              roiPercent: parseFloat((parseFloat(p.dailyRoi) * 100 * (0.8 + Math.random() * 0.4)).toFixed(4)),
+            });
+          }
+        }
+        return { products, heatmapData };
+      }
       const db = await getDb();
       if (!db) return { products: [], heatmapData: [] };
 
@@ -1225,7 +1385,15 @@ const redemptionRouter = router({
       pageSize: z.number().default(15),
       status: z.enum(["pending", "approved", "rejected"]).optional(),
     }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if ((ctx as any).isAdminDemo) {
+        const demoRedemptions = [
+          { id: 1, userUid: "30847261", orderId: "ORD-20260215-G7H8I9", amount: "2000.00", requestAmount: "2000.00", status: "approved" as const, requestedAt: new Date(Date.now() - 5 * 86400000), reviewedAt: new Date(Date.now() - 3 * 86400000), reviewedBy: 1, reviewNote: "Approved - principal returned", walletAddress: "0xdD2F***Bf44C0" },
+          { id: 2, userUid: "10482731", orderId: "ORD-20260325-A1B2C3", amount: "500.00", requestAmount: "500.00", status: "pending" as const, requestedAt: new Date(Date.now() - 1 * 86400000), reviewedAt: null, reviewedBy: null, reviewNote: null, walletAddress: "0x742d***5f2bD18" },
+        ];
+        const filtered = demoRedemptions.filter(r => !input.status || r.status === input.status);
+        return { data: filtered, total: filtered.length };
+      }
       const db = await getDb();
       if (!db) return { data: [], total: 0 };
 
@@ -1281,7 +1449,15 @@ const refundRouter = router({
       pageSize: z.number().default(15),
       status: z.enum(["pending", "approved", "rejected"]).optional(),
     }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if ((ctx as any).isAdminDemo) {
+        const demoRefunds = [
+          { id: 1, userUid: "20395847", orderId: "ORD-20260320-D4E5F6", amount: "1000.00", reason: "Personal reasons", status: "pending" as const, walletAddress: "0x8Ba1***64DBA72", requestedAt: new Date(Date.now() - 2 * 86400000), reviewedAt: null, reviewedBy: null, reviewNote: null, txHash: null },
+          { id: 2, userUid: "60473829", orderId: "ORD-20260310-M4N5O6", amount: "300.00", reason: "Changed investment plan", status: "approved" as const, walletAddress: "0x9012***7KlMnO", requestedAt: new Date(Date.now() - 10 * 86400000), reviewedAt: new Date(Date.now() - 8 * 86400000), reviewedBy: 1, reviewNote: "Approved", txHash: "0xabc123...def456" },
+        ];
+        const filtered = demoRefunds.filter(r => !input.status || r.status === input.status);
+        return { data: filtered, total: filtered.length };
+      }
       const db = await getDb();
       if (!db) return { data: [], total: 0 };
 
@@ -1375,7 +1551,10 @@ const refundRouter = router({
 
   // 페이아웃 지갑 잔액 조회
   getPayoutBalance: customAdminProcedure
-    .query(async () => {
+    .query(async ({ ctx }) => {
+      if ((ctx as any).isAdminDemo) {
+        return { configured: true, balance: { usdtBalance: "15420.50", maticBalance: "125.30", address: "0x742d35Cc6634C0532925a3b844Bc9e7595f2bD18" } };
+      }
       if (!isAutoTransferConfigured()) {
         return { configured: false, balance: null };
       }
@@ -1385,7 +1564,8 @@ const refundRouter = router({
 
   // 자동 송금 설정 여부 확인
   getTransferConfig: customAdminProcedure
-    .query(async () => {
+    .query(async ({ ctx }) => {
+      if ((ctx as any).isAdminDemo) return { configured: true };
       return { configured: isAutoTransferConfigured() };
     }),
 });
@@ -1446,7 +1626,8 @@ const secureConfigRouter = router({
 
   // 프라이빗 키 상태 조회 (마스킹)
   getPrivateKeyStatus: customAdminProcedure
-    .query(async () => {
+    .query(async ({ ctx }) => {
+      if ((ctx as any).isAdminDemo) return { configured: true, maskedKey: "0x7a3f...8e2d", source: "database" as const };
       const db = await getDb();
       if (!db) return { configured: false, maskedKey: null, source: null };
 
@@ -1471,7 +1652,8 @@ const secureConfigRouter = router({
 
   // RPC URL 조회
   getRpcUrl: customAdminProcedure
-    .query(async () => {
+    .query(async ({ ctx }) => {
+      if ((ctx as any).isAdminDemo) return { url: "https://polygon-rpc.com", source: "database" };
       const db = await getDb();
       if (!db) return { url: process.env.POLYGON_RPC_URL || "", source: "env" };
 
@@ -1509,7 +1691,18 @@ const forecastRouter = router({
     .input(z.object({
       days: z.number().default(30),
     }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if ((ctx as any).isAdminDemo) {
+        const forecastData = [];
+        let cumulative = 0;
+        for (let i = 0; i < input.days; i++) {
+          const d = new Date(); d.setDate(d.getDate() + i);
+          const daily = 4200 + Math.random() * 800;
+          cumulative += daily;
+          forecastData.push({ date: d.toISOString().split('T')[0], dailyRevenue: parseFloat(daily.toFixed(2)), cumulativeRevenue: parseFloat(cumulative.toFixed(2)), activeOrders: 892 - Math.floor(i * 2) });
+        }
+        return { forecast: forecastData, summary: { totalProjected: parseFloat(cumulative.toFixed(2)), avgDaily: parseFloat((cumulative / input.days).toFixed(2)), activeOrders: 892, totalInvestment: 2847500 } };
+      }
       const db = await getDb();
       if (!db) return { forecast: [], summary: { totalExpected: 0, avgDaily: 0, activeOrders: 0, totalInvested: 0 } };
 
@@ -1636,7 +1829,15 @@ const contractsRouter = router({
     .input(z.object({
       type: z.enum(["exchange", "arbitrage", "reward", "other"]).optional(),
     }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if ((ctx as any).isAdminDemo) {
+        const demoContracts = [
+          { id: 1, address: "0x55d398326f99059fF775485246999027B3197955", label: "USDT (BSC)", type: "exchange" as const, network: "bsc", balance: "125000.00", isActive: true, createdAt: new Date(Date.now() - 60 * 86400000) },
+          { id: 2, address: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F", label: "USDT (Polygon)", type: "exchange" as const, network: "polygon", balance: "89500.00", isActive: true, createdAt: new Date(Date.now() - 45 * 86400000) },
+          { id: 3, address: "0x1234567890abcdef1234567890abcdef12345678", label: "Reward Pool", type: "reward" as const, network: "polygon", balance: "45200.00", isActive: true, createdAt: new Date(Date.now() - 30 * 86400000) },
+        ];
+        return demoContracts.filter(c => !input.type || c.type === input.type);
+      }
       const db = await getDb();
       if (!db) return [];
       const conditions = input.type ? [eq(contractAddresses.type, input.type)] : [];
@@ -1694,7 +1895,18 @@ const auditLogsRouter = router({
       pageSize: z.number().default(20),
       action: z.string().optional(),
     }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if ((ctx as any).isAdminDemo) {
+        const demoLogs = [
+          { id: 1, adminId: 1, adminName: "SuperAdmin", action: "APPROVE_PAYMENT", targetType: "exchange_order", targetId: "ORD-20260325-A1B2C3", description: "Approved payment for CryptoKing", oldValue: null, newValue: { status: "active" }, ipAddress: "203.0.113.1", createdAt: new Date(Date.now() - 3600000) },
+          { id: 2, adminId: 1, adminName: "SuperAdmin", action: "SET_USER_LEVEL", targetType: "bot_user", targetId: "10482731", description: "Set user 10482731 level to 3", oldValue: null, newValue: { level: 3 }, ipAddress: "203.0.113.1", createdAt: new Date(Date.now() - 7200000) },
+          { id: 3, adminId: 1, adminName: "SuperAdmin", action: "UPDATE_BOT_PRODUCT", targetType: "bot_product", targetId: "1", description: "Updated Sprint Bot dailyRoi", oldValue: null, newValue: { dailyRoi: "0.005" }, ipAddress: "203.0.113.1", createdAt: new Date(Date.now() - 86400000) },
+          { id: 4, adminId: 2, adminName: "SubAdmin", action: "REFUND_APPROVED", targetType: "refund_request", targetId: "2", description: "Approved refund request #2", oldValue: null, newValue: { status: "approved" }, ipAddress: "198.51.100.2", createdAt: new Date(Date.now() - 2 * 86400000) },
+          { id: 5, adminId: 1, adminName: "SuperAdmin", action: "BULK_UPDATE_ROI", targetType: null, targetId: null, description: "Bulk updated ROI for 3 products", oldValue: null, newValue: null, ipAddress: "203.0.113.1", createdAt: new Date(Date.now() - 3 * 86400000) },
+        ];
+        const filtered = demoLogs.filter(l => !input.action || l.action.includes(input.action));
+        return { data: filtered.slice((input.page - 1) * input.pageSize, input.page * input.pageSize), total: filtered.length };
+      }
       const db = await getDb();
       if (!db) return { data: [], total: 0 };
 
@@ -1714,7 +1926,16 @@ const auditLogsRouter = router({
 
 // ─── Settings Router ──────────────────────────────────────────────────────────
 const settingsRouter = router({
-  list: customAdminProcedure.query(async () => {
+  list: customAdminProcedure.query(async ({ ctx }) => {
+    if ((ctx as any).isAdminDemo) {
+      return [
+        { id: 1, key: "deposit_address", value: "0x742d35Cc6634C0532925a3b844Bc9e7595f2bD18", description: "USDT deposit address", category: "payment", updatedBy: 1, updatedAt: new Date(Date.now() - 30 * 86400000) },
+        { id: 2, key: "deposit_network", value: "Polygon (MATIC)", description: "Deposit network", category: "payment", updatedBy: 1, updatedAt: new Date(Date.now() - 30 * 86400000) },
+        { id: 3, key: "payment_notice", value: "Please send exact amount. Transactions are verified within 30 minutes.", description: "Payment notice message", category: "payment", updatedBy: 1, updatedAt: new Date(Date.now() - 30 * 86400000) },
+        { id: 4, key: "site_name", value: "XPlayBot", description: "Site name", category: "general", updatedBy: 1, updatedAt: new Date(Date.now() - 90 * 86400000) },
+        { id: 5, key: "maintenance_mode", value: "false", description: "Maintenance mode toggle", category: "general", updatedBy: 1, updatedAt: new Date(Date.now() - 90 * 86400000) },
+      ];
+    }
     const db = await getDb();
     if (!db) return [];
     return db.select().from(systemSettings).orderBy(systemSettings.category, systemSettings.key);
@@ -1756,7 +1977,13 @@ const settingsRouter = router({
       return { success: true };
     }),
 
-  listExchangeConfigs: customAdminProcedure.query(async () => {
+  listExchangeConfigs: customAdminProcedure.query(async ({ ctx }) => {
+    if ((ctx as any).isAdminDemo) {
+      return [
+        { id: 1, name: "BTC-USDT Spot", fromCurrency: "BTC", toCurrency: "USDT", rate: "67250.00", minAmount: "0.001", maxAmount: "10", fee: "0.001", isActive: true, createdAt: new Date(Date.now() - 60 * 86400000) },
+        { id: 2, name: "ETH-USDT Spot", fromCurrency: "ETH", toCurrency: "USDT", rate: "3450.00", minAmount: "0.01", maxAmount: "100", fee: "0.001", isActive: true, createdAt: new Date(Date.now() - 60 * 86400000) },
+      ];
+    }
     const db = await getDb();
     if (!db) return [];
     return db.select().from(exchangeConfigs).orderBy(exchangeConfigs.name);
