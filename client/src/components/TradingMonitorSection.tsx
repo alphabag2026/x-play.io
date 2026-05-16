@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import {
-  Home, MessageSquare, ClipboardList, Radio, User, Menu, Wallet,
+  Home, MessageSquare, ClipboardList, Radio, User, Wallet,
   ChevronRight, TrendingUp, Shield, Zap, X,
   ArrowUpRight, ArrowDownRight, Gift, Users, BarChart3,
   Download, RefreshCw, Star, Info
@@ -202,33 +202,6 @@ export default function TradingMonitorSection() {
 
   return (
     <div className="relative w-full" style={{ background: C.bg, minHeight: "100vh", fontFamily: "'Inter', sans-serif" }}>
-
-      {/* ── 상단 헤더 ── */}
-      <div className="sticky top-0 z-40 flex items-center justify-between px-4 py-3 border-b"
-        style={{ background: C.panel, borderColor: C.border }}>
-        <div className="flex items-center gap-2">
-          <img src="https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/xplay-logo_cd3b128c.png"
-            alt="XPlay" className="w-7 h-7 object-contain" />
-          <span className="font-bold text-lg" style={{ color: C.text }}>XPlay-AI</span>
-        </div>
-        <div className="flex items-center gap-2">
-          {xpPrice && (
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-              style={{ background: `${C.primary}22`, border: `1px solid ${C.primary}44`, color: C.text }}>
-              <span style={{ color: C.primary }}>XP</span>
-              <span>${xpPrice.price.toFixed(6)}</span>
-              <span style={{ color: xpPrice.change >= 0 ? C.green : C.red }}>
-                {xpPrice.change >= 0 ? "▲" : "▼"}{Math.abs(xpPrice.change).toFixed(2)}%
-              </span>
-            </div>
-          )}
-          <button className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold text-white"
-            style={{ background: C.primaryGrad }}>
-            <Wallet className="w-4 h-4" />지갑 연결
-          </button>
-          <button className="p-2 rounded-full" style={{ color: C.subtext }}><Menu className="w-5 h-5" /></button>
-        </div>
-      </div>
 
       {/* ── LIVE 가격 티커 ── */}
       <div className="overflow-hidden py-2.5" style={{ background: `linear-gradient(135deg, ${C.panel2}, #1a1030)` }}>
