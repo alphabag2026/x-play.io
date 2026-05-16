@@ -104,6 +104,7 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [xpPrice, setXpPrice] = useState({ price: 0.0842, change: 12.45 });
   const [, navigate] = useLocation();
   const t = homeTranslations[lang].nav;
   const { isConnected } = useAccount();
@@ -112,6 +113,16 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
     const handleScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setXpPrice(prev => ({
+        price: parseFloat((prev.price * (1 + (Math.random() * 0.002 - 0.001))).toFixed(6)),
+        change: parseFloat((prev.change + (Math.random() * 0.06 - 0.03)).toFixed(2)),
+      }));
+    }, 2000);
+    return () => clearInterval(interval);
   }, []);
 
   const navItems = [
@@ -156,6 +167,15 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
 
           {/* CTA Buttons */}
           <div className="hidden md:flex items-center gap-3">
+            {/* XP 실시간 가격 배지 */}
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
+              style={{ background: "rgba(232,64,64,0.12)", border: "1px solid rgba(232,64,64,0.3)", color: "#e8eaf6" }}>
+              <span style={{ color: "#ffc107" }}>XP</span>
+              <span>${xpPrice.price.toFixed(6)}</span>
+              <span style={{ color: xpPrice.change >= 0 ? "#4caf50" : "#f44336" }}>
+                {xpPrice.change >= 0 ? "▲" : "▼"}{Math.abs(xpPrice.change).toFixed(2)}%
+              </span>
+            </div>
             <LangSwitcher lang={lang} setLang={setLang} />
             <Button variant="outline" size="sm" onClick={() => navigate("/admin/login")}
               className="border-[#3a2a6e] text-[#b8a8e8] hover:bg-[#7c5cbf]/10 hover:text-white hover:border-[#7c5cbf]">

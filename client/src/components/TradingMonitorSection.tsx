@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useAccount, useConnect, useDisconnect } from "wagmi";
 import {
   Home, MessageSquare, ClipboardList, Radio, User, Wallet,
   ChevronRight, TrendingUp, Shield, Zap, X,
@@ -148,7 +149,10 @@ export default function TradingMonitorSection() {
   const [tradeAmount, setTradeAmount] = useState("");
   const [showExchangeModal, setShowExchangeModal] = useState(false);
   const [exchangeAmount, setExchangeAmount] = useState("");
-  const [walletConnected, setWalletConnected] = useState(false);
+  const { isConnected, address } = useAccount();
+  const { connect, connectors } = useConnect();
+  const { disconnect } = useDisconnect();
+  const walletConnected = isConnected;
   const [profileTab, setProfileTab] = useState<"direct" | "indirect">("direct");
   const [inviteCode, setInviteCode] = useState("");
   const [showXusdInfo, setShowXusdInfo] = useState(false);
@@ -201,7 +205,7 @@ export default function TradingMonitorSection() {
   const exchangeFee = exchangeAmount ? (parseFloat(exchangeAmount) * 0.002).toFixed(4) : "0";
 
   return (
-    <div className="relative w-full" style={{ background: C.bg, minHeight: "100vh", fontFamily: "'Inter', sans-serif" }}>
+    <div className="relative w-full pt-16" style={{ background: C.bg, minHeight: "100vh", fontFamily: "'Inter', sans-serif" }}>
 
       {/* ── LIVE 가격 티커 ── */}
       <div className="overflow-hidden py-2.5" style={{ background: `linear-gradient(135deg, ${C.panel2}, #1a1030)` }}>
@@ -497,9 +501,17 @@ export default function TradingMonitorSection() {
                 </div>
                 <div className="flex-1">
                   <div className="text-xl font-black" style={{ color: C.text }}>VIP 0</div>
-                  <div className="text-sm mt-0.5" style={{ color: C.subtext }}>{walletConnected ? "0x1234...abcd" : "--"}</div>
+                  <div className="text-sm mt-0.5" style={{ color: C.subtext }}>{address ? `${address.slice(0,6)}...${address.slice(-4)}` : "--"}</div>
                 </div>
-                <button onClick={() => setWalletConnected(!walletConnected)}
+                <button
+                  onClick={() => {
+                    if (walletConnected) {
+                      disconnect();
+                    } else {
+                      const injected = connectors.find(c => c.id === "injected") || connectors[0];
+                      if (injected) connect({ connector: injected });
+                    }
+                  }}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold"
                   style={{
                     background: walletConnected ? C.panel2 : C.primaryGrad,
@@ -507,7 +519,7 @@ export default function TradingMonitorSection() {
                     border: `1px solid ${walletConnected ? C.border : "transparent"}`
                   }}>
                   <Wallet className="w-3.5 h-3.5" />
-                  {walletConnected ? "연결됨" : "지갑 연결"}
+                  {walletConnected ? (address ? `${address.slice(0,6)}...${address.slice(-4)}` : "연결됨") : "지갑 연결"}
                 </button>
               </div>
             </div>
@@ -795,7 +807,7 @@ export default function TradingMonitorSection() {
                     { name: "TokenPocket", color: "#2980fe", icon: "💼" },
                     { name: "TrustWallet", color: "#3375bb", icon: "🛡️" },
                   ].map(w => (
-                    <button key={w.name} onClick={() => { setWalletConnected(true); setShowTradeModal(false); }}
+                    <button key={w.name} onClick={() => { const injected = connectors.find(c => c.id === "injected") || connectors[0]; if (injected) connect({ connector: injected }); setShowTradeModal(false); }}
                       className="flex flex-col items-center gap-1.5 py-3 rounded-xl text-xs font-bold"
                       style={{ background: C.panel2, color: "#fff", border: `1px solid ${w.color}44` }}>
                       <span className="text-xl">{w.icon}</span>
