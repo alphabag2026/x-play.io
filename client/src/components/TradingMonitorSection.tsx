@@ -207,8 +207,16 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   }, []);
 
   const filteredTrades = filter === "전체" ? trades : trades.filter(t => t.token === filter);
-  const tradeTotal = tradeAmount && xpPrice
-    ? (parseFloat(tradeAmount) * xpPrice.price).toFixed(4) : "0.0000";
+  // OTC 수수료: 매수 1.5%, 매도 20%
+  const OTC_BUY_FEE = 0.015;
+  const OTC_SELL_FEE = 0.20;
+  const tradeRawTotal = tradeAmount && xpPrice
+    ? parseFloat(tradeAmount) * xpPrice.price : 0;
+  const tradeFeeRate = tradeSide === "buy" ? OTC_BUY_FEE : OTC_SELL_FEE;
+  const tradeFeeAmt = tradeRawTotal * tradeFeeRate;
+  const tradeTotal = tradeRawTotal > 0
+    ? (tradeSide === "buy" ? tradeRawTotal + tradeFeeAmt : tradeRawTotal - tradeFeeAmt).toFixed(4)
+    : "0.0000";
   const income24h = 0.0124;
   const alphaScore = "U25";
   const exchangeTotal = exchangeAmount ? (parseFloat(exchangeAmount) * 0.998).toFixed(4) : "0.0000";
@@ -579,20 +587,21 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
             {/* XP 카드 + 리워드 지갑 2열 */}
             <div className="mx-3 mt-3 grid grid-cols-2 gap-3">
               <div className="rounded-2xl p-4" style={{ background: `linear-gradient(135deg, ${C.cyan}aa, #005f6b)` }}>
-                <div className="text-xs font-bold text-white opacity-80">XP 토큰</div>
+                <div className="text-xs font-bold text-white opacity-80">XP 토큰 (채굴)</div>
                 <div className="text-2xl font-black mt-1 text-white">0</div>
-                <div className="text-xs mt-1 text-white opacity-70">오늘 수익: +0</div>
+                <div className="text-xs mt-1 text-white opacity-70">XUSD 스테이킹 0.5%/일</div>
                 <button onClick={() => setShowTradeModal(true)}
                   className="mt-2 flex items-center gap-1 text-xs font-bold"
                   style={{ color: "rgba(255,255,255,0.9)" }}>
-                  <RefreshCw className="w-3 h-3" /> 거래하기
+                  <RefreshCw className="w-3 h-3" /> OTC 거래
                 </button>
               </div>
               <div className="rounded-2xl p-4" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
-                <div className="text-xs font-bold" style={{ color: C.subtext }}>리워드 지갑</div>
-                <div className="text-2xl font-black mt-1" style={{ color: C.text }}>--</div>
-                <div className="flex items-center justify-end mt-6">
-                  <ChevronRight className="w-4 h-4" style={{ color: C.primary }} />
+                <div className="text-xs font-bold" style={{ color: C.subtext }}>XP 상장가</div>
+                <div className="text-2xl font-black mt-1" style={{ color: C.gold }}>1 USDT</div>
+                <div className="text-xs mt-1" style={{ color: C.subtext }}>총 발행 2100만</div>
+                <div className="flex items-center justify-end mt-3">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ background: `${C.gold}22`, color: C.gold }}>내부 OTC</span>
                 </div>
               </div>
             </div>
@@ -793,8 +802,8 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               </div>
               <div className="text-xl font-bold" style={{ color: C.text }}>{tradeTotal}</div>
               <div className="flex items-center justify-between mt-2 text-xs" style={{ color: C.subtext }}>
-                <span>수수료 (0.1%)</span>
-                <span>{tradeAmount ? (parseFloat(tradeTotal) * 0.001).toFixed(6) : "0.000000"} USDT</span>
+                <span>수수료 ({tradeSide === "buy" ? "1.5%" : "20%"})</span>
+                <span>{tradeAmount ? tradeFeeAmt.toFixed(4) : "0.0000"} USDT</span>
               </div>
             </div>
 
