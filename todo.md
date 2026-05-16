@@ -379,3 +379,14 @@
 - [x] AI Trade Flow 섹션: 실시간 스크롤 거래 피드 (Hash/Amount/Yield/Rate 컬럼)
 - [x] Dashboard 섹션: Liquidity Pool 통계 + Multi-chain Asset Pie + Yield Curve 차트
 - [x] Home.tsx에 TradingMonitorSection 컴포넌트 추가 (HeroSection 바로 아래)
+
+## OmniLink AI 모바일 앱 스타일 재구성
+
+- [x] TradingMonitorSection: 라이트 그린 테마(배경 #f0f9f0, 강조 #00c851)로 변경
+- [x] AI 거래 흐름: OmniLink 카드 스타일 (왼쪽 초록 세로선 + 해시/금액/수익률 3열 레이아웃)
+- [x] 상단 공지 배너: 초록 배경 마퀴 텍스트 (OmniLink 스타일) + LIVE 배지
+- [x] 하단 탭 네비게이션: 홈/채팅/주문/거래신호/내정보 5개 탭 (모바일 고정 하단)
+- [x] 상단 헤더: XPlay 로고 + 지갑연결 버튼(초록) + 햄버거 메뉴
+- [x] LIVE 배지 + BTC/ETH/BNB/SOL 등 8개 코인 실시간 가격 마퀴 스크롤 (2초 업데이트)
+- [x] AI 거래 신호 탭: BUY/SELL 신호 + 신뢰도 % 실시간 업데이트 (5초)
+- [x] 내 정보 탭: 지갑 연결 + 메뉴 구조
