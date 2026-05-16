@@ -371,3 +371,11 @@
 - [x] 서버: 20+ API에 데모 시드 데이터 추가 (대시보드/차트/사용자/주문/환급/설정/계약/감사로그 등)
 - [x] UI: 모든 관리자 페이지 mutation 버튼 disabled={isDemo} 처리
 - [x] 테스트: demo-mode.test.ts 14개 테스트 케이스 통과 (시드 데이터 + mutation 차단 로직)
+
+## OmniLink AI 스타일 트레이딩 모니터 업그레이드
+
+- [x] KPI Dashboard 섹션: AUM / 24H Income / ALPHA / Risk Level 4개 카드
+- [x] 가격 티커 바: BTC/ETH/BNB/SOL 실시간 가격 스크롤 (OmniLink 상단 티커 스타일)
+- [x] AI Trade Flow 섹션: 실시간 스크롤 거래 피드 (Hash/Amount/Yield/Rate 컬럼)
+- [x] Dashboard 섹션: Liquidity Pool 통계 + Multi-chain Asset Pie + Yield Curve 차트
+- [x] Home.tsx에 TradingMonitorSection 컴포넌트 추가 (HeroSection 바로 아래)

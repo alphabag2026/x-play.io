@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { useAccount } from "wagmi";
 import { WalletConnectModal, WalletStatus } from "@/components/WalletConnectModal";
 import { DynamicHeroBackground } from "@/components/DynamicBackground";
+import TradingMonitorSection from "@/components/TradingMonitorSection";
 
 const XPLAY_LOGO = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/xplay-logo_cd3b128c.png";
 
@@ -1154,6 +1155,7 @@ export default function Home() {
     <div className="min-h-screen text-white" style={{ background: "#080612" }}>
       <Navbar lang={lang} setLang={setLang} />
       <HeroSection lang={lang} />
+      <TradingMonitorSection />
       <ProfitFlowSection lang={lang} />
       <ProductsSection lang={lang} />
       <GamesSection lang={lang} />
