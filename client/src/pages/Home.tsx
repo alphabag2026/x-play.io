@@ -1154,8 +1154,8 @@ export default function Home() {
   return (
     <div className="min-h-screen text-white" style={{ background: "#080612" }}>
       <Navbar lang={lang} setLang={setLang} />
-      <HeroSection lang={lang} />
       <TradingMonitorSection />
+      <HeroSection lang={lang} />
       <ProfitFlowSection lang={lang} />
       <ProductsSection lang={lang} />
       <GamesSection lang={lang} />
