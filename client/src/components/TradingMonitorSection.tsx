@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
   Home, MessageSquare, ClipboardList, Radio, User, Menu, Wallet,
-  ChevronRight, TrendingUp, TrendingDown, BarChart2, Shield, Zap, X,
-  ArrowUpRight, ArrowDownRight, RefreshCw
+  ChevronRight, TrendingUp, TrendingDown, Shield, Zap, X,
+  ArrowUpRight, ArrowDownRight, Copy, Gift, Users, BarChart3,
+  LogOut, Bell, Settings, Download, RefreshCw, Star
 } from "lucide-react";
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Area, AreaChart, CartesianGrid
@@ -96,12 +97,22 @@ const TABS = [
 ];
 
 // ─── 커스텀 툴팁 ─────────────────────────────────────────────────────────────
-function XPTooltip({ active, payload, label }: { active?: boolean; payload?: { value: number }[]; label?: string }) {
+function XPTooltip({ active, payload, label }: { active?: boolean; payload?: { name?: string; value: number }[]; label?: string }) {
   if (!active || !payload?.length) return null;
+  const price = payload[0].value;
+  // 거래량은 가격 기반으로 추정
+  const volume = (price * (Math.random() * 500000 + 100000)).toFixed(0);
   return (
-    <div className="rounded-xl px-3 py-2 text-xs shadow-lg" style={{ background: "#1a1a2e", border: "1px solid #00c851", color: "#fff" }}>
-      <div style={{ color: "#9e9e9e" }}>{label}</div>
-      <div className="font-bold" style={{ color: "#00c851" }}>${payload[0].value.toFixed(6)}</div>
+    <div className="rounded-xl px-3 py-2.5 text-xs shadow-xl" style={{ background: "#1a1a2e", border: "1px solid #00c851", color: "#fff", minWidth: 140 }}>
+      <div className="mb-1.5 font-semibold" style={{ color: "#9e9e9e" }}>{label}</div>
+      <div className="flex items-center justify-between gap-4 mb-1">
+        <span style={{ color: "#9e9e9e" }}>가격</span>
+        <span className="font-bold" style={{ color: "#00c851" }}>${price.toFixed(6)}</span>
+      </div>
+      <div className="flex items-center justify-between gap-4">
+        <span style={{ color: "#9e9e9e" }}>거래량</span>
+        <span className="font-semibold text-white">${parseInt(volume).toLocaleString()}</span>
+      </div>
     </div>
   );
 }
@@ -117,6 +128,11 @@ export default function TradingMonitorSection() {
   const [showTradeModal, setShowTradeModal] = useState(false);
   const [tradeSide, setTradeSide] = useState<"buy" | "sell">("buy");
   const [tradeAmount, setTradeAmount] = useState("");
+  const [showExchangeModal, setShowExchangeModal] = useState(false);
+  const [exchangeAmount, setExchangeAmount] = useState("");
+  const [walletConnected, setWalletConnected] = useState(false);
+  const [profileTab, setProfileTab] = useState<"direct" | "indirect">("direct");
+  const [inviteCode, setInviteCode] = useState("");
   const tradeIdRef = useRef(100);
   const signalIdRef = useRef(200);
 
@@ -170,10 +186,12 @@ export default function TradingMonitorSection() {
     : "0.0000";
 
   // KPI 데이터
-  const totalXP = 251700000;
   const income24h = 0.0124;
   const alphaScore = "U25";
   const riskLevel = "LOW RISK";
+  // 교환 모달 계산
+  const exchangeTotal = exchangeAmount ? (parseFloat(exchangeAmount) * 0.998).toFixed(4) : "0.0000";
+  const exchangeFee = exchangeAmount ? (parseFloat(exchangeAmount) * 0.002).toFixed(4) : "0";
 
   return (
     <div className="relative w-full" style={{ background: "#f5faf5", minHeight: "100vh", fontFamily: "'Inter', sans-serif" }}>
@@ -230,53 +248,36 @@ export default function TradingMonitorSection() {
         {/* 홈 탭 */}
         {activeTab === "home" && (
           <div>
-            {/* KPI 대시보드 카드 (다크 스타일) */}
-            <div className="grid grid-cols-2 gap-2 p-3" style={{ background: "#0d1117" }}>
-              {/* AUM = XP 총량 */}
-              <div className="rounded-2xl p-3" style={{ background: "#161b22", border: "1px solid #21262d" }}>
-                <div className="flex items-center gap-1.5 mb-2">
-                  <BarChart2 className="w-3.5 h-3.5" style={{ color: "#8b949e" }} />
-                  <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: "#8b949e" }}>XP (AUM)</span>
-                </div>
-                <div className="text-xl font-black text-white">{(totalXP / 1e6).toFixed(1)}M</div>
-                <div className="text-xs mt-1 font-semibold" style={{ color: "#00c851" }}>
-                  {xpPrice ? `$${(totalXP * xpPrice.price).toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "—"}
-                </div>
-                <div className="text-xs mt-0.5" style={{ color: "#8b949e" }}>
-                  {xpPrice && <span style={{ color: xpPrice.change >= 0 ? "#00c851" : "#ff4444" }}>
-                    {xpPrice.change >= 0 ? "+" : ""}{xpPrice.change.toFixed(2)}% This month
-                  </span>}
-                </div>
-              </div>
-
+            {/* KPI 대시보드 카드 (다크 스타일, AUM 제거 → 3개) */}
+            <div className="grid grid-cols-3 gap-2 p-3" style={{ background: "#0d1117" }}>
               {/* 24H INCOME */}
               <div className="rounded-2xl p-3" style={{ background: "#161b22", border: "1px solid #21262d" }}>
-                <div className="flex items-center gap-1.5 mb-2">
-                  <TrendingUp className="w-3.5 h-3.5" style={{ color: "#8b949e" }} />
-                  <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: "#8b949e" }}>24H INCOME</span>
+                <div className="flex items-center gap-1 mb-2">
+                  <TrendingUp className="w-3 h-3" style={{ color: "#8b949e" }} />
+                  <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "#8b949e" }}>24H INCOME</span>
                 </div>
-                <div className="text-xl font-black" style={{ color: "#00c851" }}>+{income24h.toFixed(4)}%</div>
-                <div className="text-xs mt-1" style={{ color: "#8b949e" }}>+{(income24h * 0.9).toFixed(4)}% vs yesterday</div>
+                <div className="text-base font-black" style={{ color: "#00c851" }}>+{income24h.toFixed(4)}%</div>
+                <div className="text-[10px] mt-1" style={{ color: "#8b949e" }}>+{(income24h * 0.9).toFixed(4)}% vs yesterday</div>
               </div>
 
               {/* ALPHA */}
               <div className="rounded-2xl p-3" style={{ background: "#161b22", border: "1px solid #21262d" }}>
-                <div className="flex items-center gap-1.5 mb-2">
-                  <Zap className="w-3.5 h-3.5" style={{ color: "#f0a500" }} />
-                  <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: "#8b949e" }}>ALPHA</span>
+                <div className="flex items-center gap-1 mb-2">
+                  <Zap className="w-3 h-3" style={{ color: "#f0a500" }} />
+                  <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "#8b949e" }}>ALPHA</span>
                 </div>
-                <div className="text-xl font-black text-white">{alphaScore}</div>
-                <div className="text-xs mt-1" style={{ color: "#8b949e" }}>AI excess return</div>
+                <div className="text-base font-black text-white">{alphaScore}</div>
+                <div className="text-[10px] mt-1" style={{ color: "#8b949e" }}>AI excess return</div>
               </div>
 
               {/* RISK LEVEL */}
               <div className="rounded-2xl p-3" style={{ background: "#161b22", border: "1px solid #21262d" }}>
-                <div className="flex items-center gap-1.5 mb-2">
-                  <Shield className="w-3.5 h-3.5" style={{ color: "#8b949e" }} />
-                  <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: "#8b949e" }}>RISK LEVEL</span>
+                <div className="flex items-center gap-1 mb-2">
+                  <Shield className="w-3 h-3" style={{ color: "#8b949e" }} />
+                  <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "#8b949e" }}>RISK LEVEL</span>
                 </div>
-                <div className="text-xl font-black" style={{ color: "#00c851" }}>{riskLevel}</div>
-                <div className="mt-2 h-1.5 rounded-full overflow-hidden" style={{ background: "#21262d" }}>
+                <div className="text-base font-black" style={{ color: "#00c851" }}>LOW</div>
+                <div className="mt-1.5 h-1 rounded-full overflow-hidden" style={{ background: "#21262d" }}>
                   <div className="h-full rounded-full" style={{ width: "20%", background: "linear-gradient(90deg, #00c851, #00ff88)" }} />
                 </div>
               </div>
@@ -471,38 +472,170 @@ export default function TradingMonitorSection() {
 
         {/* 내 정보 탭 */}
         {activeTab === "profile" && (
-          <div className="px-4 py-4">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-1 h-6 rounded-full" style={{ background: "#00c851" }} />
-              <h2 className="text-xl font-bold" style={{ color: "#1a1a1a" }}>내 정보</h2>
+          <div className="pb-4" style={{ background: "#f5faf5" }}>
+
+            {/* VIP 배너 */}
+            <div className="mx-3 mt-3 rounded-2xl overflow-hidden relative" style={{ background: "linear-gradient(135deg, #1a1a1a, #2d2d2d)", minHeight: 90 }}>
+              <div className="absolute inset-0 flex items-center justify-end pr-4 opacity-10">
+                <div className="text-8xl font-black" style={{ color: "#00c851" }}>X</div>
+              </div>
+              <div className="relative flex items-center gap-4 p-4">
+                <div className="w-14 h-14 rounded-xl flex items-center justify-center" style={{ background: "linear-gradient(135deg, #333, #555)" }}>
+                  <Star className="w-7 h-7" style={{ color: "#00c851" }} />
+                </div>
+                <div className="flex-1">
+                  <div className="text-xl font-black text-white">VIP 0</div>
+                  <div className="text-sm mt-0.5" style={{ color: "#9e9e9e" }}>{walletConnected ? "0x1234...abcd" : "--"}</div>
+                </div>
+                <button onClick={() => setWalletConnected(!walletConnected)}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold"
+                  style={{ background: walletConnected ? "#21262d" : "linear-gradient(135deg, #00c851, #00a040)", color: walletConnected ? "#9e9e9e" : "#fff" }}>
+                  <Wallet className="w-3.5 h-3.5" />
+                  {walletConnected ? "연결됨" : "지갑 연결"}
+                </button>
+              </div>
             </div>
-            <div className="rounded-2xl p-5 border mb-4" style={{ background: "#ffffff", borderColor: "#e8f5e9" }}>
-              <div className="flex items-center gap-4 mb-4">
-                <div className="w-14 h-14 rounded-full flex items-center justify-center text-white text-2xl font-bold"
-                  style={{ background: "linear-gradient(135deg, #00c851, #00a040)" }}>X</div>
-                <div>
-                  <div className="font-bold text-lg" style={{ color: "#1a1a1a" }}>지갑 미연결</div>
-                  <div className="text-sm" style={{ color: "#9e9e9e" }}>지갑을 연결해 주세요</div>
+
+            {/* 출금 가능 AUSDT 카드 */}
+            <div className="mx-3 mt-3 rounded-2xl p-4" style={{ background: "linear-gradient(135deg, #00c851, #00e060, #00b8d4)", minHeight: 120 }}>
+              <div className="text-sm font-semibold" style={{ color: "rgba(0,0,0,0.7)" }}>출금 가능 AUSDT</div>
+              <div className="text-4xl font-black mt-1" style={{ color: "#000" }}>0</div>
+              <div className="flex items-center justify-between mt-3">
+                <span className="text-sm" style={{ color: "rgba(0,0,0,0.7)" }}>오늘 수익 : 0</span>
+                <span className="text-sm" style={{ color: "rgba(0,0,0,0.7)" }}>총 수익 : 0</span>
+              </div>
+              <button onClick={() => setShowExchangeModal(true)}
+                className="w-full mt-3 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2"
+                style={{ background: "rgba(255,255,255,0.9)", color: "#1a1a1a" }}>
+                <RefreshCw className="w-4 h-4" /> 즉시 교환
+              </button>
+            </div>
+
+            {/* OMNI + 리워드 지갑 2열 */}
+            <div className="mx-3 mt-3 grid grid-cols-2 gap-3">
+              <div className="rounded-2xl p-4" style={{ background: "linear-gradient(135deg, #b2f5ea, #81e6d9)" }}>
+                <div className="text-xs font-bold" style={{ color: "rgba(0,0,0,0.6)" }}>OMNI</div>
+                <div className="text-2xl font-black mt-1" style={{ color: "#000" }}>0</div>
+                <div className="text-xs mt-1" style={{ color: "rgba(0,0,0,0.6)" }}>오늘 수익: +0</div>
+                <button onClick={() => setShowExchangeModal(true)}
+                  className="mt-2 flex items-center gap-1 text-xs font-bold" style={{ color: "#00695c" }}>
+                  <RefreshCw className="w-3 h-3" /> 즉시 교환
+                </button>
+              </div>
+              <div className="rounded-2xl p-4" style={{ background: "linear-gradient(135deg, #e8f5e9, #c8e6c9)" }}>
+                <div className="text-xs font-bold" style={{ color: "rgba(0,0,0,0.6)" }}>리워드 지갑</div>
+                <div className="text-2xl font-black mt-1" style={{ color: "#000" }}>--</div>
+                <div className="flex items-center justify-end mt-6">
+                  <ChevronRight className="w-4 h-4" style={{ color: "#00c851" }} />
                 </div>
               </div>
-              <button className="w-full py-3 rounded-xl text-white font-bold"
-                style={{ background: "linear-gradient(135deg, #00c851, #00a040)" }}>지갑 연결하기</button>
             </div>
-            {[
-              { label: "내 XP 잔액", desc: "XP 토큰 보유 현황" },
-              { label: "내 구독", desc: "활성 봇 구독 관리" },
-              { label: "수익 내역", desc: "일별 수익 확인" },
-              { label: "추천 코드", desc: "친구 초대하고 보너스 받기" },
-            ].map(item => (
-              <div key={item.label} className="flex items-center justify-between p-4 rounded-2xl border mb-2"
-                style={{ background: "#ffffff", borderColor: "#e8f5e9" }}>
-                <div>
-                  <div className="font-semibold" style={{ color: "#1a1a1a" }}>{item.label}</div>
-                  <div className="text-xs" style={{ color: "#9e9e9e" }}>{item.desc}</div>
-                </div>
-                <ChevronRight className="w-4 h-4" style={{ color: "#c8e6c9" }} />
+
+            {/* 누적 수익 USDT */}
+            <div className="mx-3 mt-3 rounded-2xl p-4 relative overflow-hidden" style={{ background: "linear-gradient(135deg, #00897b, #00acc1)", minHeight: 100 }}>
+              <div className="absolute right-4 bottom-2 opacity-20">
+                <div className="text-7xl font-black text-white">T</div>
               </div>
-            ))}
+              <div className="relative">
+                <div className="text-sm font-semibold" style={{ color: "rgba(255,255,255,0.8)" }}>누적 수익 USDT</div>
+                <div className="text-4xl font-black text-white mt-1">0</div>
+                <div className="text-sm mt-2" style={{ color: "rgba(255,255,255,0.8)" }}>오늘 수익 : 0</div>
+              </div>
+              <button className="absolute right-4 top-4">
+                <ChevronRight className="w-5 h-5 text-white" />
+              </button>
+            </div>
+
+            {/* 친구 연결 */}
+            <div className="mx-3 mt-3 rounded-2xl p-4" style={{ background: "#ffffff", border: "1px solid #e8f5e9" }}>
+              <div className="text-sm font-bold mb-3" style={{ color: "#1a1a1a" }}>친구 연결</div>
+              <div className="flex gap-2">
+                <input
+                  value={inviteCode}
+                  onChange={e => setInviteCode(e.target.value)}
+                  placeholder="초대 코드를 입력하세요"
+                  className="flex-1 px-3 py-2.5 rounded-xl text-sm outline-none"
+                  style={{ background: "#f5faf5", border: "1px solid #e8f5e9", color: "#1a1a1a" }}
+                />
+                <button className="px-4 py-2.5 rounded-xl text-sm font-bold text-white flex items-center gap-1"
+                  style={{ background: "linear-gradient(135deg, #00c851, #00a040)" }}>
+                  <Gift className="w-3.5 h-3.5" /> 연결
+                </button>
+              </div>
+            </div>
+
+            {/* 메뉴 목록 */}
+            <div className="mx-3 mt-3 rounded-2xl overflow-hidden" style={{ background: "#ffffff", border: "1px solid #e8f5e9" }}>
+              {[
+                { icon: BarChart3, label: "OMNI 스테이킹", color: "#00c851" },
+                { icon: RefreshCw, label: "OTC 거래", color: "#00b8d4" },
+                { icon: Download, label: "출금 내역", color: "#9e9e9e" },
+                { icon: RefreshCw, label: "교환 내역", color: "#9e9e9e" },
+                { icon: BarChart3, label: "AI 거래 내역", color: "#9e9e9e" },
+              ].map((item, i) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.label} className="flex items-center justify-between px-4 py-3.5"
+                    style={{ borderBottom: i < 4 ? "1px solid #f0f9f0" : "none" }}>
+                    <div className="flex items-center gap-3">
+                      <Icon className="w-5 h-5" style={{ color: item.color }} />
+                      <span className="text-sm font-medium" style={{ color: "#1a1a1a" }}>{item.label}</span>
+                    </div>
+                    <ChevronRight className="w-4 h-4" style={{ color: "#c8e6c9" }} />
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* 통계 그리드 */}
+            <div className="mx-3 mt-3 rounded-2xl p-4" style={{ background: "#ffffff", border: "1px solid #e8f5e9" }}>
+              <div className="grid grid-cols-2 gap-4">
+                {[
+                  { label: "직접 추천", value: "0" },
+                  { label: "팀 규모", value: "0" },
+                  { label: "실적", value: "0" },
+                  { label: "개인 실적", value: "0" },
+                ].map(stat => (
+                  <div key={stat.label}>
+                    <div className="text-xs" style={{ color: "#9e9e9e" }}>{stat.label}</div>
+                    <div className="text-xl font-black mt-0.5" style={{ color: "#1a1a1a" }}>{stat.value}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 pt-4 grid grid-cols-2 gap-4" style={{ borderTop: "1px solid #f0f9f0" }}>
+                {[
+                  { label: "팀 총 실적", value: "0" },
+                  { label: "소구역 실적", value: "0" },
+                ].map(stat => (
+                  <div key={stat.label}>
+                    <div className="text-xs" style={{ color: "#9e9e9e" }}>{stat.label}</div>
+                    <div className="text-xl font-black mt-0.5" style={{ color: "#1a1a1a" }}>{stat.value}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 사용자 목록 탭 */}
+            <div className="mx-3 mt-3">
+              <div className="flex gap-4 mb-3">
+                <button onClick={() => setProfileTab("direct")}
+                  className="text-sm font-bold pb-1"
+                  style={{ color: profileTab === "direct" ? "#00c851" : "#9e9e9e", borderBottom: profileTab === "direct" ? "2px solid #00c851" : "2px solid transparent" }}>
+                  직접 사용자 목록
+                </button>
+                <button onClick={() => setProfileTab("indirect")}
+                  className="text-sm font-bold pb-1"
+                  style={{ color: profileTab === "indirect" ? "#00c851" : "#9e9e9e", borderBottom: profileTab === "indirect" ? "2px solid #00c851" : "2px solid transparent" }}>
+                  간접 사용자 목록
+                </button>
+              </div>
+              <div className="rounded-2xl p-6 text-center" style={{ background: "#ffffff", border: "1px solid #e8f5e9" }}>
+                <Users className="w-10 h-10 mx-auto mb-2" style={{ color: "#c8e6c9" }} />
+                <p className="text-sm" style={{ color: "#9e9e9e" }}>
+                  {profileTab === "direct" ? "직접 추천한 사용자가 없습니다" : "간접 사용자가 없습니다"}
+                </p>
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -602,17 +735,103 @@ export default function TradingMonitorSection() {
               ))}
             </div>
 
+            {/* 지갑 연결 버튼 */}
+            {!walletConnected && (
+              <div className="mb-4">
+                <p className="text-xs text-center mb-3" style={{ color: "#8b949e" }}>지갑을 연결하여 거래하세요</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { name: "MetaMask", color: "#f6851b", icon: "🦊" },
+                    { name: "TokenPocket", color: "#2980fe", icon: "💼" },
+                    { name: "TrustWallet", color: "#3375bb", icon: "🛡️" },
+                  ].map(w => (
+                    <button key={w.name} onClick={() => { setWalletConnected(true); setShowTradeModal(false); }}
+                      className="flex flex-col items-center gap-1.5 py-3 rounded-xl text-xs font-bold"
+                      style={{ background: "#21262d", color: "#fff", border: `1px solid ${w.color}33` }}>
+                      <span className="text-xl">{w.icon}</span>
+                      <span style={{ color: w.color }}>{w.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* 거래 버튼 */}
             <button
               className="w-full py-4 rounded-2xl text-white font-black text-lg"
               style={{ background: tradeSide === "buy" ? "linear-gradient(135deg, #00c851, #00a040)" : "linear-gradient(135deg, #ff4444, #cc0000)" }}
-              onClick={() => { alert(`${tradeSide === "buy" ? "매수" : "매도"} 주문이 제출되었습니다.\n수량: ${tradeAmount || 0} XP\n금액: $${tradeTotal} USDT`); setShowTradeModal(false); }}>
-              {tradeSide === "buy" ? "XP 매수하기" : "XP 매도하기"}
+              onClick={() => {
+                if (!walletConnected) { alert("지갑을 먼저 연결해주세요"); return; }
+                alert(`${tradeSide === "buy" ? "매수" : "매도"} 주문이 제출되었습니다.\n수량: ${tradeAmount || 0} XP\n금액: $${tradeTotal} USDT`);
+                setShowTradeModal(false);
+              }}>
+              {walletConnected ? (tradeSide === "buy" ? "XP 매수하기" : "XP 매도하기") : "지갑 연결 후 거래"}
             </button>
+          </div>
+        </div>
+      )}
 
-            <p className="text-center text-xs mt-3" style={{ color: "#8b949e" }}>
-              지갑 연결 후 실제 거래가 가능합니다
-            </p>
+      {/* 즉시 교환 모달 */}
+      {showExchangeModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4" style={{ background: "rgba(0,0,0,0.6)" }}
+          onClick={e => { if (e.target === e.currentTarget) setShowExchangeModal(false); }}>
+          <div className="w-full max-w-sm rounded-3xl p-6" style={{ background: "#ffffff" }}>
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="text-lg font-black" style={{ color: "#1a1a1a" }}>즉시 교환</h3>
+              <button onClick={() => setShowExchangeModal(false)} className="p-1.5 rounded-full" style={{ background: "#f5f5f5" }}>
+                <X className="w-4 h-4" style={{ color: "#9e9e9e" }} />
+              </button>
+            </div>
+
+            {/* AUSD 입력 */}
+            <div className="mb-1">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-medium" style={{ color: "#9e9e9e" }}>금액 입력</span>
+                <span className="text-xs" style={{ color: "#9e9e9e" }}>잔액 : 0</span>
+              </div>
+              <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl" style={{ background: "#f5faf5", border: "1px solid #e8f5e9" }}>
+                <span className="font-bold" style={{ color: "#1a1a1a" }}>AUSD</span>
+                <input
+                  type="number"
+                  value={exchangeAmount}
+                  onChange={e => setExchangeAmount(e.target.value)}
+                  placeholder="00.00"
+                  className="flex-1 bg-transparent text-right text-lg font-bold outline-none"
+                  style={{ color: "#9e9e9e" }}
+                />
+              </div>
+            </div>
+
+            {/* 방향 화살표 */}
+            <div className="flex justify-center my-3">
+              <div className="w-10 h-6 rounded-full flex items-center justify-center" style={{ background: "linear-gradient(135deg, #00c851, #00a040)" }}>
+                <span className="text-white text-xs">▼</span>
+              </div>
+            </div>
+
+            {/* USDT 출력 */}
+            <div className="mb-4">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs" style={{ color: "#9e9e9e" }}></span>
+                <span className="text-xs" style={{ color: "#9e9e9e" }}>잔액 : 0</span>
+              </div>
+              <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl" style={{ background: "#f5faf5", border: "1px solid #e8f5e9" }}>
+                <span className="font-bold" style={{ color: "#1a1a1a" }}>USDT</span>
+                <div className="flex-1 text-right text-lg font-bold" style={{ color: "#9e9e9e" }}>{exchangeTotal}</div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-xs mb-5" style={{ color: "#9e9e9e" }}>
+              <span>수수료</span>
+              <span>{exchangeFee}</span>
+            </div>
+
+            <button
+              className="w-full py-4 rounded-2xl text-white font-black text-base"
+              style={{ background: "linear-gradient(135deg, #00c851, #00a040)" }}
+              onClick={() => { alert("교환이 완료되었습니다"); setShowExchangeModal(false); setExchangeAmount(""); }}>
+              교환 확인
+            </button>
           </div>
         </div>
       )}
