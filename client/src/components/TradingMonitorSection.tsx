@@ -166,6 +166,26 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   const [profileTab, setProfileTab] = useState<"direct" | "indirect">("direct");
   const [inviteCode, setInviteCode] = useState("");
   const [showXusdInfo, setShowXusdInfo] = useState(false);
+  // 스테이킹 모달
+  const [showStakingModal, setShowStakingModal] = useState(false);
+  const [stakingMode, setStakingMode] = useState<"solo" | "combo">("solo");
+  const [stakingAmount, setStakingAmount] = useState("");
+  const [stakingComboUsdt, setStakingComboUsdt] = useState("");
+  // OTC 호가창 모달
+  const [showOtcModal, setShowOtcModal] = useState(false);
+  const [otcOrders] = useState(() => {
+    const orders: { id: number; side: "buy" | "sell"; price: number; amount: number; total: number }[] = [];
+    for (let i = 0; i < 8; i++) {
+      orders.push({ id: i, side: "buy", price: parseFloat((1 - i * 0.0012).toFixed(4)), amount: parseFloat((Math.random() * 5000 + 500).toFixed(0)), total: 0 });
+    }
+    for (let i = 0; i < 8; i++) {
+      orders.push({ id: 100 + i, side: "sell", price: parseFloat((1 + (i + 1) * 0.0012).toFixed(4)), amount: parseFloat((Math.random() * 5000 + 500).toFixed(0)), total: 0 });
+    }
+    return orders.map(o => ({ ...o, total: parseFloat((o.price * o.amount).toFixed(2)) }));
+  });
+  // 수익 내역 모달
+  const [showEarningsModal, setShowEarningsModal] = useState(false);
+  const [earningsTab, setEarningsTab] = useState<"daily_xusd" | "daily_usdt" | "staking_xp">("daily_xusd");
   const tradeIdRef = useRef(100);
   const signalIdRef = useRef(200);
 
@@ -643,16 +663,17 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
             {/* 메뉴 목록 */}
             <div className="mx-3 mt-3 rounded-2xl overflow-hidden" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
               {[
-                { icon: BarChart3, label: "XP 스테이킹", color: C.primary },
-                { icon: RefreshCw, label: "OTC 거래", color: C.cyan },
-                { icon: Download, label: "출금 내역", color: C.subtext },
-                { icon: RefreshCw, label: "교환 내역", color: C.subtext },
-                { icon: BarChart3, label: "AI 거래 내역", color: C.subtext },
+                { icon: BarChart3, label: "XUSD 스테이킹", color: C.primary, action: () => setShowStakingModal(true) },
+                { icon: RefreshCw, label: "OTC 거래", color: C.cyan, action: () => setShowOtcModal(true) },
+                { icon: Download, label: "수익 내역", color: C.subtext, action: () => setShowEarningsModal(true) },
+                { icon: RefreshCw, label: "교환 내역", color: C.subtext, action: null },
+                { icon: BarChart3, label: "AI 거래 내역", color: C.subtext, action: null },
               ].map((item, i) => {
                 const Icon = item.icon;
                 return (
-                  <div key={item.label} className="flex items-center justify-between px-4 py-3.5"
-                    style={{ borderBottom: i < 4 ? `1px solid ${C.border}` : "none" }}>
+                  <div key={item.label} className="flex items-center justify-between px-4 py-3.5 cursor-pointer"
+                    style={{ borderBottom: i < 4 ? `1px solid ${C.border}` : "none" }}
+                    onClick={() => item.action ? item.action() : undefined}>
                     <div className="flex items-center gap-3">
                       <Icon className="w-5 h-5" style={{ color: item.color }} />
                       <span className="text-sm font-medium" style={{ color: C.text }}>{item.label}</span>
@@ -914,6 +935,278 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
           </div>
         </div>
       )}
+
+      {/* ── 수익 내역 모달 ── */}
+      {showEarningsModal && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center"
+          style={{ background: "rgba(0,0,0,0.75)" }}
+          onClick={e => { if (e.target === e.currentTarget) setShowEarningsModal(false); }}>
+          <div className="w-full max-w-sm rounded-t-3xl p-5 pb-8" style={{ background: C.panel, border: `1px solid ${C.border}`, maxHeight: "90vh", overflowY: "auto" }}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-black" style={{ color: C.text }}>수익 내역</h3>
+              <button onClick={() => setShowEarningsModal(false)} className="p-1.5 rounded-full" style={{ background: C.panel2 }}>
+                <X className="w-4 h-4" style={{ color: C.subtext }} />
+              </button>
+            </div>
+
+            {/* 수익 요약 카드 */}
+            <div className="grid grid-cols-3 gap-2 mb-4">
+              {[
+                { label: "XUSD 수익", value: "0", unit: "XUSD", color: C.accent, desc: "자동 50%" },
+                { label: "USDT 수익", value: "0", unit: "USDT", color: C.cyan, desc: "수동 50%" },
+                { label: "XP 채굴", value: "0", unit: "XP", color: C.gold, desc: "스테이킹" },
+              ].map(card => (
+                <div key={card.label} className="rounded-xl p-3 text-center" style={{ background: C.panel2, border: `1px solid ${card.color}33` }}>
+                  <div className="text-xs mb-1" style={{ color: C.subtext }}>{card.label}</div>
+                  <div className="text-lg font-black" style={{ color: card.color }}>{card.value}</div>
+                  <div className="text-xs mt-0.5" style={{ color: C.muted }}>{card.unit}</div>
+                  <div className="text-xs mt-1 px-1.5 py-0.5 rounded-full" style={{ background: `${card.color}22`, color: card.color }}>{card.desc}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* 탭 선택 */}
+            <div className="flex rounded-xl overflow-hidden mb-4" style={{ background: C.panel2 }}>
+              {([
+                { key: "daily_xusd", label: "XUSD 자동", color: C.accent },
+                { key: "daily_usdt", label: "USDT 수동", color: C.cyan },
+                { key: "staking_xp", label: "XP 채굴", color: C.gold },
+              ] as const).map(tab => (
+                <button key={tab.key} onClick={() => setEarningsTab(tab.key)}
+                  className="flex-1 py-2 text-xs font-bold transition-all"
+                  style={{
+                    background: earningsTab === tab.key ? `${tab.color}33` : "transparent",
+                    color: earningsTab === tab.key ? tab.color : C.subtext,
+                    borderBottom: earningsTab === tab.key ? `2px solid ${tab.color}` : "2px solid transparent"
+                  }}>
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* 탭 설명 */}
+            <div className="p-3 rounded-xl mb-4" style={{ background: `${earningsTab === "daily_xusd" ? C.accent : earningsTab === "daily_usdt" ? C.cyan : C.gold}15`, border: `1px solid ${earningsTab === "daily_xusd" ? C.accent : earningsTab === "daily_usdt" ? C.cyan : C.gold}33` }}>
+              <p className="text-xs" style={{ color: C.subtext }}>
+                {earningsTab === "daily_xusd" && (
+                  <>긇일 AI 봇 수익의 <span className="font-bold" style={{ color: C.accent }}>50%가 XUSD로 자동 지급</span>됩니다. XUSD는 XPlay 생태계 내 유틸리티 토큰으로, 즉시 교환 또는 스테이킹 마이닝에 활용할 수 있습니다.</>
+                )}
+                {earningsTab === "daily_usdt" && (
+                  <>금일 AI 봇 수익의 <span className="font-bold" style={{ color: C.cyan }}>50%가 USDT로 수동 지급</span>됩니다. 수령 주소 등록 후 직접 지갑으로 출금 가능합니다.</>
+                )}
+                {earningsTab === "staking_xp" && (
+                  <>XUSD 단독 스테이킹 <span className="font-bold" style={{ color: C.gold }}>0.5%/일</span> 또는 XUSD+USDT 조합 <span className="font-bold" style={{ color: C.gold }}>1%/일</span>로 XP 토큰을 채굴합니다. XP 상장가 1 USDT 기준.</>
+                )}
+              </p>
+            </div>
+
+            {/* 내역 리스트 (빈 상태) */}
+            <div className="rounded-2xl p-8 text-center" style={{ background: C.panel2 }}>
+              <BarChart3 className="w-10 h-10 mx-auto mb-2" style={{ color: C.muted }} />
+              <p className="text-sm font-bold mb-1" style={{ color: C.text }}>내역이 없습니다</p>
+              <p className="text-xs" style={{ color: C.subtext }}>
+                {earningsTab === "daily_xusd" && "AI 봇이 수익을 창출하면 XUSD가 자동 지급됩니다"}
+                {earningsTab === "daily_usdt" && "USDT 수익은 수령 주소 등록 후 확인 가능합니다"}
+                {earningsTab === "staking_xp" && "XUSD 스테이킹 시작 후 XP 채굴 내역이 표시됩니다"}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── XUSD 스테이킹 모달 ── */}
+      {showStakingModal && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center"
+          style={{ background: "rgba(0,0,0,0.75)" }}
+          onClick={e => { if (e.target === e.currentTarget) setShowStakingModal(false); }}>
+          <div className="w-full max-w-sm rounded-t-3xl p-6 pb-8" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="text-lg font-black" style={{ color: C.text }}>XUSD 스테이킹 마이닝</h3>
+              <button onClick={() => setShowStakingModal(false)} className="p-1.5 rounded-full" style={{ background: C.panel2 }}>
+                <X className="w-4 h-4" style={{ color: C.subtext }} />
+              </button>
+            </div>
+
+            {/* 모드 선택 */}
+            <div className="flex rounded-xl overflow-hidden mb-5" style={{ background: C.panel2 }}>
+              <button onClick={() => setStakingMode("solo")}
+                className="flex-1 py-2.5 text-sm font-bold transition-all"
+                style={{ background: stakingMode === "solo" ? C.primaryGrad : "transparent", color: stakingMode === "solo" ? "#fff" : C.subtext }}>
+                XUSD 단독
+              </button>
+              <button onClick={() => setStakingMode("combo")}
+                className="flex-1 py-2.5 text-sm font-bold transition-all"
+                style={{ background: stakingMode === "combo" ? `linear-gradient(135deg, ${C.accent}, #3d1a8a)` : "transparent", color: stakingMode === "combo" ? "#fff" : C.subtext }}>
+                XUSD + USDT
+              </button>
+            </div>
+
+            {/* 수익률 배지 */}
+            <div className="flex items-center gap-3 mb-5 p-3 rounded-xl" style={{ background: `${C.green}15`, border: `1px solid ${C.green}33` }}>
+              <div className="text-center flex-1">
+                <div className="text-xs" style={{ color: C.subtext }}>일일 채굴량</div>
+                <div className="text-xl font-black mt-0.5" style={{ color: C.green }}>{stakingMode === "solo" ? "0.5%" : "1.0%"}</div>
+                <div className="text-xs" style={{ color: C.subtext }}>XP 금본위</div>
+              </div>
+              <div className="w-px h-10" style={{ background: C.border }} />
+              <div className="text-center flex-1">
+                <div className="text-xs" style={{ color: C.subtext }}>월 예상</div>
+                <div className="text-xl font-black mt-0.5" style={{ color: C.gold }}>{stakingMode === "solo" ? "~15%" : "~30%"}</div>
+                <div className="text-xs" style={{ color: C.subtext }}>XP 채굴</div>
+              </div>
+              <div className="w-px h-10" style={{ background: C.border }} />
+              <div className="text-center flex-1">
+                <div className="text-xs" style={{ color: C.subtext }}>XP 상장가</div>
+                <div className="text-xl font-black mt-0.5" style={{ color: C.cyan }}>1 USDT</div>
+                <div className="text-xs" style={{ color: C.subtext }}>내부 OTC</div>
+              </div>
+            </div>
+
+            {/* XUSD 입력 */}
+            <div className="mb-3">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-medium" style={{ color: C.subtext }}>XUSD 수량</span>
+                <span className="text-xs" style={{ color: C.subtext }}>잔액: 0 XUSD</span>
+              </div>
+              <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl" style={{ background: C.panel2, border: `1px solid ${C.border}` }}>
+                <span className="font-bold" style={{ color: C.cyan }}>XUSD</span>
+                <input type="number" value={stakingAmount} onChange={e => setStakingAmount(e.target.value)}
+                  placeholder="0.00" className="flex-1 bg-transparent text-xl font-bold outline-none" style={{ color: C.text, minWidth: 0 }} />
+              </div>
+            </div>
+
+            {/* USDT 입력 (조합 모드) */}
+            {stakingMode === "combo" && (
+              <div className="mb-3">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-medium" style={{ color: C.subtext }}>USDT 수량 (동일 비율 권장)</span>
+                  <span className="text-xs" style={{ color: C.subtext }}>잔액: 0 USDT</span>
+                </div>
+                <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl" style={{ background: C.panel2, border: `1px solid ${C.border}` }}>
+                  <span className="font-bold" style={{ color: C.text }}>USDT</span>
+                  <input type="number" value={stakingComboUsdt} onChange={e => setStakingComboUsdt(e.target.value)}
+                    placeholder="0.00" className="flex-1 bg-transparent text-xl font-bold outline-none" style={{ color: C.text, minWidth: 0 }} />
+                </div>
+              </div>
+            )}
+
+            {/* 예상 일일 채굴 */}
+            {stakingAmount && (
+              <div className="mb-4 p-3 rounded-xl" style={{ background: C.panel2 }}>
+                <div className="flex items-center justify-between text-xs" style={{ color: C.subtext }}>
+                  <span>예상 일일 XP 채굴량</span>
+                  <span className="font-bold" style={{ color: C.green }}>+{(parseFloat(stakingAmount) * (stakingMode === "solo" ? 0.005 : 0.01)).toFixed(4)} XP</span>
+                </div>
+                <div className="flex items-center justify-between text-xs mt-1.5" style={{ color: C.subtext }}>
+                  <span>XP 가치 (상장가 기준)</span>
+                  <span className="font-bold" style={{ color: C.gold }}>${(parseFloat(stakingAmount) * (stakingMode === "solo" ? 0.005 : 0.01)).toFixed(4)} USDT</span>
+                </div>
+              </div>
+            )}
+
+            <button className="w-full py-4 rounded-2xl text-white font-black text-base"
+              style={{ background: stakingMode === "solo" ? C.primaryGrad : `linear-gradient(135deg, ${C.accent}, #3d1a8a)` }}
+              onClick={() => {
+                if (!walletConnected) { alert("지갑을 먼저 연결해주세요"); return; }
+                alert(`스테이킹 신청 완료\n모드: ${stakingMode === "solo" ? "XUSD 단독" : "XUSD+USDT 조합"}\nXUSD: ${stakingAmount || 0}\n일일 채굴: ${stakingMode === "solo" ? "0.5%" : "1.0%"} XP`);
+                setShowStakingModal(false); setStakingAmount(""); setStakingComboUsdt("");
+              }}>
+              {walletConnected ? "스테이킹 시작" : "지갑 연결 후 스테이킹"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── OTC 호가창 모달 ── */}
+      {showOtcModal && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center"
+          style={{ background: "rgba(0,0,0,0.75)" }}
+          onClick={e => { if (e.target === e.currentTarget) setShowOtcModal(false); }}>
+          <div className="w-full max-w-sm rounded-t-3xl p-5 pb-8" style={{ background: C.panel, border: `1px solid ${C.border}`, maxHeight: "90vh", overflowY: "auto" }}>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-lg font-black" style={{ color: C.text }}>XP OTC 호가창</h3>
+                <div className="text-xs mt-0.5" style={{ color: C.subtext }}>매수 수수료 1.5% · 매도 수수료 20%</div>
+              </div>
+              <button onClick={() => setShowOtcModal(false)} className="p-1.5 rounded-full" style={{ background: C.panel2 }}>
+                <X className="w-4 h-4" style={{ color: C.subtext }} />
+              </button>
+            </div>
+
+            {/* 현재가 */}
+            <div className="flex items-center justify-center gap-3 mb-4 p-3 rounded-xl" style={{ background: C.panel2 }}>
+              <div className="text-center">
+                <div className="text-xs" style={{ color: C.subtext }}>XP 현재가</div>
+                <div className="text-2xl font-black" style={{ color: C.gold }}>${xpPrice?.price.toFixed(4) ?? "1.0000"}</div>
+              </div>
+              <div className="text-center">
+                <div className="text-xs" style={{ color: C.subtext }}>상장가</div>
+                <div className="text-lg font-bold" style={{ color: C.cyan }}>$1.0000</div>
+              </div>
+              <div className="text-center">
+                <div className="text-xs" style={{ color: C.subtext }}>총 발행</div>
+                <div className="text-lg font-bold" style={{ color: C.text }}>2100만</div>
+              </div>
+            </div>
+
+            {/* 호가창 헤더 */}
+            <div className="grid grid-cols-3 gap-2 px-2 mb-1">
+              <div className="text-xs font-bold" style={{ color: C.subtext }}>가격(USDT)</div>
+              <div className="text-xs font-bold text-center" style={{ color: C.subtext }}>수량(XP)</div>
+              <div className="text-xs font-bold text-right" style={{ color: C.subtext }}>총액(USDT)</div>
+            </div>
+
+            {/* 매도 호가 (역순 - 높은 가격이 위) */}
+            <div className="mb-1">
+              {otcOrders.filter(o => o.side === "sell").sort((a, b) => b.price - a.price).map(o => (
+                <div key={o.id} className="grid grid-cols-3 gap-2 px-2 py-1 rounded relative overflow-hidden"
+                  onClick={() => { setShowOtcModal(false); setTradeSide("buy"); setTradeAmount(o.amount.toString()); setShowTradeModal(true); }}>
+                  <div className="absolute inset-0 opacity-10" style={{ background: C.red, width: `${Math.min(o.amount / 50, 100)}%` }} />
+                  <div className="relative text-xs font-mono font-bold" style={{ color: C.red }}>{o.price.toFixed(4)}</div>
+                  <div className="relative text-xs font-mono text-center" style={{ color: C.text }}>{o.amount.toLocaleString()}</div>
+                  <div className="relative text-xs font-mono text-right" style={{ color: C.subtext }}>{o.total.toLocaleString()}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* 중간 현재가 구분선 */}
+            <div className="flex items-center gap-2 my-2 px-2">
+              <div className="flex-1 h-px" style={{ background: C.border }} />
+              <span className="text-sm font-black px-2" style={{ color: C.gold }}>${xpPrice?.price.toFixed(4) ?? "1.0000"}</span>
+              <div className="flex-1 h-px" style={{ background: C.border }} />
+            </div>
+
+            {/* 매수 호가 */}
+            <div className="mb-4">
+              {otcOrders.filter(o => o.side === "buy").sort((a, b) => b.price - a.price).map(o => (
+                <div key={o.id} className="grid grid-cols-3 gap-2 px-2 py-1 rounded relative overflow-hidden cursor-pointer"
+                  onClick={() => { setShowOtcModal(false); setTradeSide("sell"); setTradeAmount(o.amount.toString()); setShowTradeModal(true); }}>
+                  <div className="absolute inset-0 opacity-10" style={{ background: C.green, width: `${Math.min(o.amount / 50, 100)}%` }} />
+                  <div className="relative text-xs font-mono font-bold" style={{ color: C.green }}>{o.price.toFixed(4)}</div>
+                  <div className="relative text-xs font-mono text-center" style={{ color: C.text }}>{o.amount.toLocaleString()}</div>
+                  <div className="relative text-xs font-mono text-right" style={{ color: C.subtext }}>{o.total.toLocaleString()}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* 주문 버튼 */}
+            <div className="grid grid-cols-2 gap-3">
+              <button className="py-3 rounded-xl text-white font-black text-sm"
+                style={{ background: C.primaryGrad }}
+                onClick={() => { setShowOtcModal(false); setTradeSide("buy"); setShowTradeModal(true); }}>
+                XP 매수 (+1.5%)
+              </button>
+              <button className="py-3 rounded-xl text-white font-black text-sm"
+                style={{ background: `linear-gradient(135deg, ${C.red}, #b71c1c)` }}
+                onClick={() => { setShowOtcModal(false); setTradeSide("sell"); setShowTradeModal(true); }}>
+                XP 매도 (-20%)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── 수익 내역 모달 ── */}
+      {/* 수익 내역은 내 정보 탭 메뉴 '수익 내역' 클릭 시 인라인 섹션으로 표시 */}
 
       {/* 애니메이션 */}
       <style>{`
