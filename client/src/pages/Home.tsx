@@ -1171,19 +1171,25 @@ function Footer({ lang }: { lang: HomeLang }) {
 // ─── Main Export ───────────────────────────────────────────────────────────────
 export default function Home() {
   const { lang, setLang } = useHomeLang();
+  const [activeTab, setActiveTab] = useState("home");
+  const isHomeTab = activeTab === "home";
   return (
     <div className="min-h-screen text-white" style={{ background: "#080612" }}>
       <Navbar lang={lang} setLang={setLang} />
-      <TradingMonitorSection />
-      <HeroSection lang={lang} />
-      <ProfitFlowSection lang={lang} />
-      <ProductsSection lang={lang} />
-      <GamesSection lang={lang} />
-      <FeaturesSection lang={lang} />
-      <LiveFeedSection lang={lang} />
-      <FAQSection lang={lang} />
-      <GuideSection lang={lang} />
-      <Footer lang={lang} />
+      <TradingMonitorSection activeTab={activeTab} onTabChange={setActiveTab} />
+      {isHomeTab && (
+        <>
+          <HeroSection lang={lang} />
+          <ProfitFlowSection lang={lang} />
+          <ProductsSection lang={lang} />
+          <GamesSection lang={lang} />
+          <FeaturesSection lang={lang} />
+          <LiveFeedSection lang={lang} />
+          <FAQSection lang={lang} />
+          <GuideSection lang={lang} />
+          <Footer lang={lang} />
+        </>
+      )}
     </div>
   );
 }

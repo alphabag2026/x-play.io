@@ -137,8 +137,18 @@ function XPTooltip({ active, payload, label }: { active?: boolean; payload?: { v
 }
 
 // ─── 메인 컴포넌트 ────────────────────────────────────────────────────────────
-export default function TradingMonitorSection() {
-  const [activeTab, setActiveTab] = useState("home");
+interface TradingMonitorSectionProps {
+  activeTab?: string;
+  onTabChange?: (tab: string) => void;
+}
+
+export default function TradingMonitorSection({ activeTab: externalTab, onTabChange }: TradingMonitorSectionProps = {}) {
+  const [internalTab, setInternalTab] = useState("home");
+  const activeTab = externalTab !== undefined ? externalTab : internalTab;
+  const setActiveTab = (tab: string) => {
+    setInternalTab(tab);
+    if (onTabChange) onTabChange(tab);
+  };
   const [prices, setPrices] = useState(INITIAL_PRICES);
   const [trades, setTrades] = useState<TradeItem[]>(() => Array.from({ length: 14 }, (_, i) => generateTrade(i)));
   const [signals, setSignals] = useState(() => Array.from({ length: 8 }, (_, i) => generateSignal(i)));
