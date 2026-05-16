@@ -413,3 +413,28 @@
 - [x] 내 정보 탭: 직접/간접 사용자 목록 탭
 - [x] 거래 모달: 메타마스크/TokenPocket/TrustWallet 지갑 연결 버튼 + 연결 후 잔액 표시
 - [x] XP 차트 툴팁: 마우스 오버 시 정확한 가격 + 거래량 표시
+
+## XUSD 변경 + XPlay 다크 테마 색상 통일
+
+- [ ] AUSD → XUSD 전체 텍스트 변경 (TradingMonitorSection 내 모든 AUSD 표기)
+- [ ] 초록 그라디언트 카드 → XPlay 다크 테마 색상 (보라/청록/딥블루 계열)
+- [ ] 즉시 교환 버튼 초록색 → XPlay 기본 primary 색상
+- [ ] 교환 모달 초록 버튼 → XPlay primary 색상
+- [ ] OMNI 카드/리워드 지갑/누적 수익 카드 색상 → XPlay 다크 테마 통일
+- [ ] 하단 탭 활성 색상 → XPlay primary 색상
+- [ ] LIVE 배지 초록 → XPlay 강조 색상
+
+## OMNI→XP 교체 + 수익 구조 + XPlay 다크 테마
+
+- [x] OMNI 카드 → XP 카드로 교체 (내 정보 탭)
+- [x] OMNI 스테이킹 → XP 스테이킹으로 교체 (메뉴)
+- [x] AUSD → XUSD 전체 텍스트 교체 (카드, 모달, 레이블)
+- [x] 수익 구조 UI: 출금 가능 XUSD 카드(50%) + 누적 수익 USDT 카드(50%) 설명 추가
+- [x] XUSD 설명: "매일 수익의 50%가 XUSD 토큰으로 지급됩니다" 안내 문구
+- [x] 교환 모달: AUSD → XUSD로 변경
+- [x] 전체 초록색(#00c851) → XPlay primary(oklch 0.55 0.22 25) 교체
+- [x] 배경: 흰색/연초록 → XPlay 딥다크(#0a0b14) 교체
+- [x] 카드 배경: 초록 그라디언트 → XPlay 다크 패널 + primary/accent 악센트
+- [x] 하단 탭 활성 색상 → XPlay primary
+- [x] LIVE 배지 → XPlay primary 색상
+- [x] 거래 신호 BUY 버튼 초록 → XPlay primary
