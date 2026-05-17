@@ -195,6 +195,12 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   const [usdtReceiveAddr, setUsdtReceiveAddr] = useState("");
   const [usdtAddrInput, setUsdtAddrInput] = useState("");
   const [editingUsdtAddr, setEditingUsdtAddr] = useState(false);
+  // 내 미체결 주문
+  type MyOrder = { id: number; side: "buy" | "sell"; price: number; amount: number; total: number; fee: number; createdAt: string; };
+  const [myOrders, setMyOrders] = useState<MyOrder[]>([]);
+  const [showMyOrders, setShowMyOrders] = useState(false);
+  // 수령 주소 설정 모달
+  const [showAddrModal, setShowAddrModal] = useState(false);
   const tradeIdRef = useRef(100);
   const signalIdRef = useRef(200);
 
@@ -717,19 +723,27 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                 { icon: BarChart3, label: "XUSD 스테이킹", color: C.primary, action: () => setShowStakingModal(true) },
                 { icon: RefreshCw, label: "OTC 거래", color: C.cyan, action: () => setShowOtcModal(true) },
                 { icon: Download, label: "수익 내역", color: C.subtext, action: () => setShowEarningsModal(true) },
+                { icon: Wallet, label: "수령 주소 설정", color: C.cyan, action: () => setShowAddrModal(true), badge: usdtReceiveAddr ? "등록완료" : "미등록" },
                 { icon: RefreshCw, label: "교환 내역", color: C.subtext, action: null },
                 { icon: BarChart3, label: "AI 거래 내역", color: C.subtext, action: null },
               ].map((item, i) => {
                 const Icon = item.icon;
                 return (
                   <div key={item.label} className="flex items-center justify-between px-4 py-3.5 cursor-pointer"
-                    style={{ borderBottom: i < 4 ? `1px solid ${C.border}` : "none" }}
+                    style={{ borderBottom: i < 5 ? `1px solid ${C.border}` : "none" }}
                     onClick={() => item.action ? item.action() : undefined}>
                     <div className="flex items-center gap-3">
                       <Icon className="w-5 h-5" style={{ color: item.color }} />
                       <span className="text-sm font-medium" style={{ color: C.text }}>{item.label}</span>
                     </div>
-                    <ChevronRight className="w-4 h-4" style={{ color: C.muted }} />
+                    <div className="flex items-center gap-2">
+                      {(item as any).badge && (
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ background: usdtReceiveAddr ? `${C.green}22` : `${C.red}22`, color: usdtReceiveAddr ? C.green : C.red }}>
+                          {(item as any).badge}
+                        </span>
+                      )}
+                      <ChevronRight className="w-4 h-4" style={{ color: C.muted }} />
+                    </div>
                   </div>
                 );
               })}
@@ -1353,11 +1367,77 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                 onClick={() => {
                   if (!walletConnected) { alert("지갑을 먼저 연결해주세요"); return; }
                   if (!tradeAmount) { alert("수량을 입력해주세요"); return; }
-                  alert(`주문 등록 완료\n${tradeSide === "buy" ? "매수" : "매도"} ${parseFloat(tradeAmount).toLocaleString()} XP\n수수료: ${tradeSide === "buy" ? "1.5%" : "20%"}`);
+                  const amt = parseFloat(tradeAmount);
+                  const price = xpPrice?.price ?? 1.0;
+                  const fee = tradeSide === "buy" ? parseFloat((amt * 0.015).toFixed(4)) : parseFloat((amt * 0.2).toFixed(4));
+                  const newOrder = {
+                    id: Date.now(),
+                    side: tradeSide as "buy" | "sell",
+                    price,
+                    amount: amt,
+                    total: parseFloat((price * amt).toFixed(2)),
+                    fee,
+                    createdAt: new Date().toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }),
+                  };
+                  setMyOrders(prev => [newOrder, ...prev]);
+                  setShowMyOrders(true);
                   setTradeAmount("");
                 }}>
                 {tradeSide === "buy" ? "XP 매수 주문 등록" : "XP 매도 주문 등록"}
               </button>
+            </div>
+
+            {/* 내 미체결 주문 리스트 */}
+            <div className="rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
+              <button
+                className="w-full flex items-center justify-between px-4 py-3"
+                style={{ background: C.panel2 }}
+                onClick={() => setShowMyOrders(v => !v)}>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold" style={{ color: C.text }}>내 미체결 주문</span>
+                  {myOrders.length > 0 && (
+                    <span className="text-xs font-black px-2 py-0.5 rounded-full" style={{ background: C.accent, color: "#fff" }}>{myOrders.length}</span>
+                  )}
+                </div>
+                <ChevronRight className="w-4 h-4 transition-transform" style={{ color: C.subtext, transform: showMyOrders ? "rotate(90deg)" : "rotate(0deg)" }} />
+              </button>
+              {showMyOrders && (
+                <div style={{ background: C.panel }}>
+                  {myOrders.length === 0 ? (
+                    <div className="py-8 text-center">
+                      <p className="text-sm" style={{ color: C.subtext }}>등록된 미체결 주문이 없습니다</p>
+                    </div>
+                  ) : (
+                    <div>
+                      {myOrders.map(o => (
+                        <div key={o.id} className="flex items-center gap-2 px-4 py-3" style={{ borderTop: `1px solid ${C.border}` }}>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-0.5">
+                              <span className="text-xs font-black px-2 py-0.5 rounded" style={{ background: o.side === "buy" ? `${C.green}22` : `${C.red}22`, color: o.side === "buy" ? C.green : C.red }}>
+                                {o.side === "buy" ? "매수" : "매도"}
+                              </span>
+                              <span className="text-xs font-mono font-bold" style={{ color: C.text }}>{o.amount.toLocaleString()} XP</span>
+                            </div>
+                            <div className="flex items-center gap-2 text-xs" style={{ color: C.subtext }}>
+                              <span>가격 ${o.price.toFixed(4)}</span>
+                              <span>•</span>
+                              <span>수수료 {o.side === "buy" ? "1.5%" : "20%"} ({o.fee.toFixed(2)})</span>
+                              <span>•</span>
+                              <span>{o.createdAt}</span>
+                            </div>
+                          </div>
+                          <button
+                            className="text-xs font-bold px-3 py-1.5 rounded-lg flex-shrink-0"
+                            style={{ background: `${C.red}22`, color: C.red }}
+                            onClick={() => setMyOrders(prev => prev.filter(x => x.id !== o.id))}>
+                            취소
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1365,6 +1445,99 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
 
       {/* ── 수익 내역 모달 ── */}
       {/* 수익 내역은 내 정보 탭 메뉴 '수익 내역' 클릭 시 인라인 섹션으로 표시 */}
+
+      {/* 수령 주소 설정 모달 */}
+      {showAddrModal && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center"
+          style={{ background: "rgba(0,0,0,0.75)" }}
+          onClick={e => { if (e.target === e.currentTarget) setShowAddrModal(false); }}>
+          <div className="w-full max-w-sm rounded-t-3xl p-6 pb-8" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h3 className="text-lg font-black" style={{ color: C.text }}>USDT 수령 주소 설정</h3>
+                <div className="text-xs mt-0.5" style={{ color: C.subtext }}>BSC (BEP-20) 네트워크 전용</div>
+              </div>
+              <button onClick={() => setShowAddrModal(false)} className="p-1.5 rounded-full" style={{ background: C.panel2 }}>
+                <X className="w-4 h-4" style={{ color: C.subtext }} />
+              </button>
+            </div>
+
+            {/* 수령 안내 */}
+            <div className="p-3 rounded-xl mb-5" style={{ background: `${C.cyan}15`, border: `1px solid ${C.cyan}33` }}>
+              <p className="text-xs" style={{ color: C.subtext }}>
+                매일 AI 봇 수익의 <span className="font-bold" style={{ color: C.cyan }}>50%가 USDT로 수동 지급</span>됩니다.
+                BSC 네트워크의 USDT 수령 주소를 등록하세요.
+              </p>
+            </div>
+
+            {/* 등록된 주소 표시 */}
+            {usdtReceiveAddr && !editingUsdtAddr ? (
+              <>
+                <div className="text-xs font-medium mb-2" style={{ color: C.subtext }}>등록된 주소</div>
+                <div className="flex items-center gap-2 px-4 py-3.5 rounded-2xl mb-4" style={{ background: C.panel2, border: `1px solid ${C.green}44` }}>
+                  <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: C.green }} />
+                  <span className="flex-1 text-sm font-mono" style={{ color: C.text }}>{usdtReceiveAddr}</span>
+                  <button onClick={() => navigator.clipboard?.writeText(usdtReceiveAddr)}
+                    className="text-xs font-bold px-2.5 py-1 rounded-lg"
+                    style={{ background: `${C.cyan}22`, color: C.cyan }}>복사</button>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    className="py-3.5 rounded-2xl text-sm font-bold"
+                    style={{ background: C.panel2, border: `1px solid ${C.border}`, color: C.subtext }}
+                    onClick={() => { setUsdtReceiveAddr(""); setUsdtAddrInput(""); }}>
+                    주소 삭제
+                  </button>
+                  <button
+                    className="py-3.5 rounded-2xl text-sm font-bold text-white"
+                    style={{ background: C.primaryGrad }}
+                    onClick={() => { setUsdtAddrInput(usdtReceiveAddr); setEditingUsdtAddr(true); }}>
+                    수정
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="text-xs font-medium mb-2" style={{ color: C.subtext }}>
+                  {editingUsdtAddr ? "새 주소 입력" : "USDT 주소 입력"}
+                </div>
+                <input
+                  value={usdtAddrInput}
+                  onChange={e => setUsdtAddrInput(e.target.value)}
+                  placeholder="0x..."
+                  className="w-full px-4 py-4 rounded-2xl text-sm font-mono outline-none mb-2"
+                  style={{ background: C.panel2, border: `1px solid ${/^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput) ? C.green : C.border}`, color: C.text }}
+                />
+                {usdtAddrInput && !/^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput) && (
+                  <div className="text-xs mb-3 px-1" style={{ color: C.red }}>0x로 시작하는 42자리 BSC 주소를 입력해주세요</div>
+                )}
+                <div className="grid grid-cols-2 gap-3 mt-3">
+                  {editingUsdtAddr && (
+                    <button
+                      className="py-3.5 rounded-2xl text-sm font-bold"
+                      style={{ background: C.panel2, border: `1px solid ${C.border}`, color: C.subtext }}
+                      onClick={() => { setEditingUsdtAddr(false); setUsdtAddrInput(""); }}>
+                      취소
+                    </button>
+                  )}
+                  <button
+                    className={`${editingUsdtAddr ? "" : "col-span-2"} py-3.5 rounded-2xl text-sm font-bold text-white`}
+                    style={{ background: /^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput) ? C.primaryGrad : C.panel2, opacity: /^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput) ? 1 : 0.5 }}
+                    onClick={() => {
+                      if (!/^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput)) return;
+                      setUsdtReceiveAddr(usdtAddrInput);
+                      setEditingUsdtAddr(false);
+                      setUsdtAddrInput("");
+                      setShowAddrModal(false);
+                    }}>
+                    주소 등록
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 애니메이션 */}
       <style>{`
