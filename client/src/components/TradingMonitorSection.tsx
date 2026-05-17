@@ -199,6 +199,8 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   type MyOrder = { id: number; side: "buy" | "sell"; price: number; amount: number; total: number; fee: number; createdAt: string; };
   const [myOrders, setMyOrders] = useState<MyOrder[]>([]);
   const [showMyOrders, setShowMyOrders] = useState(false);
+  // 주문 취소 확인 팝업
+  const [cancelConfirmOrder, setCancelConfirmOrder] = useState<MyOrder | null>(null);
   // 수령 주소 설정 모달
   const [showAddrModal, setShowAddrModal] = useState(false);
   const tradeIdRef = useRef(100);
@@ -1429,7 +1431,7 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                           <button
                             className="text-xs font-bold px-3 py-1.5 rounded-lg flex-shrink-0"
                             style={{ background: `${C.red}22`, color: C.red }}
-                            onClick={() => setMyOrders(prev => prev.filter(x => x.id !== o.id))}>
+                            onClick={() => setCancelConfirmOrder(o)}>
                             취소
                           </button>
                         </div>
@@ -1445,6 +1447,60 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
 
       {/* ── 수익 내역 모달 ── */}
       {/* 수익 내역은 내 정보 탭 메뉴 '수익 내역' 클릭 시 인라인 섹션으로 표시 */}
+
+      {/* 주문 취소 확인 팝업 */}
+      {cancelConfirmOrder && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center px-4"
+          style={{ background: "rgba(0,0,0,0.8)" }}
+          onClick={e => { if (e.target === e.currentTarget) setCancelConfirmOrder(null); }}>
+          <div className="w-full max-w-xs rounded-3xl p-6" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+            {/* 아이콘 */}
+            <div className="flex justify-center mb-4">
+              <div className="w-14 h-14 rounded-full flex items-center justify-center" style={{ background: `${C.red}22` }}>
+                <X className="w-7 h-7" style={{ color: C.red }} />
+              </div>
+            </div>
+            {/* 제목 */}
+            <h3 className="text-center text-lg font-black mb-2" style={{ color: C.text }}>주문 취소 확인</h3>
+            <p className="text-center text-sm mb-5" style={{ color: C.subtext }}>이 주문을 정말 취소하시겠습니까?</p>
+            {/* 주문 요약 */}
+            <div className="rounded-2xl p-4 mb-5" style={{ background: C.panel2 }}>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-black px-2.5 py-1 rounded-lg"
+                  style={{ background: cancelConfirmOrder.side === "buy" ? `${C.green}22` : `${C.red}22`, color: cancelConfirmOrder.side === "buy" ? C.green : C.red }}>
+                  {cancelConfirmOrder.side === "buy" ? "매수" : "매도"}
+                </span>
+                <span className="text-sm font-mono font-bold" style={{ color: C.text }}>
+                  {cancelConfirmOrder.amount.toLocaleString()} XP
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs" style={{ color: C.subtext }}>
+                <div>주문가: <span className="font-bold" style={{ color: C.text }}>${cancelConfirmOrder.price.toFixed(4)}</span></div>
+                <div>수수료: <span className="font-bold" style={{ color: cancelConfirmOrder.side === "buy" ? C.green : C.red }}>{cancelConfirmOrder.side === "buy" ? "1.5%" : "20%"}</span></div>
+                <div className="col-span-2">등록시간: <span style={{ color: C.text }}>{cancelConfirmOrder.createdAt}</span></div>
+              </div>
+            </div>
+            {/* 버튼 */}
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                className="py-3.5 rounded-2xl text-sm font-bold"
+                style={{ background: C.panel2, border: `1px solid ${C.border}`, color: C.subtext }}
+                onClick={() => setCancelConfirmOrder(null)}>
+                돌아가기
+              </button>
+              <button
+                className="py-3.5 rounded-2xl text-sm font-bold text-white"
+                style={{ background: `linear-gradient(135deg, ${C.red}, #b71c1c)` }}
+                onClick={() => {
+                  setMyOrders(prev => prev.filter(x => x.id !== cancelConfirmOrder!.id));
+                  setCancelConfirmOrder(null);
+                }}>
+                취소 확인
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 수령 주소 설정 모달 */}
       {showAddrModal && (
