@@ -31,6 +31,7 @@ import { useAccount } from "wagmi";
 import { WalletConnectModal, WalletStatus } from "@/components/WalletConnectModal";
 import { DynamicHeroBackground } from "@/components/DynamicBackground";
 import TradingMonitorSection from "@/components/TradingMonitorSection";
+import MiningSimulator from "@/components/MiningSimulator";
 
 const XPLAY_LOGO = "https://d2xsxph8kpxj0f.cloudfront.net/310519663373200888/PXokMdspU6JqhQBBpgZpDu/xplay-logo_cd3b128c.png";
 
@@ -1182,6 +1183,7 @@ export default function Home() {
           <HeroSection lang={lang} />
           <ProfitFlowSection lang={lang} />
           <ProductsSection lang={lang} />
+          <MiningSimulator lang={lang} />
           <GamesSection lang={lang} />
           <FeaturesSection lang={lang} />
           <LiveFeedSection lang={lang} />
