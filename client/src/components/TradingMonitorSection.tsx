@@ -166,6 +166,11 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   const [profileTab, setProfileTab] = useState<"direct" | "indirect">("direct");
   const [inviteCode, setInviteCode] = useState("");
   const [showXusdInfo, setShowXusdInfo] = useState(false);
+  // 스테이킹 현황 (로컬 상태 시뮬레이션)
+  const [stakedXusd, setStakedXusd] = useState(0);
+  const [stakedComboXusd, setStakedComboXusd] = useState(0);
+  const [stakedComboUsdt, setStakedComboUsdt] = useState(0);
+  const [minedXp, setMinedXp] = useState(0);
   // 스테이킹 모달
   const [showStakingModal, setShowStakingModal] = useState(false);
   const [stakingMode, setStakingMode] = useState<"solo" | "combo">("solo");
@@ -186,6 +191,10 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   // 수익 내역 모달
   const [showEarningsModal, setShowEarningsModal] = useState(false);
   const [earningsTab, setEarningsTab] = useState<"daily_xusd" | "daily_usdt" | "staking_xp">("daily_xusd");
+  // USDT 수령 주소
+  const [usdtReceiveAddr, setUsdtReceiveAddr] = useState("");
+  const [usdtAddrInput, setUsdtAddrInput] = useState("");
+  const [editingUsdtAddr, setEditingUsdtAddr] = useState(false);
   const tradeIdRef = useRef(100);
   const signalIdRef = useRef(200);
 
@@ -570,6 +579,48 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                 매일 수익의 <span className="font-bold" style={{ color: C.cyan }}>50%는 XUSD 토큰</span>으로,
                 <span className="font-bold" style={{ color: C.text }}> 50%는 USDT</span>로 지급됩니다.
               </p>
+            </div>
+
+            {/* XUSD 스테이킹 현황 카드 */}
+            <div className="mx-3 mt-3 rounded-2xl p-4" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${C.accent}22` }}>
+                    <BarChart3 className="w-4 h-4" style={{ color: C.accent }} />
+                  </div>
+                  <span className="text-sm font-bold" style={{ color: C.text }}>XUSD 스테이킹 현황</span>
+                </div>
+                <button onClick={() => setShowStakingModal(true)}
+                  className="text-xs font-bold px-3 py-1.5 rounded-lg"
+                  style={{ background: `${C.accent}22`, color: C.accent }}>+ 스테이킹</button>
+              </div>
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                <div className="rounded-xl p-3" style={{ background: C.panel2 }}>
+                  <div className="text-xs mb-1" style={{ color: C.subtext }}>XUSD 단독 스테이킹</div>
+                  <div className="text-xl font-black" style={{ color: C.accent }}>{stakedXusd.toLocaleString()}</div>
+                  <div className="text-xs mt-0.5" style={{ color: C.muted }}>XUSD • 0.5%/일</div>
+                </div>
+                <div className="rounded-xl p-3" style={{ background: C.panel2 }}>
+                  <div className="text-xs mb-1" style={{ color: C.subtext }}>XUSD+USDT 조합</div>
+                  <div className="text-xl font-black" style={{ color: C.cyan }}>{stakedComboXusd.toLocaleString()}</div>
+                  <div className="text-xs mt-0.5" style={{ color: C.muted }}>XUSD • 1%/일</div>
+                </div>
+              </div>
+              <div className="rounded-xl p-3 flex items-center justify-between" style={{ background: `${C.gold}15`, border: `1px solid ${C.gold}33` }}>
+                <div>
+                  <div className="text-xs mb-0.5" style={{ color: C.subtext }}>누적 채굴 XP</div>
+                  <div className="text-2xl font-black" style={{ color: C.gold }}>{minedXp.toLocaleString()}</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-xs" style={{ color: C.subtext }}>일일 채굴 예상</div>
+                  <div className="text-sm font-bold mt-0.5" style={{ color: C.gold }}>+{((stakedXusd * 0.005) + (stakedComboXusd * 0.01)).toFixed(2)} XP/일</div>
+                </div>
+              </div>
+              {stakedComboUsdt > 0 && (
+                <div className="mt-2 text-xs px-3 py-1.5 rounded-lg" style={{ background: C.panel2, color: C.subtext }}>
+                  조합 USDT 스테이킹: <span className="font-bold" style={{ color: C.cyan }}>{stakedComboUsdt.toLocaleString()} USDT</span>
+                </div>
+              )}
             </div>
 
             {/* 출금 가능 XUSD 카드 (50% 수익) */}
@@ -999,13 +1050,77 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               </p>
             </div>
 
+            {/* USDT 수령 주소 등록 (수동 탭에서만 표시) */}
+            {earningsTab === "daily_usdt" && (
+              <div className="rounded-2xl p-4 mb-4" style={{ background: C.panel2, border: `1px solid ${C.cyan}33` }}>
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: `${C.cyan}22` }}>
+                      <Download className="w-3.5 h-3.5" style={{ color: C.cyan }} />
+                    </div>
+                    <span className="text-sm font-bold" style={{ color: C.text }}>USDT 수령 주소</span>
+                  </div>
+                  {usdtReceiveAddr && !editingUsdtAddr && (
+                    <button onClick={() => { setUsdtAddrInput(usdtReceiveAddr); setEditingUsdtAddr(true); }}
+                      className="text-xs font-bold px-2.5 py-1 rounded-lg"
+                      style={{ background: `${C.cyan}22`, color: C.cyan }}>수정</button>
+                  )}
+                </div>
+                {usdtReceiveAddr && !editingUsdtAddr ? (
+                  <>
+                    <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+                      <span className="flex-1 text-xs font-mono truncate" style={{ color: C.text }}>{usdtReceiveAddr}</span>
+                      <button onClick={() => navigator.clipboard?.writeText(usdtReceiveAddr)}
+                        className="p-1 rounded" style={{ color: C.subtext }}>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="mt-2 text-xs px-2" style={{ color: C.subtext }}>
+                      네트워크: <span className="font-bold" style={{ color: C.cyan }}>BSC (BEP-20)</span> • USDT 전용
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-xs mb-2 px-1" style={{ color: C.subtext }}>
+                      BSC(BEP-20) 네트워크의 USDT 수령 주소를 등록하세요. 수익의 50%가 매일 지급됩니다.
+                    </div>
+                    <input
+                      value={usdtAddrInput}
+                      onChange={e => setUsdtAddrInput(e.target.value)}
+                      placeholder="0x..."
+                      className="w-full px-3 py-3 rounded-xl text-sm font-mono outline-none mb-2"
+                      style={{ background: C.panel, border: `1px solid ${C.border}`, color: C.text }}
+                    />
+                    <div className="flex gap-2">
+                      {editingUsdtAddr && (
+                        <button onClick={() => { setEditingUsdtAddr(false); setUsdtAddrInput(""); }}
+                          className="flex-1 py-2.5 rounded-xl text-sm font-bold"
+                          style={{ background: C.panel, border: `1px solid ${C.border}`, color: C.subtext }}>취소</button>
+                      )}
+                      <button
+                        className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white"
+                        style={{ background: /^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput) ? C.primaryGrad : C.panel2, opacity: /^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput) ? 1 : 0.5 }}
+                        onClick={() => {
+                          if (!/^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput)) { alert("유효한 BSC 주소를 입력해주세요 (0x로 시작하는 42자리)"); return; }
+                          setUsdtReceiveAddr(usdtAddrInput);
+                          setEditingUsdtAddr(false);
+                          setUsdtAddrInput("");
+                        }}>
+                        주소 등록
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
             {/* 내역 리스트 (빈 상태) */}
             <div className="rounded-2xl p-8 text-center" style={{ background: C.panel2 }}>
               <BarChart3 className="w-10 h-10 mx-auto mb-2" style={{ color: C.muted }} />
               <p className="text-sm font-bold mb-1" style={{ color: C.text }}>내역이 없습니다</p>
               <p className="text-xs" style={{ color: C.subtext }}>
                 {earningsTab === "daily_xusd" && "AI 봇이 수익을 창출하면 XUSD가 자동 지급됩니다"}
-                {earningsTab === "daily_usdt" && "USDT 수익은 수령 주소 등록 후 확인 가능합니다"}
+                {earningsTab === "daily_usdt" && (usdtReceiveAddr ? "USDT 수익이 등록된 주소로 지급됩니다" : "위에서 수령 주소를 먼저 등록해주세요")}
                 {earningsTab === "staking_xp" && "XUSD 스테이킹 시작 후 XP 채굴 내역이 표시됩니다"}
               </p>
             </div>
@@ -1107,7 +1222,14 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               style={{ background: stakingMode === "solo" ? C.primaryGrad : `linear-gradient(135deg, ${C.accent}, #3d1a8a)` }}
               onClick={() => {
                 if (!walletConnected) { alert("지갑을 먼저 연결해주세요"); return; }
-                alert(`스테이킹 신청 완료\n모드: ${stakingMode === "solo" ? "XUSD 단독" : "XUSD+USDT 조합"}\nXUSD: ${stakingAmount || 0}\n일일 채굴: ${stakingMode === "solo" ? "0.5%" : "1.0%"} XP`);
+                const amt = parseFloat(stakingAmount) || 0;
+                const usdtAmt = parseFloat(stakingComboUsdt) || 0;
+                if (stakingMode === "solo") {
+                  setStakedXusd(prev => prev + amt);
+                } else {
+                  setStakedComboXusd(prev => prev + amt);
+                  setStakedComboUsdt(prev => prev + usdtAmt);
+                }
                 setShowStakingModal(false); setStakingAmount(""); setStakingComboUsdt("");
               }}>
               {walletConnected ? "스테이킹 시작" : "지갑 연결 후 스테이킹"}
@@ -1188,17 +1310,53 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               ))}
             </div>
 
-            {/* 주문 버튼 */}
-            <div className="grid grid-cols-2 gap-3">
-              <button className="py-3 rounded-xl text-white font-black text-sm"
-                style={{ background: C.primaryGrad }}
-                onClick={() => { setShowOtcModal(false); setTradeSide("buy"); setShowTradeModal(true); }}>
-                XP 매수 (+1.5%)
-              </button>
-              <button className="py-3 rounded-xl text-white font-black text-sm"
-                style={{ background: `linear-gradient(135deg, ${C.red}, #b71c1c)` }}
-                onClick={() => { setShowOtcModal(false); setTradeSide("sell"); setShowTradeModal(true); }}>
-                XP 매도 (-20%)
+            {/* 지정가 주문 등록 폼 */}
+            <div className="rounded-2xl p-4 mb-4" style={{ background: C.panel2, border: `1px solid ${C.border}` }}>
+              <div className="text-sm font-bold mb-3" style={{ color: C.text }}>지정가 주문 등록</div>
+              <div className="flex rounded-xl overflow-hidden mb-3" style={{ background: C.panel }}>
+                <button onClick={() => setTradeSide("buy")}
+                  className="flex-1 py-2 text-sm font-bold"
+                  style={{ background: tradeSide === "buy" ? C.primaryGrad : "transparent", color: tradeSide === "buy" ? "#fff" : C.subtext }}>
+                  매수 +1.5%
+                </button>
+                <button onClick={() => setTradeSide("sell")}
+                  className="flex-1 py-2 text-sm font-bold"
+                  style={{ background: tradeSide === "sell" ? `linear-gradient(135deg, ${C.red}, #b71c1c)` : "transparent", color: tradeSide === "sell" ? "#fff" : C.subtext }}>
+                  매도 -20%
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                <div>
+                  <div className="text-xs mb-1" style={{ color: C.subtext }}>지정가 (USDT)</div>
+                  <input type="number" value={tradeAmount ? (parseFloat(tradeAmount) * (tradeSide === "buy" ? 1.015 : 0.8)).toFixed(4) : ""}
+                    readOnly placeholder="0.0000"
+                    className="w-full px-3 py-2.5 rounded-xl text-sm font-mono outline-none"
+                    style={{ background: C.panel, border: `1px solid ${C.border}`, color: C.text }} />
+                </div>
+                <div>
+                  <div className="text-xs mb-1" style={{ color: C.subtext }}>수량 (XP)</div>
+                  <input type="number" value={tradeAmount} onChange={e => setTradeAmount(e.target.value)}
+                    placeholder="0"
+                    className="w-full px-3 py-2.5 rounded-xl text-sm font-mono outline-none"
+                    style={{ background: C.panel, border: `1px solid ${C.border}`, color: C.text }} />
+                </div>
+              </div>
+              {tradeAmount && (
+                <div className="text-xs px-3 py-2 rounded-lg mb-3" style={{ background: `${tradeSide === "buy" ? C.green : C.red}15`, color: C.subtext }}>
+                  수수료: <span className="font-bold" style={{ color: tradeSide === "buy" ? C.green : C.red }}>
+                    {tradeSide === "buy" ? `+${(parseFloat(tradeAmount) * 0.015).toFixed(2)} USDT (1.5%)` : `-${(parseFloat(tradeAmount) * 0.2).toFixed(2)} XP (20%)`}
+                  </span>
+                </div>
+              )}
+              <button className="w-full py-3 rounded-xl text-white font-black text-sm"
+                style={{ background: tradeSide === "buy" ? C.primaryGrad : `linear-gradient(135deg, ${C.red}, #b71c1c)` }}
+                onClick={() => {
+                  if (!walletConnected) { alert("지갑을 먼저 연결해주세요"); return; }
+                  if (!tradeAmount) { alert("수량을 입력해주세요"); return; }
+                  alert(`주문 등록 완료\n${tradeSide === "buy" ? "매수" : "매도"} ${parseFloat(tradeAmount).toLocaleString()} XP\n수수료: ${tradeSide === "buy" ? "1.5%" : "20%"}`);
+                  setTradeAmount("");
+                }}>
+                {tradeSide === "buy" ? "XP 매수 주문 등록" : "XP 매도 주문 등록"}
               </button>
             </div>
           </div>
