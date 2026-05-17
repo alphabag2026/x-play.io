@@ -596,22 +596,22 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                   <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${C.accent}22` }}>
                     <BarChart3 className="w-4 h-4" style={{ color: C.accent }} />
                   </div>
-                  <span className="text-sm font-bold" style={{ color: C.text }}>XUSD 스테이킹 현황</span>
+                  <span className="text-sm font-bold" style={{ color: C.text }}>채굴기 보유 현황</span>
                 </div>
                 <button onClick={() => setShowStakingModal(true)}
                   className="text-xs font-bold px-3 py-1.5 rounded-lg"
-                  style={{ background: `${C.accent}22`, color: C.accent }}>+ 스테이킹</button>
+                  style={{ background: `${C.accent}22`, color: C.accent }}>+ 구매</button>
               </div>
               <div className="grid grid-cols-2 gap-2 mb-3">
                 <div className="rounded-xl p-3" style={{ background: C.panel2 }}>
-                  <div className="text-xs mb-1" style={{ color: C.subtext }}>XUSD 단독 스테이킹</div>
+                  <div className="text-xs mb-1" style={{ color: C.subtext }}>단독 채굴기 (XUSD)</div>
                   <div className="text-xl font-black" style={{ color: C.accent }}>{stakedXusd.toLocaleString()}</div>
-                  <div className="text-xs mt-0.5" style={{ color: C.muted }}>XUSD • 0.5%/일</div>
+                  <div className="text-xs mt-0.5" style={{ color: C.muted }}>XUSD • 0.5%/일 채굴</div>
                 </div>
                 <div className="rounded-xl p-3" style={{ background: C.panel2 }}>
-                  <div className="text-xs mb-1" style={{ color: C.subtext }}>XUSD+USDT 조합</div>
+                  <div className="text-xs mb-1" style={{ color: C.subtext }}>합성 채굴기 (XUSD+USDT)</div>
                   <div className="text-xl font-black" style={{ color: C.cyan }}>{stakedComboXusd.toLocaleString()}</div>
-                  <div className="text-xs mt-0.5" style={{ color: C.muted }}>XUSD • 1%/일</div>
+                  <div className="text-xs mt-0.5" style={{ color: C.muted }}>XUSD • 1%/일 채굴</div>
                 </div>
               </div>
               <div className="rounded-xl p-3 flex items-center justify-between" style={{ background: `${C.gold}15`, border: `1px solid ${C.gold}33` }}>
@@ -626,7 +626,7 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               </div>
               {stakedComboUsdt > 0 && (
                 <div className="mt-2 text-xs px-3 py-1.5 rounded-lg" style={{ background: C.panel2, color: C.subtext }}>
-                  조합 USDT 스테이킹: <span className="font-bold" style={{ color: C.cyan }}>{stakedComboUsdt.toLocaleString()} USDT</span>
+                  합성 채굴기 USDT 투입: <span className="font-bold" style={{ color: C.cyan }}>{stakedComboUsdt.toLocaleString()} USDT</span>
                 </div>
               )}
             </div>
@@ -668,7 +668,7 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               <div className="rounded-2xl p-4" style={{ background: `linear-gradient(135deg, ${C.cyan}aa, #005f6b)` }}>
                 <div className="text-xs font-bold text-white opacity-80">XP 토큰 (채굴)</div>
                 <div className="text-2xl font-black mt-1 text-white">0</div>
-                <div className="text-xs mt-1 text-white opacity-70">XUSD 스테이킹 0.5%/일</div>
+                <div className="text-xs mt-1 text-white opacity-70">채굴기 구매 후 매일 채굴</div>
                 <button onClick={() => setShowTradeModal(true)}
                   className="mt-2 flex items-center gap-1 text-xs font-bold"
                   style={{ color: "rgba(255,255,255,0.9)" }}>
@@ -722,7 +722,7 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
             {/* 메뉴 목록 */}
             <div className="mx-3 mt-3 rounded-2xl overflow-hidden" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
               {[
-                { icon: BarChart3, label: "XUSD 스테이킹", color: C.primary, action: () => setShowStakingModal(true) },
+                { icon: BarChart3, label: "채굴기 구매", color: C.primary, action: () => setShowStakingModal(true) },
                 { icon: RefreshCw, label: "OTC 거래", color: C.cyan, action: () => setShowOtcModal(true) },
                 { icon: Download, label: "수익 내역", color: C.subtext, action: () => setShowEarningsModal(true) },
                 { icon: Wallet, label: "수령 주소 설정", color: C.cyan, action: () => setShowAddrModal(true), badge: usdtReceiveAddr ? "등록완료" : "미등록" },
@@ -1144,14 +1144,17 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
         </div>
       )}
 
-      {/* ── XUSD 스테이킹 모달 ── */}
+      {/* ── 채굴기 구매 모달 ── */}
       {showStakingModal && (
         <div className="fixed inset-0 z-50 flex items-end justify-center"
           style={{ background: "rgba(0,0,0,0.75)" }}
           onClick={e => { if (e.target === e.currentTarget) setShowStakingModal(false); }}>
           <div className="w-full max-w-sm rounded-t-3xl p-6 pb-8" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
             <div className="flex items-center justify-between mb-5">
-              <h3 className="text-lg font-black" style={{ color: C.text }}>XUSD 스테이킹 마이닝</h3>
+              <div>
+                <h3 className="text-lg font-black" style={{ color: C.text }}>채굴기 구매</h3>
+                <div className="text-xs mt-0.5" style={{ color: C.subtext }}>XUSD로 채굴기를 구매하여 XP를 매일 채굴</div>
+              </div>
               <button onClick={() => setShowStakingModal(false)} className="p-1.5 rounded-full" style={{ background: C.panel2 }}>
                 <X className="w-4 h-4" style={{ color: C.subtext }} />
               </button>
@@ -1162,12 +1165,12 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               <button onClick={() => setStakingMode("solo")}
                 className="flex-1 py-2.5 text-sm font-bold transition-all"
                 style={{ background: stakingMode === "solo" ? C.primaryGrad : "transparent", color: stakingMode === "solo" ? "#fff" : C.subtext }}>
-                XUSD 단독
+                단독 채굴기
               </button>
               <button onClick={() => setStakingMode("combo")}
                 className="flex-1 py-2.5 text-sm font-bold transition-all"
                 style={{ background: stakingMode === "combo" ? `linear-gradient(135deg, ${C.accent}, #3d1a8a)` : "transparent", color: stakingMode === "combo" ? "#fff" : C.subtext }}>
-                XUSD + USDT
+                합성 채굴기
               </button>
             </div>
 
@@ -1176,13 +1179,13 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               <div className="text-center flex-1">
                 <div className="text-xs" style={{ color: C.subtext }}>일일 채굴량</div>
                 <div className="text-xl font-black mt-0.5" style={{ color: C.green }}>{stakingMode === "solo" ? "0.5%" : "1.0%"}</div>
-                <div className="text-xs" style={{ color: C.subtext }}>XP 금본위</div>
+                <div className="text-xs" style={{ color: C.subtext }}>{stakingMode === "solo" ? "XUSD 단독" : "XUSD+USDT"}</div>
               </div>
               <div className="w-px h-10" style={{ background: C.border }} />
               <div className="text-center flex-1">
-                <div className="text-xs" style={{ color: C.subtext }}>월 예상</div>
-                <div className="text-xl font-black mt-0.5" style={{ color: C.gold }}>{stakingMode === "solo" ? "~15%" : "~30%"}</div>
-                <div className="text-xs" style={{ color: C.subtext }}>XP 채굴</div>
+                <div className="text-xs" style={{ color: C.subtext }}>연간 예상</div>
+                <div className="text-xl font-black mt-0.5" style={{ color: C.gold }}>{stakingMode === "solo" ? "~182%" : "~365%"}</div>
+                <div className="text-xs" style={{ color: C.subtext }}>XP 채굴 (가격상승시 복리)</div>
               </div>
               <div className="w-px h-10" style={{ background: C.border }} />
               <div className="text-center flex-1">
@@ -1248,7 +1251,7 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                 }
                 setShowStakingModal(false); setStakingAmount(""); setStakingComboUsdt("");
               }}>
-              {walletConnected ? "스테이킹 시작" : "지갑 연결 후 스테이킹"}
+              {walletConnected ? `${stakingMode === "solo" ? "단독" : "합성"} 채굴기 구매` : "지갑 연결 후 구매"}
             </button>
           </div>
         </div>
@@ -1263,7 +1266,7 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-lg font-black" style={{ color: C.text }}>XP OTC 호가창</h3>
-                <div className="text-xs mt-0.5" style={{ color: C.subtext }}>매수 수수료 1.5% · 매도 수수료 20%</div>
+                <div className="text-xs mt-0.5" style={{ color: C.subtext }}>매수 수수료 1.5% · 매도 수수료 30%</div>
               </div>
               <button onClick={() => setShowOtcModal(false)} className="p-1.5 rounded-full" style={{ background: C.panel2 }}>
                 <X className="w-4 h-4" style={{ color: C.subtext }} />
@@ -1360,7 +1363,7 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               {tradeAmount && (
                 <div className="text-xs px-3 py-2 rounded-lg mb-3" style={{ background: `${tradeSide === "buy" ? C.green : C.red}15`, color: C.subtext }}>
                   수수료: <span className="font-bold" style={{ color: tradeSide === "buy" ? C.green : C.red }}>
-                    {tradeSide === "buy" ? `+${(parseFloat(tradeAmount) * 0.015).toFixed(2)} USDT (1.5%)` : `-${(parseFloat(tradeAmount) * 0.2).toFixed(2)} XP (20%)`}
+                    {tradeSide === "buy" ? `+${(parseFloat(tradeAmount) * 0.015).toFixed(2)} USDT (1.5%)` : `-${(parseFloat(tradeAmount) * 0.3).toFixed(2)} XP (30%)`}
                   </span>
                 </div>
               )}
@@ -1371,7 +1374,7 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                   if (!tradeAmount) { alert("수량을 입력해주세요"); return; }
                   const amt = parseFloat(tradeAmount);
                   const price = xpPrice?.price ?? 1.0;
-                  const fee = tradeSide === "buy" ? parseFloat((amt * 0.015).toFixed(4)) : parseFloat((amt * 0.2).toFixed(4));
+                  const fee = tradeSide === "buy" ? parseFloat((amt * 0.015).toFixed(4)) : parseFloat((amt * 0.3).toFixed(4));
                   const newOrder = {
                     id: Date.now(),
                     side: tradeSide as "buy" | "sell",
@@ -1423,7 +1426,7 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                             <div className="flex items-center gap-2 text-xs" style={{ color: C.subtext }}>
                               <span>가격 ${o.price.toFixed(4)}</span>
                               <span>•</span>
-                              <span>수수료 {o.side === "buy" ? "1.5%" : "20%"} ({o.fee.toFixed(2)})</span>
+                              <span>수수료 {o.side === "buy" ? "1.5%" : "30%"} ({o.fee.toFixed(2)})</span>
                               <span>•</span>
                               <span>{o.createdAt}</span>
                             </div>
@@ -1476,7 +1479,7 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs" style={{ color: C.subtext }}>
                 <div>주문가: <span className="font-bold" style={{ color: C.text }}>${cancelConfirmOrder.price.toFixed(4)}</span></div>
-                <div>수수료: <span className="font-bold" style={{ color: cancelConfirmOrder.side === "buy" ? C.green : C.red }}>{cancelConfirmOrder.side === "buy" ? "1.5%" : "20%"}</span></div>
+                <div>수수료: <span className="font-bold" style={{ color: cancelConfirmOrder.side === "buy" ? C.green : C.red }}>{cancelConfirmOrder.side === "buy" ? "1.5%" : "30%"}</span></div>
                 <div className="col-span-2">등록시간: <span style={{ color: C.text }}>{cancelConfirmOrder.createdAt}</span></div>
               </div>
             </div>
