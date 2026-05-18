@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Users, TreePine, ShoppingCart, Bot,
   FileText, Settings, LogOut, Menu, X, Zap, ChevronRight,
   Activity, Shield, Database, BarChart3, RefreshCw,
-  Wallet, GitBranch, ClipboardList, Sliders, ArrowLeftRight
+  Wallet, GitBranch, ClipboardList, Sliders, ArrowLeftRight, Cpu
 } from "lucide-react";
 import { useI18n, LanguageSwitcher } from "@/i18n";
 
@@ -104,6 +104,13 @@ function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () =
       title: t.nav.products,
       items: [
         { label: t.nav.botProducts, icon: <Bot className="w-4 h-4" />, href: "/admin/bot-products" },
+      ],
+    },
+    {
+      title: "채굴기 & OTC",
+      items: [
+        { label: "채굴기 구매 현황", icon: <Cpu className="w-4 h-4" />, href: "/admin/mining-machines" },
+        { label: "OTC 주문 관리", icon: <ArrowLeftRight className="w-4 h-4" />, href: "/admin/otc-orders" },
       ],
     },
     {

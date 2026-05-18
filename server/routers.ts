@@ -2007,6 +2007,107 @@ const settingsRouter = router({
       await db.insert(exchangeConfigs).values(input);
       return { success: true };
     }),
+
+  // ─── 채굴기 관리 ───────────────────────────────────────────────────────────
+  getMiningMachines: customAdminProcedure
+    .input(z.object({
+      page: z.number().min(1).default(1),
+      pageSize: z.number().min(1).max(100).default(15),
+      walletAddress: z.string().optional(),
+      machineType: z.enum(["solo", "combo"]).optional(),
+      status: z.enum(["active", "inactive"]).optional(),
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return { machines: [], total: 0, stats: { totalMachines: 0, totalXusd: "0", totalXpMined: "0", dailyXp: "0" } };
+
+      const conditions: any[] = [];
+      if (input.walletAddress) conditions.push(like(miningMachines.userWallet, `%${input.walletAddress}%`));
+      if (input.machineType) conditions.push(eq(miningMachines.machineType, input.machineType));
+      if (input.status) conditions.push(eq(miningMachines.status, input.status));
+
+      const offset = (input.page - 1) * input.pageSize;
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+      const [machines, totalResult, statsResult] = await Promise.all([
+        db.select().from(miningMachines)
+          .where(whereClause)
+          .orderBy(desc(miningMachines.createdAt))
+          .limit(input.pageSize)
+          .offset(offset),
+        db.select({ count: count() }).from(miningMachines).where(whereClause),
+        db.select({
+          totalXusd: sum(miningMachines.xusdAmount),
+          totalXpMined: sum(miningMachines.totalXpMined),
+        }).from(miningMachines).where(eq(miningMachines.status, "active")),
+      ]);
+
+      const activeMachines = await db.select().from(miningMachines).where(eq(miningMachines.status, "active"));
+      const dailyXp = activeMachines.reduce((acc, m) => {
+        const base = parseFloat(m.xusdAmount) + parseFloat(m.usdtAmount);
+        return acc + base * parseFloat(m.dailyRate);
+      }, 0);
+
+      return {
+        machines,
+        total: totalResult[0]?.count ?? 0,
+        stats: {
+          totalMachines: activeMachines.length,
+          totalXusd: statsResult[0]?.totalXusd ?? "0",
+          totalXpMined: statsResult[0]?.totalXpMined ?? "0",
+          dailyXp: dailyXp.toFixed(4),
+        },
+      };
+    }),
+
+  // ─── OTC 주문 관리 ───────────────────────────────────────────────────────────
+  getOtcOrders: customAdminProcedure
+    .input(z.object({
+      page: z.number().min(1).default(1),
+      pageSize: z.number().min(1).max(100).default(15),
+      walletAddress: z.string().optional(),
+      side: z.enum(["buy", "sell"]).optional(),
+      status: z.enum(["pending", "filled", "cancelled"]).optional(),
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return { orders: [], total: 0, stats: { pending: 0, filled: 0, totalBuyUsdt: "0", totalSellFee: "0" } };
+
+      const conditions: any[] = [];
+      if (input.walletAddress) conditions.push(like(otcOrders.userWallet, `%${input.walletAddress}%`));
+      if (input.side) conditions.push(eq(otcOrders.side, input.side));
+      if (input.status) conditions.push(eq(otcOrders.status, input.status));
+
+      const offset = (input.page - 1) * input.pageSize;
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+      const [orders, totalResult] = await Promise.all([
+        db.select().from(otcOrders)
+          .where(whereClause)
+          .orderBy(desc(otcOrders.createdAt))
+          .limit(input.pageSize)
+          .offset(offset),
+        db.select({ count: count() }).from(otcOrders).where(whereClause),
+      ]);
+
+      const [pendingResult, filledResult, buyResult, sellFeeResult] = await Promise.all([
+        db.select({ count: count() }).from(otcOrders).where(eq(otcOrders.status, "pending")),
+        db.select({ count: count() }).from(otcOrders).where(eq(otcOrders.status, "filled")),
+        db.select({ total: sum(otcOrders.totalUsdt) }).from(otcOrders).where(and(eq(otcOrders.side, "buy"), eq(otcOrders.status, "filled"))),
+        db.select({ total: sum(otcOrders.feeAmount) }).from(otcOrders).where(and(eq(otcOrders.side, "sell"), eq(otcOrders.status, "filled"))),
+      ]);
+
+      return {
+        orders,
+        total: totalResult[0]?.count ?? 0,
+        stats: {
+          pending: pendingResult[0]?.count ?? 0,
+          filled: filledResult[0]?.count ?? 0,
+          totalBuyUsdt: buyResult[0]?.total ?? "0",
+          totalSellFee: sellFeeResult[0]?.total ?? "0",
+        },
+      };
+    }),
 });
 
 // ─── App Router ───────────────────────────────────────────────────────────────

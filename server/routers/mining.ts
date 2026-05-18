@@ -1,4 +1,5 @@
 import { router, publicProcedure } from "../_core/trpc";
+import { notifyOwner } from "../_core/notification";
 import { z } from "zod";
 import { getDb } from "../db";
 import {
@@ -71,6 +72,19 @@ export const miningRouter = router({
         totalXpMined: "0",
         status: "active",
       });
+
+      // 관리자 실시간 알림
+      const machineLabel = input.machineType === "solo" ? "단독 채굴기" : "합성 채굴기";
+      const walletShort = `${input.walletAddress.slice(0, 8)}...${input.walletAddress.slice(-6)}`;
+      await notifyOwner({
+        title: `[XPlayBot] 채굴기 구매 알림`,
+        content: `새 채굴기 구매가 등록되었습니다.\n\n` +
+          `• 유형: ${machineLabel}\n` +
+          `• XUSD 투입: $${input.xusdAmount.toFixed(2)}\n` +
+          (input.usdtAmount > 0 ? `• USDT 투입: $${input.usdtAmount.toFixed(2)}\n` : "") +
+          `• 일일 수익률: ${(dailyRate * 100).toFixed(1)}%\n` +
+          `• 지갑: ${walletShort}`,
+      }).catch(() => {}); // 알림 실패해도 구매는 성공 처리
 
       return { success: true, dailyRate };
     }),
@@ -168,7 +182,42 @@ export const otcRouter = router({
         status: "pending",
       });
 
-      return { success: true, orderId, feeAmount, totalUsdt };
+      // ─── 자동 매칭 로직 ───────────────────────────────────────────────────────────
+      // 상대방 주문 찾기: 매수 주문이면 매도 주문에서 매칭, 매도이면 매수 주문에서 매칭
+      const counterSide = input.side === "buy" ? "sell" : "buy";
+
+      // 매칭 조건: 상대방 미체결 주문 중 가격이 일치하는 것 (FIFO - 가장 오래된 주문이 먼저 체결)
+      const matchingOrders = await db
+        .select()
+        .from(otcOrders)
+        .where(
+          and(
+            eq(otcOrders.side, counterSide),
+            eq(otcOrders.status, "pending"),
+            eq(otcOrders.pricePerXp, input.pricePerXp.toString())
+          )
+        )
+        .orderBy(otcOrders.createdAt) // FIFO
+        .limit(1);
+
+      let matched = false;
+      if (matchingOrders.length > 0) {
+        const matchedOrder = matchingOrders[0];
+        const now = new Date();
+
+        // 두 주문 모두 체결 상태로 변경
+        await Promise.all([
+          db.update(otcOrders)
+            .set({ status: "filled", filledAt: now })
+            .where(eq(otcOrders.orderId, orderId)),
+          db.update(otcOrders)
+            .set({ status: "filled", filledAt: now })
+            .where(eq(otcOrders.orderId, matchedOrder.orderId)),
+        ]);
+        matched = true;
+      }
+
+      return { success: true, orderId, feeAmount, totalUsdt, matched };
     }),
 
   // OTC 주문 취소
