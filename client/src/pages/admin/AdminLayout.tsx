@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Users, TreePine, ShoppingCart, Bot,
   FileText, Settings, LogOut, Menu, X, Zap, ChevronRight,
   Activity, Shield, Database, BarChart3, RefreshCw,
-  Wallet, GitBranch, ClipboardList, Sliders, ArrowLeftRight, Cpu, DollarSign
+  Wallet, GitBranch, ClipboardList, Sliders, ArrowLeftRight, Cpu, DollarSign, PowerOff
 } from "lucide-react";
 import { useI18n, LanguageSwitcher } from "@/i18n";
 
@@ -110,6 +110,7 @@ function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () =
       title: "채굴기 & OTC",
       items: [
         { label: "채굴기 구매 현황", icon: <Cpu className="w-4 h-4" />, href: "/admin/mining-machines" },
+        { label: "채굴기 관리", icon: <PowerOff className="w-4 h-4" />, href: "/admin/mining-manage" },
         { label: "OTC 주문 관리", icon: <ArrowLeftRight className="w-4 h-4" />, href: "/admin/otc-orders" },
         { label: "수익 내역 관리", icon: <DollarSign className="w-4 h-4" />, href: "/admin/earnings" },
       ],

@@ -2253,6 +2253,88 @@ const adminEarningsRouter = router({
     }),
 });
 
+// ─── Admin Mining Management ──────────────────────────────────────────────
+const adminMiningRouter = router({
+  // 전체 채굴기 목록 조회 (관리자용)
+  list: customAdminProcedure
+    .input(z.object({
+      page: z.number().default(1),
+      pageSize: z.number().default(20),
+      status: z.enum(["active", "inactive", "all"]).default("all"),
+      search: z.string().optional(), // 지갑 주소 검색
+    }))
+    .query(async ({ ctx, input }) => {
+      if (ctx.isAdminDemo) {
+        const demoMachines = [
+          { id: 1, userWallet: "0x742d...5f2bD18", machineType: "solo" as const, xusdAmount: "500.00", usdtAmount: "0.00", dailyRate: "0.0050", totalXpMined: "1250.50", status: "active" as const, purchasedAt: new Date(Date.now() - 10 * 86400000), createdAt: new Date(Date.now() - 10 * 86400000) },
+          { id: 2, userWallet: "0x8Ba1...64DBA72", machineType: "combo" as const, xusdAmount: "300.00", usdtAmount: "200.00", dailyRate: "0.0100", totalXpMined: "3800.00", status: "active" as const, purchasedAt: new Date(Date.now() - 20 * 86400000), createdAt: new Date(Date.now() - 20 * 86400000) },
+          { id: 3, userWallet: "0xdD2F...Bf44C0", machineType: "solo" as const, xusdAmount: "1000.00", usdtAmount: "0.00", dailyRate: "0.0050", totalXpMined: "8500.00", status: "inactive" as const, purchasedAt: new Date(Date.now() - 40 * 86400000), createdAt: new Date(Date.now() - 40 * 86400000) },
+          { id: 4, userWallet: "0x1234...9AbCdE", machineType: "combo" as const, xusdAmount: "200.00", usdtAmount: "100.00", dailyRate: "0.0100", totalXpMined: "450.00", status: "active" as const, purchasedAt: new Date(Date.now() - 5 * 86400000), createdAt: new Date(Date.now() - 5 * 86400000) },
+        ];
+        const filtered = demoMachines.filter(m => {
+          if (input.status !== "all" && m.status !== input.status) return false;
+          if (input.search && !m.userWallet.toLowerCase().includes(input.search.toLowerCase())) return false;
+          return true;
+        });
+        return {
+          rows: filtered.slice((input.page - 1) * input.pageSize, input.page * input.pageSize),
+          total: filtered.length,
+          stats: { active: demoMachines.filter(m => m.status === "active").length, inactive: demoMachines.filter(m => m.status === "inactive").length },
+        };
+      }
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      const conditions: any[] = [];
+      if (input.status !== "all") conditions.push(eq(miningMachines.status, input.status as "active" | "inactive"));
+      if (input.search) conditions.push(like(miningMachines.userWallet, `%${input.search}%`));
+      const rows = await db.select().from(miningMachines)
+        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .orderBy(desc(miningMachines.createdAt))
+        .limit(input.pageSize)
+        .offset((input.page - 1) * input.pageSize);
+      const [totalRow] = await db.select({ count: count() }).from(miningMachines)
+        .where(conditions.length > 0 ? and(...conditions) : undefined);
+      const [activeRow] = await db.select({ count: count() }).from(miningMachines).where(eq(miningMachines.status, "active"));
+      const [inactiveRow] = await db.select({ count: count() }).from(miningMachines).where(eq(miningMachines.status, "inactive"));
+      return {
+        rows,
+        total: totalRow?.count ?? 0,
+        stats: { active: activeRow?.count ?? 0, inactive: inactiveRow?.count ?? 0 },
+      };
+    }),
+
+  // 채굴기 상태 변경 (active ↔ inactive)
+  setStatus: customAdminProcedure
+    .input(z.object({
+      id: z.number(),
+      status: z.enum(["active", "inactive"]),
+      reason: z.string().optional(), // 비활성화 사유
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      await db.update(miningMachines)
+        .set({ status: input.status, updatedAt: new Date() })
+        .where(eq(miningMachines.id, input.id));
+      return { success: true, status: input.status };
+    }),
+
+  // 채굴기 일괄 비활성화 (특정 지갑 주소의 모든 채굴기)
+  setStatusByWallet: customAdminProcedure
+    .input(z.object({
+      userWallet: z.string(),
+      status: z.enum(["active", "inactive"]),
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      const result = await db.update(miningMachines)
+        .set({ status: input.status, updatedAt: new Date() })
+        .where(eq(miningMachines.userWallet, input.userWallet));
+      return { success: true, status: input.status };
+    }),
+});
+
 // ─── App Router ───────────────────────────────────────────────────────────────
 export const appRouter = router({
   system: systemRouter,
@@ -2283,6 +2365,7 @@ export const appRouter = router({
   earnings: earningsRouter,
   receiveAddress: receiveAddressRouter,
   adminEarnings: adminEarningsRouter,
+  adminMining: adminMiningRouter,
 });
 
 export type AppRouter = typeof appRouter;
