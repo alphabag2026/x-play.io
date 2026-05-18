@@ -7,13 +7,15 @@ import { getDb } from "./db";
 import {
   users, botUsers, botProducts, exchangeOrders, arbitrageOrders,
   rewardDistributions, contractAddresses, dailyReports, auditLogs,
-  systemSettings, exchangeConfigs, redemptionReviews, adminSessions, levelLimits, refundRequests, notifications
+  systemSettings, exchangeConfigs, redemptionReviews, adminSessions, levelLimits, refundRequests, notifications,
+  miningMachines, otcOrders, xpMiningRewards
 } from "../drizzle/schema";
 import { eq, desc, like, and, or, count, sql, gte, lte, sum } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { hashPassword, verifyPassword, generateTotpSecret, generateQRCode, verifyTotp, generateBackupCodes, verifyBackupCode } from "./totp";
 import { broadcastNewOrder, broadcastNewUser, broadcastRedemptionRequest, broadcastOrderUpdate } from "./realtime";
 import { walletRouter } from "./routers/wallet";
+import { miningRouter, otcRouter, earningsRouter, receiveAddressRouter } from "./routers/mining";
 import { notifyAdminNewUser, notifyAdminRedemptionRequest, notifyAdminLargeOrder, notifyRedemptionStatus, isTelegramConfigured, sendMessage, notifyPaymentApproved, notifyPaymentRejected, notifyAdminNewPayment } from "./telegram";
 import { transferUSDT, isAutoTransferConfigured, getPayoutWalletBalance, setPrivateKeyFromDb } from "./usdtTransfer";
 import { encryptData, decryptData, maskPrivateKey, isEncrypted } from "./encryption";
@@ -2032,6 +2034,10 @@ export const appRouter = router({
   refund: refundRouter,
   forecast: forecastRouter,
   secureConfig: secureConfigRouter,
+  mining: miningRouter,
+  otc: otcRouter,
+  earnings: earningsRouter,
+  receiveAddress: receiveAddressRouter,
 });
 
 export type AppRouter = typeof appRouter;

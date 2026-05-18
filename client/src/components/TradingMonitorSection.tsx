@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
+import { trpc } from "@/lib/trpc";
+import { toast } from "sonner";
 import {
   Home, MessageSquare, ClipboardList, Radio, User, Wallet,
   ChevronRight, TrendingUp, Shield, Zap, X,
@@ -205,6 +207,81 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   const [showAddrModal, setShowAddrModal] = useState(false);
   const tradeIdRef = useRef(100);
   const signalIdRef = useRef(200);
+  // ─── tRPC API 훅 ─────────────────────────────────────────────────────────
+  // 채굴기 현황 조회
+  const { data: machineData, refetch: refetchMachines } = trpc.mining.getMyMachines.useQuery(
+    { walletAddress: address ?? "" },
+    { enabled: !!address }
+  );
+  // 채굴기 구매 mutation
+  const purchaseMachineMutation = trpc.mining.purchaseMachine.useMutation({
+    onSuccess: () => {
+      refetchMachines();
+      setShowStakingModal(false);
+      setStakingAmount("");
+      setStakingComboUsdt("");
+      toast.success("채굴기 구매 완료", { description: "채굴기가 성공적으로 등록되었습니다." });
+    },
+    onError: (e) => toast.error("오류", { description: e.message }),
+  });
+  // OTC 주문 조회
+  const { data: otcOrdersData, refetch: refetchOtcOrders } = trpc.otc.getMyOrders.useQuery(
+    { walletAddress: address ?? "", status: "pending" },
+    { enabled: !!address }
+  );
+  // OTC 주문 등록 mutation
+  const placeOtcOrderMutation = trpc.otc.placeOrder.useMutation({
+    onSuccess: () => {
+      refetchOtcOrders();
+      toast.success("주문 등록 완료", { description: "미체결 주문에 추가되었습니다." });
+    },
+    onError: (e) => toast.error("오류", { description: e.message }),
+  });
+  // OTC 주문 취소 mutation
+  const cancelOtcOrderMutation = trpc.otc.cancelOrder.useMutation({
+    onSuccess: () => {
+      refetchOtcOrders();
+      setCancelConfirmOrder(null);
+      toast.success("주문 취소 완료");
+    },
+    onError: (e) => toast.error("오류", { description: e.message }),
+  });
+  // 수익 내역 조회
+  const { data: earningsData } = trpc.earnings.getEarnings.useQuery(
+    { walletAddress: address ?? "", type: earningsTab === "daily_xusd" ? "xusd" : earningsTab === "daily_usdt" ? "usdt" : "xp" },
+    { enabled: !!address && showEarningsModal }
+  );
+  // 수령 주소 조회
+  const { data: receiveAddrData, refetch: refetchReceiveAddr } = trpc.receiveAddress.get.useQuery(
+    { walletAddress: address ?? "" },
+    { enabled: !!address }
+  );
+  // 수령 주소 저장 mutation
+  const saveReceiveAddrMutation = trpc.receiveAddress.save.useMutation({
+    onSuccess: () => {
+      refetchReceiveAddr();
+      setEditingUsdtAddr(false);
+      toast.success("수령 주소 등록 완료");
+    },
+    onError: (e) => toast.error("오류", { description: e.message }),
+  });
+  // 수령 주소 삭제 mutation
+  const removeReceiveAddrMutation = trpc.receiveAddress.remove.useMutation({
+    onSuccess: () => {
+      refetchReceiveAddr();
+      toast.success("수령 주소 삭제 완료");
+    },
+    onError: (e) => toast.error("오류", { description: e.message }),
+  });
+
+  // DB에서 불러온 수령 주소를 로컬 상태에 동기화
+  useEffect(() => {
+    if (receiveAddrData?.receiveAddress) {
+      setUsdtReceiveAddr(receiveAddrData.receiveAddress);
+    } else {
+      setUsdtReceiveAddr("");
+    }
+  }, [receiveAddrData]);
 
   const xpChart7 = useMemo(() => generateXPHistory(7, XP_BASE_PRICE), []);
   const xpChart30 = useMemo(() => generateXPHistory(30, XP_BASE_PRICE), []);
@@ -1118,8 +1195,8 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                         style={{ background: /^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput) ? C.primaryGrad : C.panel2, opacity: /^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput) ? 1 : 0.5 }}
                         onClick={() => {
                           if (!/^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput)) { alert("유효한 BSC 주소를 입력해주세요 (0x로 시작하는 42자리)"); return; }
-                          setUsdtReceiveAddr(usdtAddrInput);
-                          setEditingUsdtAddr(false);
+                          if (!address) { alert("지갑을 먼저 연결해주세요"); return; }
+                          saveReceiveAddrMutation.mutate({ walletAddress: address, receiveAddress: usdtAddrInput });
                           setUsdtAddrInput("");
                         }}>
                         주소 등록
@@ -1130,16 +1207,41 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               </div>
             )}
 
-            {/* 내역 리스트 (빈 상태) */}
-            <div className="rounded-2xl p-8 text-center" style={{ background: C.panel2 }}>
-              <BarChart3 className="w-10 h-10 mx-auto mb-2" style={{ color: C.muted }} />
-              <p className="text-sm font-bold mb-1" style={{ color: C.text }}>내역이 없습니다</p>
-              <p className="text-xs" style={{ color: C.subtext }}>
-                {earningsTab === "daily_xusd" && "AI 봇이 수익을 창출하면 XUSD가 자동 지급됩니다"}
-                {earningsTab === "daily_usdt" && (usdtReceiveAddr ? "USDT 수익이 등록된 주소로 지급됩니다" : "위에서 수령 주소를 먼저 등록해주세요")}
-                {earningsTab === "staking_xp" && "XUSD 스테이킹 시작 후 XP 채굴 내역이 표시됩니다"}
-              </p>
-            </div>
+            {/* 내역 리스트 */}
+            {earningsData?.items && earningsData.items.length > 0 ? (
+              <div className="rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
+                {earningsData.items.map((item, idx) => (
+                  <div key={item.id} className="flex items-center justify-between px-4 py-3" style={{ borderTop: idx > 0 ? `1px solid ${C.border}` : "none", background: idx % 2 === 0 ? C.panel2 : C.panel }}>
+                    <div>
+                      <div className="text-xs font-bold" style={{ color: C.text }}>{item.date}</div>
+                      <div className="text-xs mt-0.5" style={{ color: C.subtext }}>
+                        {item.type === "daily" ? "AI 봇 일일 수익" : item.type === "manual" ? "USDT 수동 지급" : "XP 채굴 보상"}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-sm font-black" style={{ color: earningsTab === "daily_xusd" ? C.accent : earningsTab === "daily_usdt" ? C.cyan : C.gold }}>
+                        +{parseFloat(item.amount).toFixed(4)} {item.currency}
+                      </div>
+                      {(item as any).status && (
+                        <div className="text-xs mt-0.5" style={{ color: (item as any).status === "completed" ? C.green : C.subtext }}>
+                          {(item as any).status === "completed" ? "지급완료" : (item as any).status === "pending" ? "대기중" : "처리중"}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-2xl p-8 text-center" style={{ background: C.panel2 }}>
+                <BarChart3 className="w-10 h-10 mx-auto mb-2" style={{ color: C.muted }} />
+                <p className="text-sm font-bold mb-1" style={{ color: C.text }}>내역이 없습니다</p>
+                <p className="text-xs" style={{ color: C.subtext }}>
+                  {earningsTab === "daily_xusd" && "AI 봇이 수익을 창출하면 XUSD가 자동 지급됩니다"}
+                  {earningsTab === "daily_usdt" && (usdtReceiveAddr ? "USDT 수익이 등록된 주소로 지급됩니다" : "위에서 수령 주소를 먼저 등록해주세요")}
+                  {earningsTab === "staking_xp" && "채굴기 구매 후 XP 채굴 내역이 표시됩니다"}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1240,16 +1342,16 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
             <button className="w-full py-4 rounded-2xl text-white font-black text-base"
               style={{ background: stakingMode === "solo" ? C.primaryGrad : `linear-gradient(135deg, ${C.accent}, #3d1a8a)` }}
               onClick={() => {
-                if (!walletConnected) { alert("지갑을 먼저 연결해주세요"); return; }
+                if (!walletConnected || !address) { alert("지갑을 먼저 연결해주세요"); return; }
                 const amt = parseFloat(stakingAmount) || 0;
                 const usdtAmt = parseFloat(stakingComboUsdt) || 0;
-                if (stakingMode === "solo") {
-                  setStakedXusd(prev => prev + amt);
-                } else {
-                  setStakedComboXusd(prev => prev + amt);
-                  setStakedComboUsdt(prev => prev + usdtAmt);
-                }
-                setShowStakingModal(false); setStakingAmount(""); setStakingComboUsdt("");
+                if (amt <= 0) { alert("XUSD 수량을 입력해주세요"); return; }
+                purchaseMachineMutation.mutate({
+                  walletAddress: address,
+                  machineType: stakingMode,
+                  xusdAmount: amt,
+                  usdtAmount: usdtAmt,
+                });
               }}>
               {walletConnected ? `${stakingMode === "solo" ? "단독" : "합성"} 채굴기 구매` : "지갑 연결 후 구매"}
             </button>
@@ -1370,21 +1472,16 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               <button className="w-full py-3 rounded-xl text-white font-black text-sm"
                 style={{ background: tradeSide === "buy" ? C.primaryGrad : `linear-gradient(135deg, ${C.red}, #b71c1c)` }}
                 onClick={() => {
-                  if (!walletConnected) { alert("지갑을 먼저 연결해주세요"); return; }
+                  if (!walletConnected || !address) { alert("지갑을 먼저 연결해주세요"); return; }
                   if (!tradeAmount) { alert("수량을 입력해주세요"); return; }
                   const amt = parseFloat(tradeAmount);
                   const price = xpPrice?.price ?? 1.0;
-                  const fee = tradeSide === "buy" ? parseFloat((amt * 0.015).toFixed(4)) : parseFloat((amt * 0.3).toFixed(4));
-                  const newOrder = {
-                    id: Date.now(),
-                    side: tradeSide as "buy" | "sell",
-                    price,
-                    amount: amt,
-                    total: parseFloat((price * amt).toFixed(2)),
-                    fee,
-                    createdAt: new Date().toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }),
-                  };
-                  setMyOrders(prev => [newOrder, ...prev]);
+                  placeOtcOrderMutation.mutate({
+                    walletAddress: address,
+                    side: tradeSide,
+                    xpAmount: amt,
+                    pricePerXp: price,
+                  });
                   setShowMyOrders(true);
                   setTradeAmount("");
                 }}>
@@ -1400,41 +1497,41 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                 onClick={() => setShowMyOrders(v => !v)}>
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold" style={{ color: C.text }}>내 미체결 주문</span>
-                  {myOrders.length > 0 && (
-                    <span className="text-xs font-black px-2 py-0.5 rounded-full" style={{ background: C.accent, color: "#fff" }}>{myOrders.length}</span>
+                  {(otcOrdersData?.orders?.length ?? 0) > 0 && (
+                    <span className="text-xs font-black px-2 py-0.5 rounded-full" style={{ background: C.accent, color: "#fff" }}>{otcOrdersData?.orders?.length}</span>
                   )}
                 </div>
                 <ChevronRight className="w-4 h-4 transition-transform" style={{ color: C.subtext, transform: showMyOrders ? "rotate(90deg)" : "rotate(0deg)" }} />
               </button>
               {showMyOrders && (
                 <div style={{ background: C.panel }}>
-                  {myOrders.length === 0 ? (
+                  {(!otcOrdersData?.orders || otcOrdersData.orders.length === 0) ? (
                     <div className="py-8 text-center">
                       <p className="text-sm" style={{ color: C.subtext }}>등록된 미체결 주문이 없습니다</p>
                     </div>
                   ) : (
                     <div>
-                      {myOrders.map(o => (
+                      {otcOrdersData.orders.map(o => (
                         <div key={o.id} className="flex items-center gap-2 px-4 py-3" style={{ borderTop: `1px solid ${C.border}` }}>
                           <div className="flex-1">
                             <div className="flex items-center gap-2 mb-0.5">
                               <span className="text-xs font-black px-2 py-0.5 rounded" style={{ background: o.side === "buy" ? `${C.green}22` : `${C.red}22`, color: o.side === "buy" ? C.green : C.red }}>
                                 {o.side === "buy" ? "매수" : "매도"}
                               </span>
-                              <span className="text-xs font-mono font-bold" style={{ color: C.text }}>{o.amount.toLocaleString()} XP</span>
+                              <span className="text-xs font-mono font-bold" style={{ color: C.text }}>{parseFloat(o.xpAmount).toLocaleString()} XP</span>
                             </div>
                             <div className="flex items-center gap-2 text-xs" style={{ color: C.subtext }}>
-                              <span>가격 ${o.price.toFixed(4)}</span>
+                              <span>가격 ${parseFloat(o.pricePerXp).toFixed(4)}</span>
                               <span>•</span>
-                              <span>수수료 {o.side === "buy" ? "1.5%" : "30%"} ({o.fee.toFixed(2)})</span>
+                              <span>수수료 {o.side === "buy" ? "1.5%" : "30%"} ({parseFloat(o.feeAmount).toFixed(2)})</span>
                               <span>•</span>
-                              <span>{o.createdAt}</span>
+                              <span>{new Date(o.createdAt).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
                             </div>
                           </div>
                           <button
                             className="text-xs font-bold px-3 py-1.5 rounded-lg flex-shrink-0"
                             style={{ background: `${C.red}22`, color: C.red }}
-                            onClick={() => setCancelConfirmOrder(o)}>
+                            onClick={() => setCancelConfirmOrder({ id: o.id, side: o.side as "buy" | "sell", price: parseFloat(o.pricePerXp), amount: parseFloat(o.xpAmount), total: parseFloat(o.totalUsdt), fee: parseFloat(o.feeAmount), createdAt: new Date(o.createdAt).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) })}>
                             취소
                           </button>
                         </div>
@@ -1495,8 +1592,14 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                 className="py-3.5 rounded-2xl text-sm font-bold text-white"
                 style={{ background: `linear-gradient(135deg, ${C.red}, #b71c1c)` }}
                 onClick={() => {
-                  setMyOrders(prev => prev.filter(x => x.id !== cancelConfirmOrder!.id));
-                  setCancelConfirmOrder(null);
+                  if (!address || !cancelConfirmOrder) return;
+                  // orderId가 있으면 DB 취소, 없으면 로컴 상태 제거
+                  const orderWithId = cancelConfirmOrder as MyOrder & { orderId?: string };
+                  if (orderWithId.orderId) {
+                    cancelOtcOrderMutation.mutate({ orderId: orderWithId.orderId, walletAddress: address });
+                  } else {
+                    setCancelConfirmOrder(null);
+                  }
                 }}>
                 취소 확인
               </button>
@@ -1544,9 +1647,13 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                   <button
                     className="py-3.5 rounded-2xl text-sm font-bold"
                     style={{ background: C.panel2, border: `1px solid ${C.border}`, color: C.subtext }}
-                    onClick={() => { setUsdtReceiveAddr(""); setUsdtAddrInput(""); }}>
-                    주소 삭제
-                  </button>
+                    onClick={() => {
+                      if (!address) return;
+                      removeReceiveAddrMutation.mutate({ walletAddress: address });
+                      setUsdtAddrInput("");
+                    }}>
+                     주소 삭제
+                   </button>
                   <button
                     className="py-3.5 rounded-2xl text-sm font-bold text-white"
                     style={{ background: C.primaryGrad }}
@@ -1584,8 +1691,8 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                     style={{ background: /^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput) ? C.primaryGrad : C.panel2, opacity: /^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput) ? 1 : 0.5 }}
                     onClick={() => {
                       if (!/^0x[a-fA-F0-9]{40}$/.test(usdtAddrInput)) return;
-                      setUsdtReceiveAddr(usdtAddrInput);
-                      setEditingUsdtAddr(false);
+                      if (!address) { alert("지갑을 먼저 연결해주세요"); return; }
+                      saveReceiveAddrMutation.mutate({ walletAddress: address, receiveAddress: usdtAddrInput });
                       setUsdtAddrInput("");
                       setShowAddrModal(false);
                     }}>

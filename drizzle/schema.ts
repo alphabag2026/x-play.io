@@ -329,3 +329,56 @@ export const notificationPreferences = mysqlTable("notification_preferences", {
 
 export type NotificationPreference = typeof notificationPreferences.$inferSelect;
 export type InsertNotificationPreference = typeof notificationPreferences.$inferInsert;
+
+// ─── Mining Machines (채굴기 구매) ────────────────────────────────────────────
+export const miningMachines = mysqlTable("mining_machines", {
+  id: int("id").autoincrement().primaryKey(),
+  userWallet: varchar("userWallet", { length: 100 }).notNull(),
+  machineType: mysqlEnum("machineType", ["solo", "combo"]).notNull(),
+  xusdAmount: decimal("xusdAmount", { precision: 18, scale: 8 }).notNull(),
+  usdtAmount: decimal("usdtAmount", { precision: 18, scale: 8 }).default("0").notNull(),
+  dailyRate: decimal("dailyRate", { precision: 5, scale: 4 }).notNull(),
+  totalXpMined: decimal("totalXpMined", { precision: 18, scale: 8 }).default("0").notNull(),
+  status: mysqlEnum("status", ["active", "inactive"]).default("active").notNull(),
+  purchasedAt: timestamp("purchasedAt").defaultNow().notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type MiningMachine = typeof miningMachines.$inferSelect;
+export type InsertMiningMachine = typeof miningMachines.$inferInsert;
+
+// ─── OTC Orders (OTC 주문) ────────────────────────────────────────────────────
+export const otcOrders = mysqlTable("otc_orders", {
+  id: int("id").autoincrement().primaryKey(),
+  orderId: varchar("orderId", { length: 50 }).notNull().unique(),
+  userWallet: varchar("userWallet", { length: 100 }).notNull(),
+  side: mysqlEnum("side", ["buy", "sell"]).notNull(),
+  xpAmount: decimal("xpAmount", { precision: 18, scale: 8 }).notNull(),
+  pricePerXp: decimal("pricePerXp", { precision: 18, scale: 8 }).notNull(),
+  totalUsdt: decimal("totalUsdt", { precision: 18, scale: 8 }).notNull(),
+  feeRate: decimal("feeRate", { precision: 5, scale: 4 }).notNull(),
+  feeAmount: decimal("feeAmount", { precision: 18, scale: 8 }).notNull(),
+  status: mysqlEnum("status", ["pending", "filled", "cancelled"]).default("pending").notNull(),
+  filledAt: timestamp("filledAt"),
+  cancelledAt: timestamp("cancelledAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type OtcOrder = typeof otcOrders.$inferSelect;
+export type InsertOtcOrder = typeof otcOrders.$inferInsert;
+
+// ─── XP Mining Rewards (XP 채굴 수익) ─────────────────────────────────────────
+export const xpMiningRewards = mysqlTable("xp_mining_rewards", {
+  id: int("id").autoincrement().primaryKey(),
+  userWallet: varchar("userWallet", { length: 100 }).notNull(),
+  machineId: int("machineId").notNull(),
+  xpAmount: decimal("xpAmount", { precision: 18, scale: 8 }).notNull(),
+  xpPriceAtTime: decimal("xpPriceAtTime", { precision: 18, scale: 8 }).default("1"),
+  rewardDate: varchar("rewardDate", { length: 10 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type XpMiningReward = typeof xpMiningRewards.$inferSelect;
+export type InsertXpMiningReward = typeof xpMiningRewards.$inferInsert;
