@@ -8,7 +8,7 @@ import {
   users, botUsers, botProducts, exchangeOrders, arbitrageOrders,
   rewardDistributions, contractAddresses, dailyReports, auditLogs,
   systemSettings, exchangeConfigs, redemptionReviews, adminSessions, levelLimits, refundRequests, notifications,
-  miningMachines, otcOrders, xpMiningRewards
+  miningMachines, otcOrders, xpMiningRewards, adminRewards
 } from "../drizzle/schema";
 import { eq, desc, like, and, or, count, sql, gte, lte, sum } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -2110,6 +2110,122 @@ const settingsRouter = router({
     }),
 });
 
+// ─── Admin Earnings Management ──────────────────────────────────────────────
+const adminEarningsRouter = router({
+  // 전체 수익 내역 조회 (관리자용)
+  list: customAdminProcedure
+    .input(z.object({
+      page: z.number().default(1),
+      pageSize: z.number().default(20),
+      type: z.enum(["xusd", "usdt", "xp_mining", "all"]).default("all"),
+      status: z.enum(["pending", "paid", "all"]).default("all"),
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      const offset = (input.page - 1) * input.pageSize;
+      const conditions: any[] = [];
+      if (input.type !== "all") conditions.push(eq(adminRewards.rewardType, input.type as any));
+      if (input.status !== "all") conditions.push(eq(adminRewards.status, input.status as any));
+      const where = conditions.length > 0 ? and(...conditions) : undefined;
+      const rows = await db.select().from(adminRewards)
+        .where(where)
+        .orderBy(desc(adminRewards.createdAt))
+        .limit(input.pageSize).offset(offset);
+      const totalResult = await db.select({ count: count() }).from(adminRewards).where(where);
+      const pendingResult = await db.select({ count: count() }).from(adminRewards)
+        .where(eq(adminRewards.status, "pending"));
+      const paidResult = await db.select({ count: count() }).from(adminRewards)
+        .where(eq(adminRewards.status, "paid"));
+      return {
+        rows,
+        total: totalResult[0]?.count ?? 0,
+        stats: {
+          pending: pendingResult[0]?.count ?? 0,
+          paid: paidResult[0]?.count ?? 0,
+        },
+      };
+    }),
+
+  // 수익 직접 입력 (관리자)
+  create: customAdminProcedure
+    .input(z.object({
+      userId: z.number(),
+      rewardType: z.enum(["xusd", "usdt", "xp_mining"]),
+      amount: z.string(),
+      note: z.string().optional(),
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      const user = await db.select().from(users).where(eq(users.id, input.userId)).limit(1);
+      if (!user[0]) throw new Error("User not found");
+      await db.insert(adminRewards).values({
+        userId: input.userId,
+        rewardType: input.rewardType,
+        amount: input.amount,
+        status: "pending",
+        note: input.note ?? null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      return { success: true };
+    }),
+
+  // 수익 승인 (pending → paid)
+  approve: customAdminProcedure
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      await db.update(adminRewards)
+        .set({ status: "paid", paidAt: new Date(), updatedAt: new Date() })
+        .where(eq(adminRewards.id, input.id));
+      return { success: true };
+    }),
+
+  // 수익 일괄 승인
+  approveAll: customAdminProcedure
+    .input(z.object({ type: z.enum(["xusd", "usdt", "xp_mining", "all"]).optional() }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      const condition = input.type && input.type !== "all"
+        ? and(eq(adminRewards.status, "pending"), eq(adminRewards.rewardType, input.type as any))
+        : eq(adminRewards.status, "pending");
+      await db.update(adminRewards)
+        .set({ status: "paid", paidAt: new Date(), updatedAt: new Date() })
+        .where(condition);
+      return { success: true };
+    }),
+
+  // 수익 삭제
+  delete: customAdminProcedure
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      await db.delete(adminRewards).where(eq(adminRewards.id, input.id));
+      return { success: true };
+    }),
+
+  // 사용자 목록 (수익 입력 시 사용자 선택용)
+  userList: customAdminProcedure
+    .input(z.object({ search: z.string().optional() }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      const rows = await db.select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+      }).from(users)
+        .where(input.search ? like(users.name, `%${input.search}%`) : undefined)
+        .limit(50);
+      return rows;
+    }),
+});
+
 // ─── App Router ───────────────────────────────────────────────────────────────
 export const appRouter = router({
   system: systemRouter,
@@ -2139,6 +2255,7 @@ export const appRouter = router({
   otc: otcRouter,
   earnings: earningsRouter,
   receiveAddress: receiveAddressRouter,
+  adminEarnings: adminEarningsRouter,
 });
 
 export type AppRouter = typeof appRouter;

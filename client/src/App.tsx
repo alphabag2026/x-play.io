@@ -27,6 +27,7 @@ import AdminPaymentApproval from "./pages/admin/AdminPaymentApproval";
 import AdminRefundReview from "./pages/admin/AdminRefundReview";
 import AdminMiningMachines from "./pages/admin/AdminMiningMachines";
 import AdminOtcOrders from "./pages/admin/AdminOtcOrders";
+import AdminEarnings from "./pages/admin/AdminEarnings";
 import UserDashboard from "./pages/UserDashboard";
 import OrderHistory from "./pages/OrderHistory";
 import EarningsHistory from "./pages/EarningsHistory";
@@ -63,6 +64,7 @@ const AdminPaymentApprovalPage = withAdminLayout(AdminPaymentApproval);
 const AdminRefundReviewPage = withAdminLayout(AdminRefundReview);
 const AdminMiningMachinesPage = withAdminLayout(AdminMiningMachines);
 const AdminOtcOrdersPage = withAdminLayout(AdminOtcOrders);
+const AdminEarningsPage = withAdminLayout(AdminEarnings);
 
 function AppRoutes() {
   return (
@@ -100,6 +102,7 @@ function AppRoutes() {
       <Route path="/admin/security" component={AdminSecurityPage} />
       <Route path="/admin/mining-machines" component={AdminMiningMachinesPage} />
       <Route path="/admin/otc-orders" component={AdminOtcOrdersPage} />
+      <Route path="/admin/earnings" component={AdminEarningsPage} />
 
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />

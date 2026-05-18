@@ -3,7 +3,7 @@
  * 매일 자정(UTC) 활성 주문에 대해 일일 수익을 자동 계산·배분
  */
 import { getDb } from "./db";
-import { exchangeOrders, rewardDistributions, botUsers, botProducts } from "../drizzle/schema";
+import { exchangeOrders, rewardDistributions, botUsers, botProducts, miningMachines, xpMiningRewards } from "../drizzle/schema";
 import { eq, and, sql, isNotNull, count, sum } from "drizzle-orm";
 import { notifyRewardDistributed, notifySubscriptionExpiring, sendMessage } from "./telegram";
 import { broadcastRewardDistributed, broadcastCronJobComplete, broadcastSubscriptionExpiring } from "./realtime";
@@ -606,6 +606,73 @@ export async function checkLevelPromotion(): Promise<void> {
   }
 }
 
+// ─── Daily XP Mining Distribution ─────────────────────────────────────────────
+export async function runDailyXpMining(): Promise<void> {
+  try {
+    const db = await getDb();
+    if (!db) return;
+
+    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+
+    // 활성 채굴기 조회
+    const activeMachines = await db
+      .select()
+      .from(miningMachines)
+      .where(eq(miningMachines.status, "active"));
+
+    let totalXpDistributed = 0;
+    let processedMachines = 0;
+
+    for (const machine of activeMachines) {
+      try {
+        // 오늘 이미 지급했는지 확인 (중복 방지)
+        const existing = await db
+          .select({ id: xpMiningRewards.id })
+          .from(xpMiningRewards)
+          .where(
+            and(
+              eq(xpMiningRewards.machineId, machine.id),
+              eq(xpMiningRewards.rewardDate, today)
+            )
+          );
+
+        if (existing.length > 0) continue; // 이미 지급됨
+
+        // 일일 XP 채굴량 계산: xusdAmount × dailyRate
+        const xusdAmount = parseFloat(machine.xusdAmount);
+        const dailyRate = parseFloat(machine.dailyRate);
+        const dailyXp = xusdAmount * dailyRate;
+
+        if (dailyXp <= 0) continue;
+
+        // XP 채굴 수익 기록
+        await db.insert(xpMiningRewards).values({
+          userWallet: machine.userWallet,
+          machineId: machine.id,
+          xpAmount: dailyXp.toFixed(8),
+          xpPriceAtTime: "1.00000000", // 현재 XP 가격 (추후 실시간 연동 가능)
+          rewardDate: today,
+        });
+
+        // 채굴기 totalXpMined 업데이트
+        const newTotal = parseFloat(machine.totalXpMined) + dailyXp;
+        await db.update(miningMachines)
+          .set({ totalXpMined: newTotal.toFixed(8) })
+          .where(eq(miningMachines.id, machine.id));
+
+        totalXpDistributed += dailyXp;
+        processedMachines++;
+      } catch (machineErr: any) {
+        console.error(`[XpMining] Machine ${machine.id} error:`, machineErr.message);
+      }
+    }
+
+    console.log(`[XpMining] Daily XP mining completed: ${processedMachines} machines, ${totalXpDistributed.toFixed(4)} XP distributed`);
+  } catch (err) {
+    console.error("[XpMining] Daily XP mining failed:", err);
+  }
+}
+
 // 크론잡 스케줄러 시작 (매일 자정 UTC 실행)
 export function startCronScheduler() {
   const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
@@ -628,12 +695,14 @@ export function startCronScheduler() {
   // 첫 실행: 다음 자정
   setTimeout(() => {
     runDailyRoiDistribution();
+    runDailyXpMining();
     checkSubscriptionExpiry();
     checkAutoRenewal();
     checkLevelPromotion();
     // 이후 24시간마다 반복
     setInterval(() => {
       runDailyRoiDistribution();
+      runDailyXpMining();
       checkSubscriptionExpiry();
       checkAutoRenewal();
       checkLevelPromotion();

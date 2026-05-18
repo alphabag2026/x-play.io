@@ -359,7 +359,9 @@ export const otcOrders = mysqlTable("otc_orders", {
   totalUsdt: decimal("totalUsdt", { precision: 18, scale: 8 }).notNull(),
   feeRate: decimal("feeRate", { precision: 5, scale: 4 }).notNull(),
   feeAmount: decimal("feeAmount", { precision: 18, scale: 8 }).notNull(),
-  status: mysqlEnum("status", ["pending", "filled", "cancelled"]).default("pending").notNull(),
+  filledAmount: decimal("filledAmount", { precision: 18, scale: 8 }).default("0").notNull(),
+  remainingAmount: decimal("remainingAmount", { precision: 18, scale: 8 }),
+  status: mysqlEnum("status", ["pending", "partial", "filled", "cancelled"]).default("pending").notNull(),
   filledAt: timestamp("filledAt"),
   cancelledAt: timestamp("cancelledAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -382,3 +384,19 @@ export const xpMiningRewards = mysqlTable("xp_mining_rewards", {
 
 export type XpMiningReward = typeof xpMiningRewards.$inferSelect;
 export type InsertXpMiningReward = typeof xpMiningRewards.$inferInsert;
+
+// ─── Admin Rewards (관리자 수익 직접 입력) ─────────────────────────────────────
+export const adminRewards = mysqlTable("admin_rewards", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  rewardType: mysqlEnum("rewardType", ["xusd", "usdt", "xp_mining"]).notNull(),
+  amount: decimal("amount", { precision: 18, scale: 8 }).notNull(),
+  status: mysqlEnum("status", ["pending", "paid"]).default("pending").notNull(),
+  note: varchar("note", { length: 500 }),
+  paidAt: timestamp("paidAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type AdminReward = typeof adminRewards.$inferSelect;
+export type InsertAdminReward = typeof adminRewards.$inferInsert;

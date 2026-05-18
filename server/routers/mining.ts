@@ -182,42 +182,73 @@ export const otcRouter = router({
         status: "pending",
       });
 
-      // ─── 자동 매칭 로직 ───────────────────────────────────────────────────────────
-      // 상대방 주문 찾기: 매수 주문이면 매도 주문에서 매칭, 매도이면 매수 주문에서 매칭
+      // ─── 부분 체결 자동 매칭 로직 (FIFO) ──────────────────────────────────────────
       const counterSide = input.side === "buy" ? "sell" : "buy";
 
-      // 매칭 조건: 상대방 미체결 주문 중 가격이 일치하는 것 (FIFO - 가장 오래된 주문이 먼저 체결)
+      // 상대방 미체결(pending/partial) 주문 중 가격 일치하는 것들 FIFO 순으로 조회
       const matchingOrders = await db
         .select()
         .from(otcOrders)
         .where(
           and(
             eq(otcOrders.side, counterSide),
-            eq(otcOrders.status, "pending"),
-            eq(otcOrders.pricePerXp, input.pricePerXp.toString())
+            eq(otcOrders.pricePerXp, input.pricePerXp.toString()),
+            sql`${otcOrders.status} IN ('pending', 'partial')`
           )
         )
-        .orderBy(otcOrders.createdAt) // FIFO
-        .limit(1);
+        .orderBy(otcOrders.createdAt); // FIFO
 
-      let matched = false;
-      if (matchingOrders.length > 0) {
-        const matchedOrder = matchingOrders[0];
-        const now = new Date();
+      let remainingToFill = input.xpAmount; // 내 주문에서 아직 체결 안 된 수량
+      let totalFilledAmount = 0;
+      const now = new Date();
 
-        // 두 주문 모두 체결 상태로 변경
-        await Promise.all([
-          db.update(otcOrders)
-            .set({ status: "filled", filledAt: now })
-            .where(eq(otcOrders.orderId, orderId)),
-          db.update(otcOrders)
-            .set({ status: "filled", filledAt: now })
-            .where(eq(otcOrders.orderId, matchedOrder.orderId)),
-        ]);
-        matched = true;
+      for (const counterOrder of matchingOrders) {
+        if (remainingToFill <= 0) break;
+
+        const counterRemaining = parseFloat(counterOrder.remainingAmount ?? counterOrder.xpAmount);
+        const fillAmount = Math.min(remainingToFill, counterRemaining);
+
+        // 상대방 주문 업데이트
+        const counterNewFilled = parseFloat(counterOrder.filledAmount ?? "0") + fillAmount;
+        const counterNewRemaining = counterRemaining - fillAmount;
+        const counterNewStatus = counterNewRemaining <= 0 ? "filled" : "partial";
+
+        await db.update(otcOrders)
+          .set({
+            filledAmount: counterNewFilled.toFixed(8),
+            remainingAmount: counterNewRemaining.toFixed(8),
+            status: counterNewStatus,
+            filledAt: counterNewStatus === "filled" ? now : counterOrder.filledAt,
+          })
+          .where(eq(otcOrders.orderId, counterOrder.orderId));
+
+        remainingToFill -= fillAmount;
+        totalFilledAmount += fillAmount;
       }
 
-      return { success: true, orderId, feeAmount, totalUsdt, matched };
+      // 내 주문 상태 업데이트
+      const myFilledAmount = input.xpAmount - remainingToFill;
+      const myNewStatus = remainingToFill <= 0 ? "filled" : myFilledAmount > 0 ? "partial" : "pending";
+
+      await db.update(otcOrders)
+        .set({
+          filledAmount: myFilledAmount.toFixed(8),
+          remainingAmount: remainingToFill.toFixed(8),
+          status: myNewStatus,
+          filledAt: myNewStatus === "filled" ? now : null,
+        })
+        .where(eq(otcOrders.orderId, orderId));
+
+      return {
+        success: true,
+        orderId,
+        feeAmount,
+        totalUsdt,
+        matched: myFilledAmount > 0,
+        filledAmount: myFilledAmount,
+        remainingAmount: remainingToFill,
+        status: myNewStatus,
+      };
     }),
 
   // OTC 주문 취소
