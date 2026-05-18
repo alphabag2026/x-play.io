@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
+import TradeDetailPanel, { type TradeDetailData } from "./TradeDetailPanel";
 import {
   Home, MessageSquare, ClipboardList, Radio, User, Wallet,
   ChevronRight, TrendingUp, Shield, Zap, X,
@@ -205,6 +206,8 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   const [cancelConfirmOrder, setCancelConfirmOrder] = useState<MyOrder | null>(null);
   // 수령 주소 설정 모달
   const [showAddrModal, setShowAddrModal] = useState(false);
+  // AI 거래 상세 패널
+  const [selectedTrade, setSelectedTrade] = useState<TradeDetailData | null>(null);
   const tradeIdRef = useRef(100);
   const signalIdRef = useRef(200);
   // ─── tRPC API 훅 ─────────────────────────────────────────────────────────
@@ -352,6 +355,7 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   const exchangeFee = exchangeAmount ? (parseFloat(exchangeAmount) * 0.002).toFixed(4) : "0";
 
   return (
+    <>
     <div className="relative w-full pt-16" style={{ background: C.bg, minHeight: "100vh", fontFamily: "'Inter', sans-serif" }}>
 
       {/* ── LIVE 가격 티커 ── */}
@@ -528,7 +532,39 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
 
             <div className="px-4 divide-y" style={{ borderColor: C.border }}>
               {filteredTrades.map(trade => (
-                <div key={trade.id} className="flex items-stretch py-3 gap-3 animate-fade-in">
+                <div
+                  key={trade.id}
+                  className="flex items-stretch py-3 gap-3 animate-fade-in cursor-pointer transition-all active:scale-[0.98]"
+                  style={{ borderRadius: 12 }}
+                  onClick={() => {
+                    // 거래 흐름 아이템 클릭 시 AI 신호 형식으로 변환
+                    const pair = trade.token + "/USDT";
+                    const type = trade.yieldAmt > 0 ? "BUY" : "SELL" as "BUY" | "SELL";
+                    const confidence = Math.floor(Math.random() * 15 + 82);
+                    const price = trade.token === "XP" ? XP_BASE_PRICE.toFixed(6)
+                      : trade.token === "XUSD" ? XUSD_BASE_PRICE.toFixed(4)
+                      : trade.token === "WBTC" ? "104200.00"
+                      : trade.token === "WETH" ? "2519.00"
+                      : (trade.amount / (Math.random() * 10 + 5)).toFixed(4);
+                    setSelectedTrade({
+                      id: trade.id,
+                      pair,
+                      type,
+                      confidence,
+                      price,
+                      secsAgo: Math.floor(Math.random() * 120),
+                      hash: trade.hash,
+                      amount: trade.amount,
+                      yieldAmt: trade.yieldAmt,
+                      yieldRate: trade.yieldRate,
+                      token: trade.token,
+                      fromProto: trade.fromProto,
+                      toProto: trade.toProto,
+                    });
+                  }}
+                  onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = `${C.panel}cc`; }}
+                  onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = "transparent"; }}
+                >
                   <div className="w-0.5 rounded-full flex-shrink-0" style={{ background: C.primary }} />
                   <div className="flex-1 grid grid-cols-3 gap-2 text-sm">
                     <div>
@@ -549,6 +585,10 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                       <div className="font-semibold" style={{ color: C.text }}>+{trade.yieldAmt.toFixed(6)}</div>
                       <div className="text-xs font-bold mt-1" style={{ color: C.green }}>+{trade.yieldRate.toFixed(4)}%</div>
                     </div>
+                  </div>
+                  {/* 클릭 힌트 아이콘 */}
+                  <div className="flex items-center flex-shrink-0">
+                    <ChevronRight className="w-3.5 h-3.5" style={{ color: C.muted }} />
                   </div>
                 </div>
               ))}
@@ -1776,5 +1816,12 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
         .animate-fade-in { animation: fadeIn 0.3s ease-out; }
       `}</style>
     </div>
+
+    {/* AI 거래 상세 패널 */}
+    <TradeDetailPanel
+      trade={selectedTrade}
+      onClose={() => setSelectedTrade(null)}
+    />
+    </>
   );
 }
