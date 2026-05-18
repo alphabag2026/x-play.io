@@ -231,9 +231,24 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   );
   // OTC 주문 등록 mutation
   const placeOtcOrderMutation = trpc.otc.placeOrder.useMutation({
-    onSuccess: () => {
+    onSuccess: (result) => {
       refetchOtcOrders();
-      toast.success("주문 등록 완료", { description: "미체결 주문에 추가되었습니다." });
+      if (result.status === "filled") {
+        // 완전 체결
+        toast.success("주문 완전 체결!", {
+          description: `${result.filledAmount?.toFixed(4)} XP 전량 체결되었습니다.`,
+          duration: 5000,
+        });
+      } else if (result.status === "partial") {
+        // 부분 체결
+        toast.success("주문 부분 체결", {
+          description: `${result.filledAmount?.toFixed(4)} XP 체결, ${result.remainingAmount?.toFixed(4)} XP 미체결 대기 중`,
+          duration: 6000,
+        });
+      } else {
+        // 미체결 (pending)
+        toast.success("주문 등록 완료", { description: "미체결 주문에 추가되었습니다." });
+      }
     },
     onError: (e) => toast.error("오류", { description: e.message }),
   });
@@ -666,7 +681,7 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               </p>
             </div>
 
-            {/* XUSD 스테이킹 현황 카드 */}
+            {/* 채굴기 보유 현황 카드 (DB 연동) */}
             <div className="mx-3 mt-3 rounded-2xl p-4" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
@@ -679,31 +694,80 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                   className="text-xs font-bold px-3 py-1.5 rounded-lg"
                   style={{ background: `${C.accent}22`, color: C.accent }}>+ 구매</button>
               </div>
+              {/* DB 데이터 요약 카드 */}
               <div className="grid grid-cols-2 gap-2 mb-3">
                 <div className="rounded-xl p-3" style={{ background: C.panel2 }}>
                   <div className="text-xs mb-1" style={{ color: C.subtext }}>단독 채굴기 (XUSD)</div>
-                  <div className="text-xl font-black" style={{ color: C.accent }}>{stakedXusd.toLocaleString()}</div>
+                  <div className="text-xl font-black" style={{ color: C.accent }}>
+                    {machineData
+                      ? machineData.machines.filter((m: any) => m.machineType === "solo").reduce((s: number, m: any) => s + parseFloat(m.xusdAmount), 0).toLocaleString()
+                      : stakedXusd.toLocaleString()}
+                  </div>
                   <div className="text-xs mt-0.5" style={{ color: C.muted }}>XUSD • 0.5%/일 채굴</div>
                 </div>
                 <div className="rounded-xl p-3" style={{ background: C.panel2 }}>
                   <div className="text-xs mb-1" style={{ color: C.subtext }}>합성 채굴기 (XUSD+USDT)</div>
-                  <div className="text-xl font-black" style={{ color: C.cyan }}>{stakedComboXusd.toLocaleString()}</div>
+                  <div className="text-xl font-black" style={{ color: C.cyan }}>
+                    {machineData
+                      ? machineData.machines.filter((m: any) => m.machineType === "combo").reduce((s: number, m: any) => s + parseFloat(m.xusdAmount), 0).toLocaleString()
+                      : stakedComboXusd.toLocaleString()}
+                  </div>
                   <div className="text-xs mt-0.5" style={{ color: C.muted }}>XUSD • 1%/일 채굴</div>
                 </div>
               </div>
+              {/* 누적 XP + 일일 예상 */}
               <div className="rounded-xl p-3 flex items-center justify-between" style={{ background: `${C.gold}15`, border: `1px solid ${C.gold}33` }}>
                 <div>
                   <div className="text-xs mb-0.5" style={{ color: C.subtext }}>누적 채굴 XP</div>
-                  <div className="text-2xl font-black" style={{ color: C.gold }}>{minedXp.toLocaleString()}</div>
+                  <div className="text-2xl font-black" style={{ color: C.gold }}>
+                    {machineData ? parseFloat(machineData.totalXpMined).toLocaleString(undefined, { maximumFractionDigits: 4 }) : minedXp.toLocaleString()}
+                  </div>
                 </div>
                 <div className="text-right">
                   <div className="text-xs" style={{ color: C.subtext }}>일일 채굴 예상</div>
-                  <div className="text-sm font-bold mt-0.5" style={{ color: C.gold }}>+{((stakedXusd * 0.005) + (stakedComboXusd * 0.01)).toFixed(2)} XP/일</div>
+                  <div className="text-sm font-bold mt-0.5" style={{ color: C.gold }}>
+                    +{machineData ? parseFloat(machineData.dailyXp).toFixed(4) : ((stakedXusd * 0.005) + (stakedComboXusd * 0.01)).toFixed(2)} XP/일
+                  </div>
                 </div>
               </div>
-              {stakedComboUsdt > 0 && (
-                <div className="mt-2 text-xs px-3 py-1.5 rounded-lg" style={{ background: C.panel2, color: C.subtext }}>
-                  합성 채굴기 USDT 투입: <span className="font-bold" style={{ color: C.cyan }}>{stakedComboUsdt.toLocaleString()} USDT</span>
+              {/* 활성 채굴기 목록 */}
+              {machineData && machineData.machines.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  <div className="text-xs font-semibold" style={{ color: C.subtext }}>활성 채굴기 ({machineData.machines.length}대)</div>
+                  {machineData.machines.map((m: any) => (
+                    <div key={m.id} className="rounded-xl px-3 py-2.5 flex items-center justify-between"
+                      style={{ background: C.panel2, border: `1px solid ${C.border}` }}>
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-lg flex items-center justify-center"
+                          style={{ background: m.machineType === "solo" ? `${C.accent}22` : `${C.cyan}22` }}>
+                          <BarChart3 className="w-3.5 h-3.5" style={{ color: m.machineType === "solo" ? C.accent : C.cyan }} />
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold" style={{ color: C.text }}>
+                            {m.machineType === "solo" ? "단독" : "합성"} 채굴기
+                          </div>
+                          <div className="text-[10px]" style={{ color: C.muted }}>
+                            {new Date(m.purchasedAt).toLocaleDateString("ko-KR")} 구매
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-xs font-bold" style={{ color: C.gold }}>
+                          {parseFloat(m.totalXpMined).toFixed(4)} XP
+                        </div>
+                        <div className="text-[10px]" style={{ color: C.subtext }}>
+                          {parseFloat(m.xusdAmount).toLocaleString()} XUSD
+                          {parseFloat(m.usdtAmount) > 0 ? ` + ${parseFloat(m.usdtAmount).toLocaleString()} USDT` : ""}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {machineData && machineData.machines.length === 0 && (
+                <div className="mt-3 text-center py-4 rounded-xl" style={{ background: C.panel2 }}>
+                  <BarChart3 className="w-8 h-8 mx-auto mb-1.5" style={{ color: C.muted }} />
+                  <p className="text-xs" style={{ color: C.subtext }}>아직 등록된 채굴기가 없습니다</p>
                 </div>
               )}
             </div>

@@ -18,7 +18,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { DollarSign, Plus, CheckCheck, Trash2, Check, Search } from "lucide-react";
+import { DollarSign, Plus, CheckCheck, Trash2, Check, Search, Copy, ExternalLink, Send } from "lucide-react";
 
 const typeLabel: Record<string, string> = {
   xusd: "XUSD",
@@ -49,6 +49,10 @@ export default function AdminEarnings() {
   const [createAmount, setCreateAmount] = useState("");
   const [createNote, setCreateNote] = useState("");
 
+  // 지급 완료 다이얼로그
+  const [payoutRow, setPayoutRow] = useState<any | null>(null);
+  const [txHashInput, setTxHashInput] = useState("");
+
   const utils = trpc.useUtils();
 
   const { data, isLoading } = trpc.adminEarnings.list.useQuery({
@@ -78,8 +82,10 @@ export default function AdminEarnings() {
 
   const approveMutation = trpc.adminEarnings.approve.useMutation({
     onSuccess: () => {
-      toast.success("승인되었습니다.");
+      toast.success("지급 완료 처리되었습니다.");
       utils.adminEarnings.list.invalidate();
+      setPayoutRow(null);
+      setTxHashInput("");
     },
     onError: (e) => toast.error(e.message),
   });
@@ -102,6 +108,10 @@ export default function AdminEarnings() {
 
   const totalPages = Math.ceil((data?.total ?? 0) / 20);
 
+  function copyToClipboard(text: string) {
+    navigator.clipboard.writeText(text).then(() => toast.success("복사되었습니다."));
+  }
+
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
@@ -112,7 +122,7 @@ export default function AdminEarnings() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-white">수익 내역 관리</h1>
-            <p className="text-sm text-[oklch(0.5_0.02_260)]">사용자별 USDT/XUSD/XP 수익 입력 및 승인</p>
+            <p className="text-sm text-[oklch(0.5_0.02_260)]">사용자별 USDT/XUSD/XP 수익 입력 및 지급 처리</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -181,13 +191,13 @@ export default function AdminEarnings() {
             <thead>
               <tr className="border-b border-[oklch(0.18_0.03_260)] bg-[oklch(0.1_0.02_260)]">
                 <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">ID</th>
-                <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">사용자 ID</th>
+                <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">사용자</th>
                 <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">유형</th>
                 <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">금액</th>
+                <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">수령 주소</th>
                 <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">상태</th>
                 <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">메모</th>
                 <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">등록일</th>
-                <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">지급일</th>
                 <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">작업</th>
               </tr>
             </thead>
@@ -200,7 +210,10 @@ export default function AdminEarnings() {
                 (data?.rows ?? []).map((r: any) => (
                   <tr key={r.id} className="border-b border-[oklch(0.18_0.03_260)] hover:bg-[oklch(0.14_0.025_260/0.5)] transition-colors">
                     <td className="px-4 py-3 text-[oklch(0.6_0.02_260)] font-mono text-xs">{r.id}</td>
-                    <td className="px-4 py-3 text-white font-mono">{r.userId}</td>
+                    <td className="px-4 py-3">
+                      <div className="text-white font-mono text-xs">{r.userName ?? `ID:${r.userId}`}</div>
+                      {r.userEmail && <div className="text-[oklch(0.5_0.02_260)] text-[10px]">{r.userEmail}</div>}
+                    </td>
                     <td className="px-4 py-3">
                       <Badge className={`text-xs ${typeColors[r.rewardType] ?? ""}`}>
                         {typeLabel[r.rewardType] ?? r.rewardType}
@@ -208,6 +221,25 @@ export default function AdminEarnings() {
                     </td>
                     <td className="px-4 py-3 text-green-400 font-mono font-bold">
                       {parseFloat(r.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 8 })}
+                    </td>
+                    <td className="px-4 py-3">
+                      {r.receiveAddress ? (
+                        <div className="flex items-center gap-1">
+                          <span className="text-[oklch(0.6_0.02_260)] font-mono text-xs">
+                            {r.receiveAddress.slice(0, 6)}...{r.receiveAddress.slice(-4)}
+                          </span>
+                          <button onClick={() => copyToClipboard(r.receiveAddress)}
+                            className="p-0.5 rounded hover:bg-[oklch(0.2_0.03_260)] transition-colors">
+                            <Copy className="w-3 h-3 text-[oklch(0.5_0.02_260)]" />
+                          </button>
+                          <a href={`https://bscscan.com/address/${r.receiveAddress}`} target="_blank" rel="noopener noreferrer"
+                            className="p-0.5 rounded hover:bg-[oklch(0.2_0.03_260)] transition-colors">
+                            <ExternalLink className="w-3 h-3 text-blue-400" />
+                          </a>
+                        </div>
+                      ) : (
+                        <span className="text-[oklch(0.4_0.02_260)] text-xs">미등록</span>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <Badge className={`text-xs ${statusColors[r.status] ?? ""}`}>
@@ -218,20 +250,17 @@ export default function AdminEarnings() {
                     <td className="px-4 py-3 text-[oklch(0.6_0.02_260)] text-xs">
                       {new Date(r.createdAt).toLocaleDateString("ko-KR")}
                     </td>
-                    <td className="px-4 py-3 text-[oklch(0.6_0.02_260)] text-xs">
-                      {r.paidAt ? new Date(r.paidAt).toLocaleDateString("ko-KR") : "-"}
-                    </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
                         {r.status === "pending" && (
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => approveMutation.mutate({ id: r.id })}
-                            disabled={approveMutation.isPending}
+                            onClick={() => { setPayoutRow(r); setTxHashInput(""); }}
+                            title="지급 완료 처리"
                             className="h-7 px-2 text-green-400 hover:bg-green-500/10"
                           >
-                            <Check className="w-3 h-3" />
+                            <Send className="w-3 h-3" />
                           </Button>
                         )}
                         <Button
@@ -265,6 +294,96 @@ export default function AdminEarnings() {
           </div>
         )}
       </div>
+
+      {/* 지급 완료 처리 다이얼로그 */}
+      <Dialog open={!!payoutRow} onOpenChange={(open) => { if (!open) { setPayoutRow(null); setTxHashInput(""); } }}>
+        <DialogContent className="bg-[oklch(0.12_0.025_260)] border-[oklch(0.2_0.03_260)] text-white max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-white flex items-center gap-2">
+              <Send className="w-5 h-5 text-green-400" />
+              USDT 지급 완료 처리
+            </DialogTitle>
+          </DialogHeader>
+          {payoutRow && (
+            <div className="space-y-4 py-2">
+              {/* 지급 정보 요약 */}
+              <div className="bg-[oklch(0.1_0.02_260)] rounded-xl p-4 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-[oklch(0.5_0.02_260)]">사용자</span>
+                  <span className="text-white font-medium">{payoutRow.userName ?? `ID:${payoutRow.userId}`}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-[oklch(0.5_0.02_260)]">유형</span>
+                  <Badge className={`text-xs ${typeColors[payoutRow.rewardType] ?? ""}`}>
+                    {typeLabel[payoutRow.rewardType] ?? payoutRow.rewardType}
+                  </Badge>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-[oklch(0.5_0.02_260)]">지급 금액</span>
+                  <span className="text-green-400 font-bold font-mono">
+                    {parseFloat(payoutRow.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 8 })} {typeLabel[payoutRow.rewardType]}
+                  </span>
+                </div>
+              </div>
+
+              {/* 수령 주소 */}
+              <div>
+                <label className="text-sm text-[oklch(0.6_0.02_260)] mb-1 block">수령 주소 (BSC BEP-20)</label>
+                {payoutRow.receiveAddress ? (
+                  <div className="flex items-center gap-2 bg-[oklch(0.1_0.02_260)] rounded-xl px-3 py-2.5 border border-[oklch(0.2_0.03_260)]">
+                    <span className="text-white font-mono text-sm flex-1 break-all">{payoutRow.receiveAddress}</span>
+                    <button onClick={() => copyToClipboard(payoutRow.receiveAddress)}
+                      className="p-1 rounded hover:bg-[oklch(0.2_0.03_260)] transition-colors flex-shrink-0">
+                      <Copy className="w-4 h-4 text-[oklch(0.5_0.02_260)]" />
+                    </button>
+                    <a href={`https://bscscan.com/address/${payoutRow.receiveAddress}`} target="_blank" rel="noopener noreferrer"
+                      className="p-1 rounded hover:bg-[oklch(0.2_0.03_260)] transition-colors flex-shrink-0">
+                      <ExternalLink className="w-4 h-4 text-blue-400" />
+                    </a>
+                  </div>
+                ) : (
+                  <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl px-3 py-2.5 text-sm text-yellow-400">
+                    ⚠️ 사용자가 수령 주소를 등록하지 않았습니다. 직접 확인 후 지급하세요.
+                  </div>
+                )}
+              </div>
+
+              {/* TxHash 입력 */}
+              <div>
+                <label className="text-sm text-[oklch(0.6_0.02_260)] mb-1 block">
+                  트랜잭션 해시 <span className="text-[oklch(0.4_0.02_260)]">(선택)</span>
+                </label>
+                <Input
+                  placeholder="0x... (BSCScan 트랜잭션 해시)"
+                  value={txHashInput}
+                  onChange={(e) => setTxHashInput(e.target.value)}
+                  className="bg-[oklch(0.1_0.02_260)] border-[oklch(0.2_0.03_260)] text-white font-mono text-sm"
+                />
+                <p className="text-xs text-[oklch(0.4_0.02_260)] mt-1">
+                  USDT 전송 후 BSCScan에서 복사한 txHash를 입력하면 메모에 기록됩니다.
+                </p>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setPayoutRow(null); setTxHashInput(""); }}>취소</Button>
+            <Button
+              onClick={() => {
+                if (!payoutRow) return;
+                approveMutation.mutate({
+                  id: payoutRow.id,
+                  txHash: txHashInput.trim() || undefined,
+                });
+              }}
+              disabled={approveMutation.isPending}
+              className="bg-green-600 hover:bg-green-700 text-white"
+            >
+              <Check className="w-4 h-4 mr-1" />
+              {approveMutation.isPending ? "처리 중..." : "지급 완료"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Create Modal */}
       <Dialog open={showCreateModal} onOpenChange={setShowCreateModal}>

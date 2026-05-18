@@ -2137,8 +2137,27 @@ const adminEarningsRouter = router({
         .where(eq(adminRewards.status, "pending"));
       const paidResult = await db.select({ count: count() }).from(adminRewards)
         .where(eq(adminRewards.status, "paid"));
+
+      // 각 행에 사용자 이름 + 수령 주소 포함
+      const rowsWithUser = await Promise.all(rows.map(async (r) => {
+        const userInfo = await db.select({ name: users.name, email: users.email })
+          .from(users).where(eq(users.id, r.userId)).limit(1);
+        // botUsers 테이블에서 수령 주소 조회 (userId 기준으로 매칭)
+        const botUserInfo = await db.select({ receiveAddress: botUsers.receiveAddress, walletAddress: botUsers.walletAddress })
+          .from(botUsers)
+          .where(sql`${botUsers.uid} IN (SELECT uid FROM bot_users WHERE id = ${r.userId}) OR ${botUsers.id} = ${r.userId}`)
+          .limit(1);
+        return {
+          ...r,
+          userName: userInfo[0]?.name ?? null,
+          userEmail: userInfo[0]?.email ?? null,
+          receiveAddress: botUserInfo[0]?.receiveAddress ?? null,
+          walletAddress: botUserInfo[0]?.walletAddress ?? null,
+        };
+      }));
+
       return {
-        rows,
+        rows: rowsWithUser,
         total: totalResult[0]?.count ?? 0,
         stats: {
           pending: pendingResult[0]?.count ?? 0,
@@ -2172,14 +2191,22 @@ const adminEarningsRouter = router({
       return { success: true };
     }),
 
-  // 수익 승인 (pending → paid)
+  // 수익 승인 (pending → paid) - txHash 선택적 입력
   approve: customAdminProcedure
-    .input(z.object({ id: z.number() }))
+    .input(z.object({
+      id: z.number(),
+      txHash: z.string().optional(), // USDT 지급 시 트랜잭션 해시
+    }))
     .mutation(async ({ input }) => {
       const db = await getDb();
       if (!db) throw new Error("DB unavailable");
       await db.update(adminRewards)
-        .set({ status: "paid", paidAt: new Date(), updatedAt: new Date() })
+        .set({
+          status: "paid",
+          paidAt: new Date(),
+          updatedAt: new Date(),
+          note: input.txHash ? `TxHash: ${input.txHash}` : undefined,
+        })
         .where(eq(adminRewards.id, input.id));
       return { success: true };
     }),
