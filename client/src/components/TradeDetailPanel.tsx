@@ -2,9 +2,10 @@ import { useState, useRef, useEffect } from "react";
 import {
   X, TrendingUp, TrendingDown, MessageCircle, Send, ChevronRight,
   Target, ShieldAlert, ArrowUpRight, ArrowDownRight, Cpu, Zap,
-  BarChart2, Clock, Activity
+  BarChart2, Clock, Activity, Share2, Copy, Check
 } from "lucide-react";
-
+import { trpc } from "@/lib/trpc";
+import { toast } from "sonner";
 // ─── 색상 팔레트 (TradingMonitorSection과 동일) ─────────────────────────────
 const C = {
   bg:        "#0a0b14",
@@ -23,13 +24,10 @@ const C = {
   red:       "#f44336",
   green:     "#4caf50",
 };
-
 // ─── 신호 근거 생성 ──────────────────────────────────────────────────────────
 function generateReasons(pair: string, type: "BUY" | "SELL", price: string): string[] {
   const isBuy = type === "BUY";
   const priceNum = parseFloat(price);
-  const pairBase = pair.split("/")[0];
-
   const buyReasons = [
     `${pair}는 현재 ${priceNum.toLocaleString()} 부근에서 거래 중이며 5m와 1h 이동평균 위에서 단기 상승 흐름이 강합니다.`,
     `24h 변동률이 약 +${(Math.random() * 3 + 0.5).toFixed(2)}%이고 1h 구조도 상승 추세 지속 국면입니다.`,
@@ -44,7 +42,6 @@ function generateReasons(pair: string, type: "BUY" | "SELL", price: string): str
   ];
   return isBuy ? buyReasons : sellReasons;
 }
-
 // ─── 진입/익절/손절 생성 ─────────────────────────────────────────────────────
 function generateLevels(pair: string, type: "BUY" | "SELL", price: string) {
   const p = parseFloat(price);
@@ -60,36 +57,11 @@ function generateLevels(pair: string, type: "BUY" | "SELL", price: string) {
     sl: fmt(sl),
   };
 }
-
 // ─── AI 초기 메시지 생성 ─────────────────────────────────────────────────────
 function getInitialAiMessage(pair: string, type: "BUY" | "SELL", confidence: number): string {
   const isBuy = type === "BUY";
   return `안녕하세요! ${pair} ${isBuy ? "매수" : "매도"} 신호에 대해 분석해 드리겠습니다.\n\n현재 신뢰도는 **${confidence}%**로 ${confidence >= 90 ? "매우 높은" : "높은"} 수준입니다. ${isBuy ? "상승 모멘텀이 강하게 형성되어 있으며, 지지선 확인 후 진입을 권장합니다." : "하락 압력이 증가하고 있으며, 저항선 확인 후 진입을 권장합니다."}\n\n궁금한 점이 있으시면 질문해 주세요.`;
 }
-
-// ─── AI 응답 생성 ────────────────────────────────────────────────────────────
-function generateAiReply(question: string, pair: string, type: "BUY" | "SELL"): string {
-  const q = question.toLowerCase();
-  if (q.includes("리스크") || q.includes("위험")) {
-    return `${pair} 거래 리스크 분석:\n\n• **변동성 리스크**: 현재 시장 변동성이 ${Math.random() > 0.5 ? "높은" : "보통"} 수준입니다.\n• **청산 리스크**: 손절가 이탈 시 즉시 청산 권장합니다.\n• **시장 리스크**: 전체 시장 하락 시 연동 가능성이 있습니다.\n\n항상 전체 자산의 2% 이내로 리스크를 관리하세요.`;
-  }
-  if (q.includes("목표") || q.includes("tp") || q.includes("익절")) {
-    return `익절 전략 제안:\n\n1. **1차 목표**: 진입가 대비 0.3% 수익 시 50% 물량 청산\n2. **2차 목표**: 진입가 대비 0.5% 수익 시 나머지 청산\n\n시장 모멘텀이 강할 경우 트레일링 스탑을 활용하면 더 높은 수익을 노릴 수 있습니다.`;
-  }
-  if (q.includes("진입") || q.includes("언제") || q.includes("타이밍")) {
-    return `최적 진입 타이밍:\n\n• **현재 추천**: 제시된 진입 구간 내에서 분할 진입\n• **확인 지표**: 1분봉 캔들 패턴 확인 후 진입\n• **볼륨 확인**: 거래량이 평균 대비 120% 이상일 때 진입 강도 높음\n\n급격한 가격 변동 시 진입을 미루고 안정화 후 재진입을 권장합니다.`;
-  }
-  if (q.includes("손절") || q.includes("sl") || q.includes("스탑")) {
-    return `손절 전략:\n\n• **기본 손절**: 제시된 손절가 엄수\n• **이동 손절**: 수익 0.2% 달성 시 손절을 진입가로 이동\n• **시간 손절**: 15분 내 방향성 없을 경우 포지션 청산 고려\n\n감정적 판단보다 시스템적 손절이 장기적으로 유리합니다.`;
-  }
-  const replies = [
-    `${pair} ${type === "BUY" ? "매수" : "매도"} 신호 분석 결과, 현재 시장 구조는 ${type === "BUY" ? "상승" : "하락"} 방향으로의 움직임이 예상됩니다. 추가적인 확인 지표로는 RSI, MACD, 볼린저 밴드를 참고하시기 바랍니다.`,
-    `현재 ${pair}의 온체인 데이터를 분석한 결과, 대형 지갑의 ${type === "BUY" ? "매수" : "매도"} 압력이 감지되고 있습니다. 신호의 신뢰도를 높이는 요소입니다.`,
-    `시장 전반적인 분위기는 ${Math.random() > 0.5 ? "강세" : "약세"}로 기울어져 있으며, ${pair}는 이와 ${Math.random() > 0.5 ? "동조화" : "역행"} 움직임을 보이고 있습니다. 포지션 크기를 적절히 조절하세요.`,
-  ];
-  return replies[Math.floor(Math.random() * replies.length)];
-}
-
 // ─── 타입 정의 ───────────────────────────────────────────────────────────────
 export interface TradeDetailData {
   id: number;
@@ -107,17 +79,94 @@ export interface TradeDetailData {
   fromProto?: string;
   toProto?: string;
 }
-
 interface TradeDetailPanelProps {
   trade: TradeDetailData | null;
   onClose: () => void;
 }
-
 interface ChatMessage {
   role: "ai" | "user";
   text: string;
 }
+// ─── 공유 버튼 컴포넌트 ──────────────────────────────────────────────────────
+function ShareButtons({ trade, levels }: { trade: TradeDetailData; levels: ReturnType<typeof generateLevels> }) {
+  const [copied, setCopied] = useState(false);
+  const shareText = `📊 XPlay AI 거래신호\n\n${trade.type === "BUY" ? "🟢 매수(BUY)" : "🔴 매도(SELL)"} ${trade.pair}\n💰 현재가: $${trade.price}\n🎯 진입: ${levels.entryLow} ~ ${levels.entryHigh}\n✅ 익절: ${levels.tp}\n🛑 손절: ${levels.sl}\n📈 신뢰도: ${trade.confidence}%\n\n🤖 XPlay AI 분석 플랫폼`;
 
+  function shareToTelegram() {
+    const url = `https://t.me/share/url?url=${encodeURIComponent("https://xplay.io")}&text=${encodeURIComponent(shareText)}`;
+    window.open(url, "_blank");
+  }
+
+  function shareToKakao() {
+    // 카카오톡 공유 - 카카오링크 URL 스킴
+    const kakaoUrl = `https://sharer.kakao.com/talk/friends/picker/link?app_key=kakao&text=${encodeURIComponent(shareText)}`;
+    // 카카오톡 앱이 없으면 클립보드에 복사
+    if (navigator.userAgent.includes("KAKAO")) {
+      window.open(kakaoUrl, "_blank");
+    } else {
+      // 모바일에서는 카카오톡 딥링크 시도
+      const kakaoDeepLink = `kakaolink://send?text=${encodeURIComponent(shareText)}`;
+      const fallbackTimer = setTimeout(() => {
+        // 앱이 없으면 클립보드 복사
+        navigator.clipboard.writeText(shareText).then(() => {
+          toast.success("신호 정보가 클립보드에 복사되었습니다.");
+        });
+      }, 1500);
+      window.location.href = kakaoDeepLink;
+      // 앱이 열리면 타이머 취소
+      window.addEventListener("blur", () => clearTimeout(fallbackTimer), { once: true });
+    }
+  }
+
+  function copyToClipboard() {
+    navigator.clipboard.writeText(shareText).then(() => {
+      setCopied(true);
+      toast.success("신호 정보가 클립보드에 복사되었습니다.");
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  return (
+    <div className="rounded-2xl p-4" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+      <div className="flex items-center gap-2 mb-3">
+        <Share2 className="w-4 h-4" style={{ color: C.cyan }} />
+        <span className="text-sm font-bold" style={{ color: C.text }}>신호 공유</span>
+      </div>
+      <div className="flex gap-2">
+        {/* 텔레그램 */}
+        <button
+          onClick={shareToTelegram}
+          className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-95"
+          style={{ background: "#229ED9", color: "#fff" }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.562 8.248l-2.018 9.51c-.148.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12L7.48 14.6l-2.95-.924c-.64-.203-.653-.64.136-.948l11.527-4.444c.533-.194 1.001.13.37.964z"/>
+          </svg>
+          텔레그램
+        </button>
+        {/* 카카오톡 */}
+        <button
+          onClick={shareToKakao}
+          className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-95"
+          style={{ background: "#FEE500", color: "#3A1D1D" }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 3C6.477 3 2 6.477 2 10.8c0 2.7 1.6 5.1 4 6.6l-1 3.6 4.2-2.8c.9.2 1.8.3 2.8.3 5.523 0 10-3.477 10-7.8S17.523 3 12 3z"/>
+          </svg>
+          카카오톡
+        </button>
+        {/* 복사 */}
+        <button
+          onClick={copyToClipboard}
+          className="w-12 flex items-center justify-center rounded-xl transition-all active:scale-95"
+          style={{ background: C.panel2, border: `1px solid ${C.border}`, color: copied ? C.green : C.subtext }}
+        >
+          {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+        </button>
+      </div>
+    </div>
+  );
+}
 // ─── 메인 컴포넌트 ────────────────────────────────────────────────────────────
 export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelProps) {
   const [chatInput, setChatInput] = useState("");
@@ -125,6 +174,17 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
   const [isTyping, setIsTyping] = useState(false);
   const [activeSection, setActiveSection] = useState<"signal" | "chat">("signal");
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  const askAI = trpc.aiTradeChat.ask.useMutation({
+    onSuccess: (data) => {
+      setIsTyping(false);
+      setChatMessages(prev => [...prev, { role: "ai", text: data.reply }]);
+    },
+    onError: () => {
+      setIsTyping(false);
+      setChatMessages(prev => [...prev, { role: "ai", text: "AI 분석 서비스에 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요." }]);
+    },
+  });
 
   // trade가 바뀔 때 AI 초기 메시지 설정
   useEffect(() => {
@@ -144,11 +204,9 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
   }, [chatMessages, activeSection]);
 
   if (!trade) return null;
-
   const isBuy = trade.type === "BUY";
   const reasons = generateReasons(trade.pair, trade.type, trade.price);
   const levels = generateLevels(trade.pair, trade.type, trade.price);
-  const pairBase = trade.pair.split("/")[0];
   const category = "CRYPTO";
   const entryType = "ENTER";
   const riskLevel = trade.confidence >= 90 ? "LOW" : trade.confidence >= 85 ? "MEDIUM" : "HIGH";
@@ -156,17 +214,17 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
 
   function sendMessage() {
     const text = chatInput.trim();
-    if (!text) return;
+    if (!text || isTyping || !trade) return;
     setChatMessages(prev => [...prev, { role: "user", text }]);
     setChatInput("");
     setIsTyping(true);
-    setTimeout(() => {
-      setIsTyping(false);
-      setChatMessages(prev => [...prev, {
-        role: "ai",
-        text: generateAiReply(text, trade?.pair ?? "", trade?.type ?? "BUY"),
-      }]);
-    }, 1200 + Math.random() * 800);
+    askAI.mutate({
+      pair: trade.pair,
+      type: trade.type,
+      confidence: trade.confidence,
+      price: trade.price,
+      question: text,
+    });
   }
 
   return (
@@ -189,7 +247,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
         <div className="flex justify-center pt-3 pb-1">
           <div className="w-10 h-1 rounded-full" style={{ background: C.border }} />
         </div>
-
         {/* 헤더 */}
         <div className="px-5 py-3 flex items-start justify-between">
           <div>
@@ -227,7 +284,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
             <X className="w-4 h-4" />
           </button>
         </div>
-
         {/* 탭 전환 */}
         <div className="px-5 pb-3 flex gap-2">
           <button
@@ -254,7 +310,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
             AI 대화
           </button>
         </div>
-
         {/* 신호 분석 섹션 */}
         {activeSection === "signal" && (
           <div className="flex-1 overflow-y-auto px-5 pb-6 space-y-4">
@@ -290,7 +345,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
                 ))}
               </div>
             </div>
-
             {/* 진입/익절/손절 카드 */}
             <div className="rounded-2xl overflow-hidden" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
               <div className="px-4 py-3 flex items-center gap-2"
@@ -334,7 +388,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
                 </div>
               </div>
             </div>
-
             {/* 신뢰도 게이지 */}
             <div className="rounded-2xl p-4" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
               <div className="flex items-center justify-between mb-3">
@@ -362,7 +415,8 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
                 <span className="text-xs" style={{ color: C.muted }}>100%</span>
               </div>
             </div>
-
+            {/* 공유 버튼 */}
+            <ShareButtons trade={trade} levels={levels} />
             {/* AI 대화 버튼 */}
             <button
               onClick={() => setActiveSection("chat")}
@@ -379,7 +433,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
             </button>
           </div>
         )}
-
         {/* AI 대화 섹션 */}
         {activeSection === "chat" && (
           <div className="flex-1 flex flex-col overflow-hidden">
@@ -425,7 +478,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
               )}
               <div ref={chatEndRef} />
             </div>
-
             {/* 빠른 질문 */}
             <div className="px-4 pb-2 flex gap-2 overflow-x-auto">
               {["리스크 분석", "익절 전략", "진입 타이밍", "손절 기준"].map(q => (
@@ -443,7 +495,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
                 </button>
               ))}
             </div>
-
             {/* 입력창 */}
             <div className="px-4 pb-6 pt-2 flex gap-2"
               style={{ borderTop: `1px solid ${C.border}` }}>
@@ -472,7 +523,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
           </div>
         )}
       </div>
-
       <style>{`
         @keyframes slideUp {
           from { transform: translateY(100%); opacity: 0; }

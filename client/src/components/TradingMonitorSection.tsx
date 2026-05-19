@@ -641,8 +641,21 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
             </div>
             <div className="space-y-3">
               {signals.map(sig => (
-                <div key={sig.id} className="rounded-2xl p-4 flex items-center justify-between"
-                  style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+                <div
+                  key={sig.id}
+                  className="rounded-2xl p-4 flex items-center justify-between cursor-pointer transition-all active:scale-[0.98]"
+                  style={{ background: C.panel, border: `1px solid ${C.border}` }}
+                  onClick={() => setSelectedTrade({
+                    id: sig.id,
+                    pair: sig.pair,
+                    type: sig.type as "BUY" | "SELL",
+                    confidence: sig.confidence,
+                    price: sig.price,
+                    secsAgo: sig.secsAgo,
+                  })}
+                  onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = `${C.primary}66`; }}
+                  onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.border; }}
+                >
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-xl flex items-center justify-center text-white text-xs font-black"
                       style={{ background: sig.type === "BUY" ? C.primaryGrad : `linear-gradient(135deg, ${C.red}, #b71c1c)` }}>
@@ -658,12 +671,15 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                       </div>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-mono font-semibold text-sm" style={{ color: C.text }}>${sig.price}</div>
-                    <div className="text-xs font-bold mt-0.5"
-                      style={{ color: sig.confidence >= 90 ? C.green : C.gold }}>
-                      신뢰도 {sig.confidence}%
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <div className="font-mono font-semibold text-sm" style={{ color: C.text }}>${sig.price}</div>
+                      <div className="text-xs font-bold mt-0.5"
+                        style={{ color: sig.confidence >= 90 ? C.green : C.gold }}>
+                        신뢰도 {sig.confidence}%
+                      </div>
                     </div>
+                    <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: C.muted }} />
                   </div>
                 </div>
               ))}

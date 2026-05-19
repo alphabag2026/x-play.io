@@ -2253,6 +2253,48 @@ const adminEarningsRouter = router({
     }),
 });
 
+// ─── AI Trade Chat ──────────────────────────────────────────────────────────
+const aiTradeChatRouter = router({
+  ask: publicProcedure
+    .input(z.object({
+      pair: z.string(),
+      type: z.enum(["BUY", "SELL"]),
+      confidence: z.number(),
+      price: z.string(),
+      question: z.string().max(500),
+    }))
+    .mutation(async ({ input }) => {
+      const { pair, type, confidence, price, question } = input;
+      const isBuy = type === "BUY";
+      const systemPrompt = `당신은 전문 암호화폐 트레이딩 AI 분석가입니다. 현재 ${pair} ${isBuy ? "매수(BUY)" : "매도(SELL)"} 신호를 분석 중입니다.
+
+현재 신호 정보:
+- 페어: ${pair}
+- 방향: ${isBuy ? "매수(BUY)" : "매도(SELL)"}
+- 신뢰도: ${confidence}%
+- 현재 가격: $${price}
+
+다음 규칙을 따르세요:
+1. 한국어로 답변하세요.
+2. 200자 이내로 간결하게 답변하세요.
+3. 구체적인 수치와 근거를 포함하세요.
+4. 투자 조언이 아닌 분석 정보로 제공하세요.
+5. 마크다운 볼드(**텍스트**)를 적절히 사용하세요.`;
+      try {
+        const { invokeLLM } = await import("./_core/llm");
+        const response = await invokeLLM({
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: question },
+          ],
+        });
+        const content = response?.choices?.[0]?.message?.content;
+        return { reply: typeof content === "string" ? content : "분석 결과를 가져오는 중 오류가 발생했습니다." };
+      } catch {
+        return { reply: "AI 분석 서비스에 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요." };
+      }
+    }),
+});
 // ─── Admin Mining Management ──────────────────────────────────────────────
 const adminMiningRouter = router({
   // 전체 채굴기 목록 조회 (관리자용)
@@ -2366,6 +2408,7 @@ export const appRouter = router({
   receiveAddress: receiveAddressRouter,
   adminEarnings: adminEarningsRouter,
   adminMining: adminMiningRouter,
+  aiTradeChat: aiTradeChatRouter,
 });
 
 export type AppRouter = typeof appRouter;

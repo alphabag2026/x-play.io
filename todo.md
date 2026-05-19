@@ -453,3 +453,8 @@
 ## AI 거래 흐름 상세 패널 (2026-05-18)
 - [x] AI 거래 상세 패널 컴포넌트 (신호 궭ac거, 진입/익절/손절, AI 대화)
 - [x] TradingMonitorSection 거래 카드 클릭 이벤트 연결
+
+## 거래신호/AI대화/공유 기능 (2026-05-20)
+- [x] 거래신호 탭 BUY/SELL 카드 클릭 시 TradeDetailPanel 연결
+- [x] AI 대화 탭 실제 LLM 연동 (tRPC + invokeLLM)
+- [x] 상세 패널 텔레그램/카카오톡 공유 버튼 추가
