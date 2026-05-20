@@ -3,8 +3,8 @@
  * TradingMonitorSection의 "AI 거래 흐름" + "AI 거래 신호" 섹션만 추출한 컴팩트 버전.
  * UserDashboard의 "트레이딩 모니터" 섹션과 봇 오버레이에서 사용.
  */
-import { useState, useRef, useEffect } from "react";
-import { ChevronRight, Radio } from "lucide-react";
+import { useState, useRef, useEffect, useMemo } from "react";
+import { ChevronRight, Radio, Filter, X } from "lucide-react";
 import TradeDetailPanel, { type TradeDetailData } from "./TradeDetailPanel";
 
 // ─── 색상 팔레트 ──────────────────────────────────────────────────────────────
@@ -26,6 +26,15 @@ const C = {
   green:     "#4caf50",
 };
 
+// ─── 체인 색상 ────────────────────────────────────────────────────────────────
+const CHAIN_COLORS: Record<string, string> = {
+  POLYGON:  "#8247e5",
+  BSC:      "#f0b90b",
+  ETHEREUM: "#627eea",
+  ARBITRUM: "#28a0f0",
+  OPTIMISM: "#ff0420",
+};
+
 // ─── 상수 ─────────────────────────────────────────────────────────────────────
 const XP_BASE_PRICE = 0.0842;
 const XUSD_BASE_PRICE = 1.0003;
@@ -34,6 +43,10 @@ const PROTOCOLS = ["uniswap", "quickswap", "pancakeswap", "sushiswap", "curve"];
 const CHAINS_LIST = ["POLYGON", "BSC", "ETHEREUM", "ARBITRUM", "OPTIMISM"];
 const FEE_TOKENS: Record<string, string> = { POLYGON: "MATIC", BSC: "BNB", ETHEREUM: "ETH", ARBITRUM: "ETH", OPTIMISM: "ETH" };
 const SIGNAL_PAIRS = ["XP/USDT", "BTC/USDT", "ETH/USDT", "BNB/USDT", "SOL/USDT", "XUSD/USDT"];
+
+// 필터에 노출할 주요 토큰 (전체 목록보다 간결하게)
+const FILTER_TOKENS = ["ALL", "XP", "XUSD", "WETH", "WBTC", "USDC", "BNB", "MATIC"];
+const FILTER_CHAINS = ["ALL", "POLYGON", "BSC", "ETHEREUM", "ARBITRUM", "OPTIMISM"];
 
 function randomHash() {
   const chars = "0123456789abcdef";
@@ -99,21 +112,45 @@ interface Props {
   mode?: "trades" | "signals" | "both";
   /** 최대 높이 (px). 기본 400 */
   maxHeight?: number;
+  /** 봇 이름 (봇 오버레이에서 사용 시 통계 표시용) */
+  botName?: string;
+  /** 봇 통계 (봇 오버레이에서 전달) */
+  botStats?: {
+    totalTrades: number;
+    totalProfitRate: number; // 누적 수익률 %
+    daysRunning: number;
+  };
 }
 
-export default function CompactTradeMonitor({ mode = "both", maxHeight = 400 }: Props) {
+export default function CompactTradeMonitor({ mode = "both", maxHeight = 400, botName, botStats }: Props) {
   const [tab, setTab] = useState<"trades" | "signals">(mode === "signals" ? "signals" : "trades");
-  const [trades, setTrades] = useState<TradeItem[]>(() => Array.from({ length: 10 }, (_, i) => generateTrade(i)));
+  const [trades, setTrades] = useState<TradeItem[]>(() => Array.from({ length: 20 }, (_, i) => generateTrade(i)));
   const [signals, setSignals] = useState(() => Array.from({ length: 6 }, (_, i) => generateSignal(i)));
   const [selectedTrade, setSelectedTrade] = useState<TradeDetailData | null>(null);
   const tradeIdRef = useRef(100);
   const sigIdRef = useRef(100);
 
+  // ─── 필터 상태 ────────────────────────────────────────────────────────────
+  const [filterToken, setFilterToken] = useState("ALL");
+  const [filterChain, setFilterChain] = useState("ALL");
+  const [showFilter, setShowFilter] = useState(false);
+
+  // 필터 적용된 거래 목록
+  const filteredTrades = useMemo(() => {
+    return trades.filter(t => {
+      const tokenMatch = filterToken === "ALL" || t.token === filterToken;
+      const chainMatch = filterChain === "ALL" || t.chain === filterChain;
+      return tokenMatch && chainMatch;
+    });
+  }, [trades, filterToken, filterChain]);
+
+  const hasFilter = filterToken !== "ALL" || filterChain !== "ALL";
+
   // 실시간 업데이트
   useEffect(() => {
     const interval = setInterval(() => {
       tradeIdRef.current++;
-      setTrades(prev => [generateTrade(tradeIdRef.current), ...prev.slice(0, 19)]);
+      setTrades(prev => [generateTrade(tradeIdRef.current), ...prev.slice(0, 29)]);
     }, 3500);
     return () => clearInterval(interval);
   }, []);
@@ -157,6 +194,30 @@ export default function CompactTradeMonitor({ mode = "both", maxHeight = 400 }: 
 
   return (
     <div className="rounded-2xl overflow-hidden" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+      {/* 봇 전용 통계 헤더 (botStats 있을 때만 표시) */}
+      {botStats && (
+        <div className="px-4 py-3 grid grid-cols-3 gap-3" style={{ borderBottom: `1px solid ${C.border}`, background: C.panel2 }}>
+          <div className="text-center">
+            <div className="text-lg font-black tabular-nums" style={{ color: C.text }}>
+              {botStats.totalTrades.toLocaleString()}
+            </div>
+            <div className="text-[10px] mt-0.5" style={{ color: C.subtext }}>총 거래 수</div>
+          </div>
+          <div className="text-center" style={{ borderLeft: `1px solid ${C.border}`, borderRight: `1px solid ${C.border}` }}>
+            <div className="text-lg font-black tabular-nums" style={{ color: C.green }}>
+              +{botStats.totalProfitRate.toFixed(2)}%
+            </div>
+            <div className="text-[10px] mt-0.5" style={{ color: C.subtext }}>누적 수익률</div>
+          </div>
+          <div className="text-center">
+            <div className="text-lg font-black tabular-nums" style={{ color: C.cyan }}>
+              {botStats.daysRunning}일
+            </div>
+            <div className="text-[10px] mt-0.5" style={{ color: C.subtext }}>운영 기간</div>
+          </div>
+        </div>
+      )}
+
       {/* 탭 헤더 (mode === "both"일 때만 표시) */}
       {mode === "both" && (
         <div className="flex items-center gap-1 p-3 pb-0">
@@ -189,53 +250,164 @@ export default function CompactTradeMonitor({ mode = "both", maxHeight = 400 }: 
       {/* 거래 흐름 */}
       {(tab === "trades" || mode === "trades") && (
         <div className="overflow-y-auto" style={{ maxHeight }}>
-          {/* 헤더 */}
+          {/* 헤더 + 필터 버튼 */}
           <div className="px-4 py-3 flex items-center justify-between sticky top-0 z-10"
             style={{ background: C.panel, borderBottom: `1px solid ${C.border}` }}>
             <div className="flex items-center gap-2">
               <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: C.primary }} />
               <span className="text-xs font-bold" style={{ color: C.primary }}>LIVE</span>
               <span className="text-xs" style={{ color: C.subtext }}>실시간 차익거래</span>
+              {hasFilter && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                  style={{ background: `${C.accent}33`, color: C.accent }}>
+                  필터 적용
+                </span>
+              )}
             </div>
-            <span className="text-xs font-mono" style={{ color: C.muted }}>{trades.length}건</span>
-          </div>
-          <div className="divide-y" style={{ borderColor: C.border }}>
-            {trades.map(trade => (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-mono" style={{ color: C.muted }}>{filteredTrades.length}건</span>
               <button
-                key={trade.id}
-                className="w-full px-4 py-3 flex items-center gap-3 text-left transition-colors"
-                style={{ background: "transparent" }}
-                onClick={() => openTradeDetail(trade)}
-                onMouseEnter={e => (e.currentTarget.style.background = `${C.panel2}`)}
-                onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
+                onClick={() => setShowFilter(v => !v)}
+                className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs transition-all"
+                style={{
+                  background: showFilter || hasFilter ? `${C.accent}22` : C.panel2,
+                  color: showFilter || hasFilter ? C.accent : C.subtext,
+                  border: `1px solid ${showFilter || hasFilter ? `${C.accent}44` : C.border}`,
+                }}
               >
-                <div className="w-0.5 h-8 rounded-full flex-shrink-0" style={{ background: C.primary }} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2 mb-0.5">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-xs font-bold flex-shrink-0"
-                        style={{ color: trade.token === "XP" ? C.gold : trade.token === "XUSD" ? C.cyan : C.primary }}>
-                        {trade.token}
-                      </span>
-                      <span className="font-mono text-xs truncate" style={{ color: C.text }}>{trade.hash}</span>
-                    </div>
-                    <span className="text-xs font-bold flex-shrink-0" style={{ color: C.green }}>
-                      +{trade.yieldRate.toFixed(4)}%
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs truncate" style={{ color: C.subtext }}>
-                      {trade.fromProto}→{trade.toProto}
-                    </span>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <span className="text-xs font-semibold" style={{ color: C.text }}>${trade.amount.toFixed(2)}</span>
-                      <span className="text-xs font-semibold" style={{ color: C.green }}>+{trade.yieldAmt.toFixed(4)}</span>
-                      <ChevronRight className="w-3 h-3" style={{ color: C.muted }} />
-                    </div>
-                  </div>
-                </div>
+                <Filter className="w-3 h-3" />
+                필터
               </button>
-            ))}
+            </div>
+          </div>
+
+          {/* 필터 패널 */}
+          {showFilter && (
+            <div className="px-4 py-3 space-y-3" style={{ background: C.panel2, borderBottom: `1px solid ${C.border}` }}>
+              {/* 토큰 필터 */}
+              <div>
+                <div className="text-[10px] font-bold mb-2 uppercase tracking-wider" style={{ color: C.subtext }}>토큰</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {FILTER_TOKENS.map(tok => (
+                    <button
+                      key={tok}
+                      onClick={() => setFilterToken(tok)}
+                      className="px-2.5 py-1 rounded-lg text-xs font-bold transition-all"
+                      style={{
+                        background: filterToken === tok
+                          ? (tok === "XP" ? `${C.gold}33` : tok === "XUSD" ? `${C.cyan}33` : `${C.primary}33`)
+                          : C.panel,
+                        color: filterToken === tok
+                          ? (tok === "XP" ? C.gold : tok === "XUSD" ? C.cyan : C.primary)
+                          : C.subtext,
+                        border: `1px solid ${filterToken === tok
+                          ? (tok === "XP" ? `${C.gold}66` : tok === "XUSD" ? `${C.cyan}66` : `${C.primary}66`)
+                          : C.border}`,
+                      }}
+                    >
+                      {tok}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {/* 체인 필터 */}
+              <div>
+                <div className="text-[10px] font-bold mb-2 uppercase tracking-wider" style={{ color: C.subtext }}>체인</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {FILTER_CHAINS.map(ch => {
+                    const chainColor = CHAIN_COLORS[ch] ?? C.accent;
+                    return (
+                      <button
+                        key={ch}
+                        onClick={() => setFilterChain(ch)}
+                        className="px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1"
+                        style={{
+                          background: filterChain === ch ? `${chainColor}33` : C.panel,
+                          color: filterChain === ch ? chainColor : C.subtext,
+                          border: `1px solid ${filterChain === ch ? `${chainColor}66` : C.border}`,
+                        }}
+                      >
+                        {ch !== "ALL" && (
+                          <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: chainColor }} />
+                        )}
+                        {ch === "ALL" ? "전체" : ch}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {/* 필터 초기화 */}
+              {hasFilter && (
+                <button
+                  onClick={() => { setFilterToken("ALL"); setFilterChain("ALL"); }}
+                  className="flex items-center gap-1 text-xs"
+                  style={{ color: C.muted }}
+                >
+                  <X className="w-3 h-3" />
+                  필터 초기화
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="divide-y" style={{ borderColor: C.border }}>
+            {filteredTrades.length === 0 ? (
+              <div className="py-10 text-center" style={{ color: C.subtext }}>
+                <Filter className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                <p className="text-sm">조건에 맞는 거래가 없습니다</p>
+                <button onClick={() => { setFilterToken("ALL"); setFilterChain("ALL"); }}
+                  className="mt-2 text-xs underline" style={{ color: C.accent }}>
+                  필터 초기화
+                </button>
+              </div>
+            ) : (
+              filteredTrades.map(trade => {
+                const chainColor = CHAIN_COLORS[trade.chain] ?? C.accent;
+                return (
+                  <button
+                    key={trade.id}
+                    className="w-full px-4 py-3 flex items-center gap-3 text-left transition-colors"
+                    style={{ background: "transparent" }}
+                    onClick={() => openTradeDetail(trade)}
+                    onMouseEnter={e => (e.currentTarget.style.background = `${C.panel2}`)}
+                    onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
+                  >
+                    <div className="w-0.5 h-8 rounded-full flex-shrink-0" style={{ background: C.primary }} />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 mb-0.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-xs font-bold flex-shrink-0"
+                            style={{ color: trade.token === "XP" ? C.gold : trade.token === "XUSD" ? C.cyan : C.primary }}>
+                            {trade.token}
+                          </span>
+                          <span className="font-mono text-xs truncate" style={{ color: C.text }}>{trade.hash}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          {/* 체인 배지 */}
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded"
+                            style={{ background: `${chainColor}22`, color: chainColor }}>
+                            {trade.chain}
+                          </span>
+                          <span className="text-xs font-bold" style={{ color: C.green }}>
+                            +{trade.yieldRate.toFixed(4)}%
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs truncate" style={{ color: C.subtext }}>
+                          {trade.fromProto}→{trade.toProto}
+                        </span>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <span className="text-xs font-semibold" style={{ color: C.text }}>${trade.amount.toFixed(2)}</span>
+                          <span className="text-xs font-semibold" style={{ color: C.green }}>+{trade.yieldAmt.toFixed(4)}</span>
+                          <ChevronRight className="w-3 h-3" style={{ color: C.muted }} />
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })
+            )}
           </div>
         </div>
       )}

@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
+import CompactTradeMonitor from "@/components/CompactTradeMonitor";
 import { trpc } from "@/lib/trpc";
 import { Users, ShoppingCart, TrendingUp, DollarSign, Activity, Clock, BarChart3, ArrowUpRight, Wifi, WifiOff, Bell, PieChart, Download, Play, Loader2 } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LineChart, Line, Legend, PieChart as RechartsPieChart, Pie, Cell } from "recharts";
@@ -539,6 +540,24 @@ export default function AdminDashboard() {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* AI 거래 모니터 */}
+      <div className="bg-[oklch(0.12_0.022_260/0.8)] border border-[oklch(0.22_0.035_260)] rounded-xl p-5">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h3 className="text-sm font-display font-semibold text-white flex items-center gap-2">
+              <Activity className="w-4 h-4 text-[oklch(0.65_0.22_25)]" />
+              AI 실시간 거래 모니터
+            </h3>
+            <p className="text-xs text-[oklch(0.5_0.02_260)] mt-0.5">차익거래 봇 실시간 거래 흐름 및 AI 신호 모니터링</p>
+          </div>
+          <div className="flex items-center gap-1.5 text-green-400 text-xs">
+            <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+            Live
+          </div>
+        </div>
+        <CompactTradeMonitor mode="both" maxHeight={380} />
       </div>
 
       {/* ROI Heatmap */}

@@ -487,3 +487,10 @@
 - [x] TradeDetailPanel: 경로(Route) 섹션 - 매수 거래소 → 매도 거래소 시각화
 - [x] TradeDetailPanel: 실행 정보(Execution Info) 섹션 - 매수가/매도가/스프레드/규모/총이익/수수료
 - [x] TradeDetailPanel: 정보(Info) 섹션 - 작업ID/체인
+
+## 두 URL 통합 및 백오피스 운영 (2026-05-21)
+- [x] Home(/) + UserDashboard(#/demo) 통합: / 경로를 TradingMonitorSection 중심 단일 앱으로 통합 (두 페이지 간 자연스러운 연결 강화)
+- [x] AdminDashboard에 AI 거래 모니터 섹션 추가 (CompactTradeMonitor)
+- [x] CompactTradeMonitor 토큰/체인별 필터 기능 추가 (8개 토큰 + 5개 체인 필터, 체인 색상 배지)
+- [x] 봇 오버레이 헤더에 봇 전용 통계 표시 (총 거래 수 / 누적 수익률 / 운영 기간)
+- [x] TradeDetailPanel Tx Hash → 체인 탐색기 링크 연결 (Polygonscan/BSCScan/Etherscan/Arbiscan/Optimistic.etherscan)

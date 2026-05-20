@@ -3,7 +3,7 @@ import {
   X, TrendingUp, TrendingDown, MessageCircle, Send, ChevronRight,
   Target, ShieldAlert, ArrowUpRight, ArrowDownRight, Cpu, Zap,
   BarChart2, Clock, Activity, Share2, Copy, Check, Star,
-  ArrowRight, Hash, Link2
+  ArrowRight, Hash, Link2, ExternalLink
 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
@@ -260,23 +260,39 @@ function ExecutionSection({ trade }: { trade: TradeDetailData }) {
     </div>
   );
 }
+// ─── 체인 탐색기 URL 헬퍼 ────────────────────────────────────────────────────
+function getExplorerUrl(chain: string, hash: string): string {
+  const cleanHash = hash.replace(/\.\.\./g, "");
+  // hash가 단축된 경우 탐색기 검색 페이지로 이동
+  const isShort = hash.includes("...");
+  const base: Record<string, string> = {
+    POLYGON:   "https://polygonscan.com",
+    BSC:       "https://bscscan.com",
+    ETHEREUM:  "https://etherscan.io",
+    ARBITRUM:  "https://arbiscan.io",
+    OPTIMISM:  "https://optimistic.etherscan.io",
+  };
+  const explorerBase = base[chain.toUpperCase()] ?? "https://polygonscan.com";
+  if (isShort) return explorerBase;
+  return `${explorerBase}/tx/${cleanHash}`;
+}
+
+const CHAIN_COLORS: Record<string, string> = {
+  POLYGON:  "#8247e5",
+  BSC:      "#f0b90b",
+  ETHEREUM: "#627eea",
+  ARBITRUM: "#28a0f0",
+  OPTIMISM: "#ff0420",
+};
+
 // ─── 정보 섹션 ───────────────────────────────────────────────────────────────
 function InfoSection({ trade }: { trade: TradeDetailData }) {
   const taskId = trade.taskId ?? trade.id;
-  const chain = trade.chain ?? "POLYGON";
+  const chain = (trade.chain ?? "POLYGON").toUpperCase();
+  const chainColor = CHAIN_COLORS[chain] ?? C.accent;
   const timeAgo = trade.secsAgo < 60
     ? `${trade.secsAgo}초 전`
     : `${Math.floor(trade.secsAgo / 60)}분 전`;
-
-  const rows: { label: string; value: string }[] = [
-    { label: "작업 ID", value: String(taskId) },
-    { label: "체인", value: chain.toUpperCase() },
-    { label: "시간", value: timeAgo },
-  ];
-
-  if (trade.hash) {
-    rows.push({ label: "해시", value: `${trade.hash.slice(0, 8)}...${trade.hash.slice(-6)}` });
-  }
 
   return (
     <div className="rounded-2xl overflow-hidden" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
@@ -287,12 +303,55 @@ function InfoSection({ trade }: { trade: TradeDetailData }) {
         <span className="font-bold text-sm" style={{ color: C.text }}>정보</span>
       </div>
       <div className="divide-y" style={{ borderColor: C.border }}>
-        {rows.map(({ label, value }) => (
-          <div key={label} className="px-4 py-3.5 flex items-center justify-between">
-            <span className="text-sm" style={{ color: C.subtext }}>{label}</span>
-            <span className="font-mono text-sm font-semibold" style={{ color: C.text }}>{value}</span>
+        {/* 작업 ID */}
+        <div className="px-4 py-3.5 flex items-center justify-between">
+          <span className="text-sm" style={{ color: C.subtext }}>작업 ID</span>
+          <span className="font-mono text-sm font-semibold" style={{ color: C.text }}>#{taskId}</span>
+        </div>
+        {/* 체인 - 탐색기 링크 */}
+        <div className="px-4 py-3.5 flex items-center justify-between">
+          <span className="text-sm" style={{ color: C.subtext }}>체인</span>
+          <a
+            href={getExplorerUrl(chain, "")}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all hover:opacity-80"
+            style={{ background: `${chainColor}22`, border: `1px solid ${chainColor}44` }}
+          >
+            <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: chainColor }} />
+            <span className="font-bold text-xs" style={{ color: chainColor }}>{chain}</span>
+            <ExternalLink className="w-3 h-3" style={{ color: chainColor }} />
+          </a>
+        </div>
+        {/* 시간 */}
+        <div className="px-4 py-3.5 flex items-center justify-between">
+          <span className="text-sm" style={{ color: C.subtext }}>시간</span>
+          <span className="font-mono text-sm font-semibold" style={{ color: C.text }}>{timeAgo}</span>
+        </div>
+        {/* Tx Hash - 탐색기 링크 */}
+        {trade.hash && (
+          <div className="px-4 py-3.5 flex items-start justify-between gap-3">
+            <span className="text-sm flex-shrink-0" style={{ color: C.subtext }}>Tx Hash</span>
+            <a
+              href={getExplorerUrl(chain, trade.hash)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 group transition-all hover:opacity-80"
+              title={`${chain} 탐색기에서 보기`}
+            >
+              <span
+                className="font-mono text-xs underline underline-offset-2"
+                style={{ color: chainColor, textDecorationColor: `${chainColor}66` }}
+              >
+                {trade.hash}
+              </span>
+              <ExternalLink
+                className="w-3.5 h-3.5 flex-shrink-0 opacity-60 group-hover:opacity-100 transition-opacity"
+                style={{ color: chainColor }}
+              />
+            </a>
           </div>
-        ))}
+        )}
       </div>
     </div>
   );
