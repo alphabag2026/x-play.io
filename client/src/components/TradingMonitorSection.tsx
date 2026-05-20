@@ -160,6 +160,8 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   const setActiveTab = (tab: string) => {
     setInternalTab(tab);
     if (onTabChange) onTabChange(tab);
+    // 탭 전환 시 스크롤 위치 유지 (이전 탭이 home이면 맨 위로)
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   };
   const [prices, setPrices] = useState(INITIAL_PRICES);
   const [trades, setTrades] = useState<TradeItem[]>(() => Array.from({ length: 14 }, (_, i) => generateTrade(i)));
@@ -333,18 +335,26 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   }, []);
 
   const addTrade = useCallback(() => {
+    const scrollY = window.scrollY;
     tradeIdRef.current++;
     setTrades(prev => [generateTrade(tradeIdRef.current), ...prev.slice(0, 29)]);
+    // 스크롤 위치 복원 (requestAnimationFrame으로 DOM 업데이트 후 실행)
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: scrollY, behavior: "instant" as ScrollBehavior });
+    });
   }, []);
   useEffect(() => {
     const t = setInterval(addTrade, Math.random() * 3000 + 2000);
     return () => clearInterval(t);
   }, [addTrade]);
-
   useEffect(() => {
     const t = setInterval(() => {
+      const scrollY = window.scrollY;
       signalIdRef.current++;
       setSignals(prev => [generateSignal(signalIdRef.current), ...prev.slice(0, 14)]);
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: scrollY, behavior: "instant" as ScrollBehavior });
+      });
     }, 5000);
     return () => clearInterval(t);
   }, []);
