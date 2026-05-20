@@ -36,21 +36,30 @@ const C = {
 // ─── XP 토큰 가격 데이터 ──────────────────────────────────────────────────────
 const XP_BASE_PRICE = 0.0842;
 const XUSD_BASE_PRICE = 1.0003;
-
 function generateXPHistory(days: number, basePrice: number) {
   const now = Date.now();
-  const data = [];
-  let price = basePrice * 0.72;
-  for (let i = days; i >= 0; i--) {
-    const ts = now - i * 24 * 60 * 60 * 1000;
-    price = price * (1 + (Math.random() * 0.06 - 0.025));
-    if (price < basePrice * 0.5) price = basePrice * 0.5;
-    data.push({
+  // 30일 차트: $0.0001에서 현재가까지 상승하는 형태
+  // 7일 차트: 최근 7일만 표시 (이미 상승한 구간)
+  const totalDays = 30; // 실제 데이터는 항상 30일치 생성
+  const startPrice = 0.0001;
+  // 지수적 상승 곡선: start * (base/start)^(i/total)
+  const growthFactor = Math.pow(basePrice / startPrice, 1 / totalDays);
+  let price = startPrice;
+  const allData = [];
+  for (let i = 0; i <= totalDays; i++) {
+    const ts = now - (totalDays - i) * 24 * 60 * 60 * 1000;
+    // 지수적 성장 + 작은 노이즈
+    const noise = 1 + (Math.random() * 0.04 - 0.015);
+    price = price * growthFactor * noise;
+    if (price < startPrice) price = startPrice;
+    allData.push({
       time: new Date(ts).toLocaleDateString("ko-KR", { month: "short", day: "numeric" }),
       price: parseFloat(price.toFixed(6)),
     });
   }
-  data[data.length - 1].price = basePrice;
+  allData[allData.length - 1].price = basePrice;
+  // days가 7이면 마지막 7일치만 반환, 30이면 전체 반환
+  const data = days === 7 ? allData.slice(-8) : allData;
   return data;
 }
 
@@ -568,29 +577,29 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                   onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = "transparent"; }}
                 >
                   <div className="w-0.5 rounded-full flex-shrink-0" style={{ background: C.primary }} />
-                  <div className="flex-1 grid grid-cols-3 gap-2 text-sm">
-                    <div>
-                      <div className="text-xs mb-1" style={{ color: C.muted }}>해시</div>
-                      <div className="font-mono font-medium" style={{ color: C.text }}>{trade.hash}</div>
-                      <div className="text-xs mt-1 font-bold"
-                        style={{ color: trade.token === "XP" ? C.gold : trade.token === "XUSD" ? C.cyan : C.primary }}>
-                        {trade.token}
+                  <div className="flex-1 min-w-0 text-sm">
+                    {/* 1행: 해시 + 수익/수익률 */}
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-xs font-bold flex-shrink-0"
+                          style={{ color: trade.token === "XP" ? C.gold : trade.token === "XUSD" ? C.cyan : C.primary }}>
+                          {trade.token}
+                        </span>
+                        <span className="font-mono text-xs truncate" style={{ color: C.text }}>{trade.hash}</span>
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <div className="text-xs font-bold" style={{ color: C.green }}>+{trade.yieldRate.toFixed(4)}%</div>
                       </div>
                     </div>
-                    <div>
-                      <div className="text-xs mb-1" style={{ color: C.muted }}>금액</div>
-                      <div className="font-semibold" style={{ color: C.text }}>${trade.amount.toFixed(4)}</div>
-                      <div className="text-xs mt-1" style={{ color: C.subtext }}>{trade.fromProto}→{trade.toProto}</div>
+                    {/* 2행: 프로토콜 + 금액 + 수익 */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs truncate" style={{ color: C.subtext }}>{trade.fromProto}→{trade.toProto}</span>
+                      <div className="flex items-center gap-3 flex-shrink-0">
+                        <span className="text-xs font-semibold" style={{ color: C.text }}>${trade.amount.toFixed(2)}</span>
+                        <span className="text-xs font-semibold" style={{ color: C.text }}>+{trade.yieldAmt.toFixed(4)}</span>
+                        <ChevronRight className="w-3.5 h-3.5" style={{ color: C.muted }} />
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <div className="text-xs mb-1" style={{ color: C.muted }}>수익 / 수익률</div>
-                      <div className="font-semibold" style={{ color: C.text }}>+{trade.yieldAmt.toFixed(6)}</div>
-                      <div className="text-xs font-bold mt-1" style={{ color: C.green }}>+{trade.yieldRate.toFixed(4)}%</div>
-                    </div>
-                  </div>
-                  {/* 클릭 힌트 아이콘 */}
-                  <div className="flex items-center flex-shrink-0">
-                    <ChevronRight className="w-3.5 h-3.5" style={{ color: C.muted }} />
                   </div>
                 </div>
               ))}
