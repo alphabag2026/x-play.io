@@ -468,3 +468,9 @@
 ## OTC 주문 등록 + USDT 수령 주소 연결 (2026-05-20)
 - [x] OTC 지정가 주문 등록 폼 (호가창 탭에서 매수/매도 직접 등록)
 - [x] USDT 수령 주소 등록 버튼 연결 (수익 내역 USDT 수동 탭)
+
+## 백오피스 연동 테스트 (2026-05-20)
+- [x] signal_favorites 테이블 누락 확인 및 생성
+- [x] DB 25개 테이블 전체 존재 확인
+- [x] 핵심 테이블 구조 검증 (admin_rewards, mining_machines, otc_orders)
+- [x] Vitest 백오피스 통합 테스트 131개 통과
