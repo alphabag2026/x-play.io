@@ -7,7 +7,7 @@ import {
   Home, MessageSquare, ClipboardList, Radio, User, Wallet,
   ChevronRight, TrendingUp, Shield, Zap, X,
   ArrowUpRight, ArrowDownRight, Gift, Users, BarChart3,
-  Download, RefreshCw, Star, Info
+  Download, RefreshCw, Star, Info, Copy, Check
 } from "lucide-react";
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Area, AreaChart, CartesianGrid
@@ -160,6 +160,8 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   const [showTradeModal, setShowTradeModal] = useState(false);
   const [tradeSide, setTradeSide] = useState<"buy" | "sell">("buy");
   const [tradeAmount, setTradeAmount] = useState("");
+  const [tradePrice, setTradePrice] = useState(""); // 사용자 직접 입력 지정가
+  const [copiedAddr, setCopiedAddr] = useState(false); // 복사 완료 상태
   const [showExchangeModal, setShowExchangeModal] = useState(false);
   const [exchangeAmount, setExchangeAmount] = useState("");
   const { isConnected, address } = useAccount();
@@ -1284,13 +1286,19 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                   <>
                     <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
                       <span className="flex-1 text-xs font-mono truncate" style={{ color: C.text }}>{usdtReceiveAddr}</span>
-                      <button onClick={() => navigator.clipboard?.writeText(usdtReceiveAddr)}
-                        className="p-1 rounded" style={{ color: C.subtext }}>
-                        <ChevronRight className="w-3.5 h-3.5" />
+                      <button onClick={() => {
+                        navigator.clipboard?.writeText(usdtReceiveAddr);
+                        setCopiedAddr(true);
+                        setTimeout(() => setCopiedAddr(false), 2000);
+                      }}
+                        className="p-1.5 rounded-lg transition-colors"
+                        style={{ background: copiedAddr ? `${C.green}22` : `${C.cyan}22`, color: copiedAddr ? C.green : C.cyan }}>
+                        {copiedAddr ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                       </button>
                     </div>
-                    <div className="mt-2 text-xs px-2" style={{ color: C.subtext }}>
-                      네트워크: <span className="font-bold" style={{ color: C.cyan }}>BSC (BEP-20)</span> • USDT 전용
+                    <div className="mt-2 flex items-center justify-between text-xs px-1">
+                      <span style={{ color: C.subtext }}>네트워크: <span className="font-bold" style={{ color: C.cyan }}>BSC (BEP-20)</span> • USDT 전용</span>
+                      {copiedAddr && <span className="font-bold" style={{ color: C.green }}>✓ 복사됨</span>}
                     </div>
                   </>
                 ) : (
@@ -1554,7 +1562,12 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
 
             {/* 지정가 주문 등록 폼 */}
             <div className="rounded-2xl p-4 mb-4" style={{ background: C.panel2, border: `1px solid ${C.border}` }}>
-              <div className="text-sm font-bold mb-3" style={{ color: C.text }}>지정가 주문 등록</div>
+              <div className="flex items-center justify-between mb-3">
+                <div className="text-sm font-bold" style={{ color: C.text }}>지정가 주문 등록</div>
+                <button onClick={() => setTradePrice((xpPrice?.price ?? 1.0).toFixed(6))}
+                  className="text-xs px-2.5 py-1 rounded-lg font-bold"
+                  style={{ background: `${C.gold}22`, color: C.gold }}>시장가 적용</button>
+              </div>
               <div className="flex rounded-xl overflow-hidden mb-3" style={{ background: C.panel }}>
                 <button onClick={() => setTradeSide("buy")}
                   className="flex-1 py-2 text-sm font-bold"
@@ -1567,13 +1580,14 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                   매도 -20%
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-2 mb-3">
+              <div className="space-y-2 mb-3">
                 <div>
-                  <div className="text-xs mb-1" style={{ color: C.subtext }}>지정가 (USDT)</div>
-                  <input type="number" value={tradeAmount ? (parseFloat(tradeAmount) * (tradeSide === "buy" ? 1.015 : 0.8)).toFixed(4) : ""}
-                    readOnly placeholder="0.0000"
+                  <div className="text-xs mb-1" style={{ color: C.subtext }}>지정가 (USDT/XP) <span style={{ color: C.muted }}>— 직접 입력 가능</span></div>
+                  <input type="number" value={tradePrice}
+                    onChange={e => setTradePrice(e.target.value)}
+                    placeholder={`${(xpPrice?.price ?? 1.0).toFixed(6)} (시장가)`}
                     className="w-full px-3 py-2.5 rounded-xl text-sm font-mono outline-none"
-                    style={{ background: C.panel, border: `1px solid ${C.border}`, color: C.text }} />
+                    style={{ background: C.panel, border: `1px solid ${tradePrice ? C.gold + "88" : C.border}`, color: C.text }} />
                 </div>
                 <div>
                   <div className="text-xs mb-1" style={{ color: C.subtext }}>수량 (XP)</div>
@@ -1583,30 +1597,53 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                     style={{ background: C.panel, border: `1px solid ${C.border}`, color: C.text }} />
                 </div>
               </div>
-              {tradeAmount && (
-                <div className="text-xs px-3 py-2 rounded-lg mb-3" style={{ background: `${tradeSide === "buy" ? C.green : C.red}15`, color: C.subtext }}>
-                  수수료: <span className="font-bold" style={{ color: tradeSide === "buy" ? C.green : C.red }}>
-                    {tradeSide === "buy" ? `+${(parseFloat(tradeAmount) * 0.015).toFixed(2)} USDT (1.5%)` : `-${(parseFloat(tradeAmount) * 0.3).toFixed(2)} XP (30%)`}
-                  </span>
-                </div>
-              )}
+              {tradeAmount && (() => {
+                const effectivePrice = tradePrice ? parseFloat(tradePrice) : (xpPrice?.price ?? 1.0);
+                const amt = parseFloat(tradeAmount);
+                const rawTotal = effectivePrice * amt;
+                const feeAmt = tradeSide === "buy" ? rawTotal * 0.015 : amt * 0.20;
+                const finalTotal = tradeSide === "buy" ? rawTotal + feeAmt : rawTotal - feeAmt;
+                return (
+                  <div className="rounded-xl px-3 py-2.5 mb-3 space-y-1" style={{ background: `${tradeSide === "buy" ? C.green : C.red}10`, border: `1px solid ${tradeSide === "buy" ? C.green : C.red}22` }}>
+                    <div className="flex justify-between text-xs">
+                      <span style={{ color: C.subtext }}>주문 금액</span>
+                      <span className="font-mono" style={{ color: C.text }}>${rawTotal.toFixed(4)} USDT</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span style={{ color: C.subtext }}>수수료</span>
+                      <span className="font-bold" style={{ color: tradeSide === "buy" ? C.green : C.red }}>
+                        {tradeSide === "buy" ? `+$${feeAmt.toFixed(4)} (1.5%)` : `-${feeAmt.toFixed(2)} XP (20%)`}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-xs border-t pt-1" style={{ borderColor: C.border }}>
+                      <span className="font-bold" style={{ color: C.text }}>최종 {tradeSide === "buy" ? "지불" : "수령"}</span>
+                      <span className="font-black font-mono" style={{ color: tradeSide === "buy" ? C.red : C.green }}>
+                        {tradeSide === "buy" ? `$${finalTotal.toFixed(4)} USDT` : `$${finalTotal.toFixed(4)} USDT`}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
               <button className="w-full py-3 rounded-xl text-white font-black text-sm"
-                style={{ background: tradeSide === "buy" ? C.primaryGrad : `linear-gradient(135deg, ${C.red}, #b71c1c)` }}
+                disabled={placeOtcOrderMutation.isPending}
+                style={{ background: tradeSide === "buy" ? C.primaryGrad : `linear-gradient(135deg, ${C.red}, #b71c1c)`, opacity: placeOtcOrderMutation.isPending ? 0.6 : 1 }}
                 onClick={() => {
-                  if (!walletConnected || !address) { alert("지갑을 먼저 연결해주세요"); return; }
-                  if (!tradeAmount) { alert("수량을 입력해주세요"); return; }
+                  if (!walletConnected || !address) { toast.error("지갑을 먼저 연결해주세요"); return; }
+                  if (!tradeAmount || parseFloat(tradeAmount) <= 0) { toast.error("수량을 입력해주세요"); return; }
                   const amt = parseFloat(tradeAmount);
-                  const price = xpPrice?.price ?? 1.0;
+                  const effectivePrice = tradePrice ? parseFloat(tradePrice) : (xpPrice?.price ?? 1.0);
+                  if (isNaN(effectivePrice) || effectivePrice <= 0) { toast.error("유효한 지정가를 입력해주세요"); return; }
                   placeOtcOrderMutation.mutate({
                     walletAddress: address,
                     side: tradeSide,
                     xpAmount: amt,
-                    pricePerXp: price,
+                    pricePerXp: effectivePrice,
                   });
                   setShowMyOrders(true);
                   setTradeAmount("");
+                  setTradePrice("");
                 }}>
-                {tradeSide === "buy" ? "XP 매수 주문 등록" : "XP 매도 주문 등록"}
+                {placeOtcOrderMutation.isPending ? "처리 중..." : tradeSide === "buy" ? "XP 매수 주문 등록" : "XP 매도 주문 등록"}
               </button>
             </div>
 
