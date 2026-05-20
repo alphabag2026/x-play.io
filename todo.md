@@ -475,6 +475,13 @@
 - [x] 핵심 테이블 구조 검증 (admin_rewards, mining_machines, otc_orders)
 - [x] Vitest 백오피스 통합 테스트 131개 통과
 
+## 중복 컴포넌트 통합 및 전체 흐름 정리 (2026-05-21)
+- [x] InlineTradingTerminal → CompactTradeMonitor로 교체 (UserDashboard 트레이딩 모니터 섹션)
+- [x] BotTradingTerminal 오버레이 → CompactTradeMonitor 기반 바텀시트로 교체
+- [x] 중복 파일 삭제: BotTradingTerminal.tsx, InlineTradingTerminal.tsx
+- [x] TypeScript 오류 없음 확인
+- [x] 전체 테스트 282개 통과
+
 ## TradeDetailPanel 경로/실행정보/정보 섹션 추가 (2026-05-21)
 - [x] generateTrade 함수에 buyExchange/sellExchange/buyPrice/sellPrice/spread/volume/totalProfit/fees/taskId/chain 필드 추가
 - [x] TradeDetailPanel: 경로(Route) 섹션 - 매수 거래소 → 매도 거래소 시각화

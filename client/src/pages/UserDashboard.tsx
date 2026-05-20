@@ -10,8 +10,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
 import NotificationPreferencesPanel from "@/components/NotificationPreferencesPanel";
-import BotTradingTerminal from "@/components/BotTradingTerminal";
-import InlineTradingTerminal from "@/components/InlineTradingTerminal";
+import CompactTradeMonitor from "@/components/CompactTradeMonitor";
 import { DynamicSheetBackground } from "@/components/DynamicBackground";
 import { useLocation } from "wouter";
 import { useRealtime } from "@/hooks/useRealtime";
@@ -588,7 +587,7 @@ export default function UserDashboard() {
             </div>
             <span className="text-gray-600 text-[10px]">실시간 차익거래 모니터링</span>
           </div>
-          <InlineTradingTerminal />
+          <CompactTradeMonitor mode="both" maxHeight={360} />
         </div>
 
         {/* Quick Active Subscriptions */}
@@ -1579,12 +1578,56 @@ export default function UserDashboard() {
         </SheetContent>
       </Sheet>
 
-      {/* Bot Trading Terminal Overlay */}
+      {/* Bot Trading Terminal Overlay - CompactTradeMonitor 기반 */}
       {tradingTerminalBot && (
-        <BotTradingTerminal
-          botName={tradingTerminalBot}
-          onClose={() => setTradingTerminalBot(null)}
-        />
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center"
+          style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(4px)" }}
+          onClick={(e) => { if (e.target === e.currentTarget) setTradingTerminalBot(null); }}
+        >
+          <div
+            className="w-full max-w-md rounded-t-3xl overflow-hidden flex flex-col"
+            style={{
+              background: "#0a0b14",
+              border: "1px solid #252a3d",
+              borderBottom: "none",
+              maxHeight: "85vh",
+              animation: "slideUp 0.3s ease-out",
+            }}
+          >
+            {/* 핸들 */}
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="w-10 h-1 rounded-full" style={{ background: "#252a3d" }} />
+            </div>
+            {/* 헤더 */}
+            <div className="px-5 py-3 flex items-center justify-between" style={{ borderBottom: "1px solid #252a3d" }}>
+              <div>
+                <div className="text-lg font-black" style={{ color: "#e8eaf6" }}>{tradingTerminalBot}</div>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#4caf50" }} />
+                  <span className="text-xs font-bold" style={{ color: "#4caf50" }}>LIVE 실시간 차익거래</span>
+                </div>
+              </div>
+              <button
+                onClick={() => setTradingTerminalBot(null)}
+                className="w-8 h-8 rounded-full flex items-center justify-center"
+                style={{ background: "#161926", color: "#8b90a8" }}
+              >
+                ✕
+              </button>
+            </div>
+            {/* 콘텐츠 */}
+            <div className="flex-1 overflow-hidden p-3">
+              <CompactTradeMonitor mode="both" maxHeight={480} />
+            </div>
+          </div>
+          <style>{`
+            @keyframes slideUp {
+              from { transform: translateY(100%); opacity: 0; }
+              to { transform: translateY(0); opacity: 1; }
+            }
+          `}</style>
+        </div>
       )}
     </div>
   );
