@@ -400,3 +400,17 @@ export const adminRewards = mysqlTable("admin_rewards", {
 
 export type AdminReward = typeof adminRewards.$inferSelect;
 export type InsertAdminReward = typeof adminRewards.$inferInsert;
+
+// ─── Signal Favorites (신호 즐겨찾기) ───────────────────────────────────────────────────────
+export const signalFavorites = mysqlTable("signal_favorites", {
+  id: int("id").autoincrement().primaryKey(),
+  walletAddress: varchar("walletAddress", { length: 100 }).notNull(),
+  pair: varchar("pair", { length: 30 }).notNull(),
+  type: mysqlEnum("type", ["BUY", "SELL"]).notNull(),
+  price: varchar("price", { length: 50 }).notNull(),
+  confidence: int("confidence").notNull(),
+  note: varchar("note", { length: 300 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type SignalFavorite = typeof signalFavorites.$inferSelect;
+export type InsertSignalFavorite = typeof signalFavorites.$inferInsert;

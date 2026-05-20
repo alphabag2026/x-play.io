@@ -925,11 +925,12 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                 { icon: Wallet, label: "수령 주소 설정", color: C.cyan, action: () => setShowAddrModal(true), badge: usdtReceiveAddr ? "등록완료" : "미등록" },
                 { icon: RefreshCw, label: "교환 내역", color: C.subtext, action: null },
                 { icon: BarChart3, label: "AI 거래 내역", color: C.subtext, action: null },
+                { icon: Star, label: "즐겨찾기 신호", color: C.gold, action: () => { window.location.hash = "/signals/history"; } },
               ].map((item, i) => {
                 const Icon = item.icon;
                 return (
                   <div key={item.label} className="flex items-center justify-between px-4 py-3.5 cursor-pointer"
-                    style={{ borderBottom: i < 5 ? `1px solid ${C.border}` : "none" }}
+                    style={{ borderBottom: i < 6 ? `1px solid ${C.border}` : "none" }}
                     onClick={() => item.action ? item.action() : undefined}>
                     <div className="flex items-center gap-3">
                       <Icon className="w-5 h-5" style={{ color: item.color }} />

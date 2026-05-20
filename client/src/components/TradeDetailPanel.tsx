@@ -2,10 +2,11 @@ import { useState, useRef, useEffect } from "react";
 import {
   X, TrendingUp, TrendingDown, MessageCircle, Send, ChevronRight,
   Target, ShieldAlert, ArrowUpRight, ArrowDownRight, Cpu, Zap,
-  BarChart2, Clock, Activity, Share2, Copy, Check
+  BarChart2, Clock, Activity, Share2, Copy, Check, Star
 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
+import { useAccount } from "wagmi";
 // ─── 색상 팔레트 (TradingMonitorSection과 동일) ─────────────────────────────
 const C = {
   bg:        "#0a0b14",
@@ -86,6 +87,7 @@ interface TradeDetailPanelProps {
 interface ChatMessage {
   role: "ai" | "user";
   text: string;
+  streaming?: boolean;
 }
 // ─── 공유 버튼 컴포넌트 ──────────────────────────────────────────────────────
 function ShareButtons({ trade, levels }: { trade: TradeDetailData; levels: ReturnType<typeof generateLevels> }) {
@@ -169,16 +171,77 @@ function ShareButtons({ trade, levels }: { trade: TradeDetailData; levels: Retur
 }
 // ─── 메인 컴포넌트 ────────────────────────────────────────────────────────────
 export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelProps) {
+  const { address } = useAccount();
   const [chatInput, setChatInput] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [activeSection, setActiveSection] = useState<"signal" | "chat">("signal");
   const chatEndRef = useRef<HTMLDivElement>(null);
 
+  // 즐겨찾기 상태
+  const favCheck = trpc.signalFavorites.check.useQuery(
+    { walletAddress: address ?? "", pair: trade?.pair ?? "", type: trade?.type ?? "BUY" },
+    { enabled: !!address && !!trade }
+  );
+  const utils = trpc.useUtils();
+  const addFav = trpc.signalFavorites.add.useMutation({
+    onSuccess: (data) => {
+      if (data.success) {
+        toast.success("즐겨찾기에 추가되었습니다");
+        utils.signalFavorites.check.invalidate();
+        utils.signalFavorites.list.invalidate();
+      } else {
+        toast.info(data.message ?? "이미 즐겨찾기에 있습니다");
+      }
+    },
+  });
+  const removeFav = trpc.signalFavorites.remove.useMutation({
+    onSuccess: () => {
+      toast.success("즐겨찾기에서 제거되었습니다");
+      utils.signalFavorites.check.invalidate();
+      utils.signalFavorites.list.invalidate();
+    },
+  });
+  function toggleFavorite() {
+    if (!address) { toast.error("지갑을 연결해 주세요"); return; }
+    if (!trade) return;
+    if (favCheck.data?.isFavorite) {
+      removeFav.mutate({ walletAddress: address, pair: trade.pair, type: trade.type });
+    } else {
+      addFav.mutate({ walletAddress: address, pair: trade.pair, type: trade.type, price: trade.price, confidence: trade.confidence });
+    }
+  }
+
   const askAI = trpc.aiTradeChat.ask.useMutation({
     onSuccess: (data) => {
       setIsTyping(false);
-      setChatMessages(prev => [...prev, { role: "ai", text: data.reply }]);
+      const fullText = data.reply;
+      // 타이핑 스트리밍 효과: 빈 메시지 추가 후 글자 단위로 채워나감
+      setChatMessages(prev => [...prev, { role: "ai", text: "", streaming: true }]);
+      let i = 0;
+      const interval = setInterval(() => {
+        i += 3; // 3글자씩 추가 (속도 조절)
+        const chunk = fullText.slice(0, i);
+        setChatMessages(prev => {
+          const updated = [...prev];
+          const last = updated[updated.length - 1];
+          if (last?.streaming) {
+            updated[updated.length - 1] = { ...last, text: chunk };
+          }
+          return updated;
+        });
+        if (i >= fullText.length) {
+          clearInterval(interval);
+          setChatMessages(prev => {
+            const updated = [...prev];
+            const last = updated[updated.length - 1];
+            if (last?.streaming) {
+              updated[updated.length - 1] = { ...last, text: fullText, streaming: false };
+            }
+            return updated;
+          });
+        }
+      }, 30);
     },
     onError: () => {
       setIsTyping(false);
@@ -276,13 +339,27 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
               </span>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center transition-colors"
-            style={{ background: C.panel2, color: C.subtext }}
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={toggleFavorite}
+              className="w-8 h-8 rounded-full flex items-center justify-center transition-all active:scale-90"
+              style={{
+                background: favCheck.data?.isFavorite ? `${C.gold}22` : C.panel2,
+                color: favCheck.data?.isFavorite ? C.gold : C.subtext,
+                border: `1px solid ${favCheck.data?.isFavorite ? `${C.gold}55` : C.border}`,
+              }}
+              title="즐겨찾기"
+            >
+              <Star className="w-4 h-4" fill={favCheck.data?.isFavorite ? C.gold : "none"} />
+            </button>
+            <button
+              onClick={onClose}
+              className="w-8 h-8 rounded-full flex items-center justify-center transition-colors"
+              style={{ background: C.panel2, color: C.subtext }}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
         {/* 탭 전환 */}
         <div className="px-5 pb-3 flex gap-2">
@@ -458,6 +535,12 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
                     }}
                   >
                     {msg.text}
+                    {msg.streaming && (
+                      <span
+                        className="inline-block w-0.5 h-4 ml-0.5 align-middle animate-pulse"
+                        style={{ background: C.accent }}
+                      />
+                    )}
                   </div>
                 </div>
               ))}

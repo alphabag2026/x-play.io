@@ -31,6 +31,7 @@ import AdminEarnings from "./pages/admin/AdminEarnings";
 import AdminMachines from "./pages/admin/AdminMachines";
 import UserDashboard from "./pages/UserDashboard";
 import OrderHistory from "./pages/OrderHistory";
+import SignalHistory from "./pages/SignalHistory";
 import EarningsHistory from "./pages/EarningsHistory";
 import RevenueAddress from "./pages/RevenueAddress";
 import FAQ from "./pages/FAQ";
@@ -80,6 +81,7 @@ function AppRoutes() {
       <Route path="/revenue-address" component={RevenueAddress} />
       <Route path="/faq" component={FAQ} />
       <Route path="/blog" component={Blog} />
+      <Route path="/signals/history" component={SignalHistory} />
 
       {/* Admin Login - NO layout wrapper */}
       <Route path="/admin/login" component={AdminLogin} />

@@ -8,7 +8,7 @@ import {
   users, botUsers, botProducts, exchangeOrders, arbitrageOrders,
   rewardDistributions, contractAddresses, dailyReports, auditLogs,
   systemSettings, exchangeConfigs, redemptionReviews, adminSessions, levelLimits, refundRequests, notifications,
-  miningMachines, otcOrders, xpMiningRewards, adminRewards
+  miningMachines, otcOrders, xpMiningRewards, adminRewards, signalFavorites
 } from "../drizzle/schema";
 import { eq, desc, like, and, or, count, sql, gte, lte, sum } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -2378,6 +2378,94 @@ const adminMiningRouter = router({
 });
 
 // ─── App Router ───────────────────────────────────────────────────────────────
+// --- Signal Favorites Router
+const signalFavoritesRouter = router({
+  // 즐겨찾기 추가
+  add: publicProcedure
+    .input(z.object({
+      walletAddress: z.string().min(10),
+      pair: z.string(),
+      type: z.enum(["BUY", "SELL"]),
+      price: z.string(),
+      confidence: z.number().int().min(0).max(100),
+      note: z.string().max(300).optional(),
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      // 중복 체크 (같은 지갑 + 같은 pair + 같은 type)
+      const existing = await db.select().from(signalFavorites)
+        .where(and(
+          eq(signalFavorites.walletAddress, input.walletAddress),
+          eq(signalFavorites.pair, input.pair),
+          eq(signalFavorites.type, input.type)
+        ))
+        .limit(1);
+      if (existing.length > 0) {
+        return { success: false, message: "이미 즐겨찾기에 추가된 신호입니다." };
+      }
+      await db.insert(signalFavorites).values({
+        walletAddress: input.walletAddress,
+        pair: input.pair,
+        type: input.type,
+        price: input.price,
+        confidence: input.confidence,
+        note: input.note,
+      });
+      return { success: true };
+    }),
+  // 즐겨찾기 삭제
+  remove: publicProcedure
+    .input(z.object({
+      walletAddress: z.string(),
+      pair: z.string(),
+      type: z.enum(["BUY", "SELL"]),
+    }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      await db.delete(signalFavorites)
+        .where(and(
+          eq(signalFavorites.walletAddress, input.walletAddress),
+          eq(signalFavorites.pair, input.pair),
+          eq(signalFavorites.type, input.type)
+        ));
+      return { success: true };
+    }),
+  // 즐겨찾기 목록 조회
+  list: publicProcedure
+    .input(z.object({
+      walletAddress: z.string(),
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return [];
+      const rows = await db.select().from(signalFavorites)
+        .where(eq(signalFavorites.walletAddress, input.walletAddress))
+        .orderBy(desc(signalFavorites.createdAt));
+      return rows;
+    }),
+  // 즐겨찾기 여부 확인
+  check: publicProcedure
+    .input(z.object({
+      walletAddress: z.string(),
+      pair: z.string(),
+      type: z.enum(["BUY", "SELL"]),
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return { isFavorite: false };
+      const rows = await db.select().from(signalFavorites)
+        .where(and(
+          eq(signalFavorites.walletAddress, input.walletAddress),
+          eq(signalFavorites.pair, input.pair),
+          eq(signalFavorites.type, input.type)
+        ))
+        .limit(1);
+      return { isFavorite: rows.length > 0 };
+    }),
+});
+
 export const appRouter = router({
   system: systemRouter,
   auth: router({
@@ -2409,6 +2497,7 @@ export const appRouter = router({
   adminEarnings: adminEarningsRouter,
   adminMining: adminMiningRouter,
   aiTradeChat: aiTradeChatRouter,
+  signalFavorites: signalFavoritesRouter,
 });
 
 export type AppRouter = typeof appRouter;
