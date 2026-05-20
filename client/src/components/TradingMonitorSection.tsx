@@ -88,9 +88,17 @@ function randomHash() {
   return h.slice(0, 6) + "..." + h.slice(-6);
 }
 
+const CHAINS_LIST = ["POLYGON", "BSC", "ETHEREUM", "ARBITRUM", "OPTIMISM"];
+const FEE_TOKENS: Record<string, string> = { POLYGON: "MATIC", BSC: "BNB", ETHEREUM: "ETH", ARBITRUM: "ETH", OPTIMISM: "ETH" };
+
 interface TradeItem {
   id: number; hash: string; amount: number; yieldAmt: number;
   yieldRate: number; token: string; fromProto: string; toProto: string;
+  // 경로/실행정보/정보 필드
+  buyExchange: string; sellExchange: string;
+  buyPrice: number; sellPrice: number; spread: number;
+  volume: number; totalProfit: number; fees: number; feeToken: string;
+  taskId: number; chain: string;
 }
 
 function generateTrade(id: number): TradeItem {
@@ -101,7 +109,27 @@ function generateTrade(id: number): TradeItem {
   const amount = parseFloat((Math.random() * 900 + 1).toFixed(4));
   const yieldAmt = parseFloat((Math.random() * 2).toFixed(6));
   const yieldRate = parseFloat((Math.random() * 2).toFixed(4));
-  return { id, hash: randomHash(), amount, yieldAmt, yieldRate, token, fromProto: proto1, toProto: proto2 };
+  // 실행 정보 생성
+  const basePrice = token === "XP" ? XP_BASE_PRICE
+    : token === "XUSD" ? XUSD_BASE_PRICE
+    : token === "WBTC" ? 104200
+    : token === "WETH" ? 2519
+    : parseFloat((Math.random() * 100 + 1).toFixed(4));
+  const spreadPct = parseFloat((Math.random() * 0.3 + 0.05).toFixed(4));
+  const buyPrice = parseFloat((basePrice * (1 - spreadPct / 200)).toFixed(8));
+  const sellPrice = parseFloat((basePrice * (1 + spreadPct / 200)).toFixed(8));
+  const volume = parseFloat((Math.random() * 10 + 0.5).toFixed(4));
+  const totalProfit = parseFloat((volume * spreadPct / 100).toFixed(6));
+  const chain = CHAINS_LIST[Math.floor(Math.random() * CHAINS_LIST.length)];
+  const feeToken = FEE_TOKENS[chain] ?? "MATIC";
+  const fees = parseFloat((volume * 0.001 + Math.random() * 0.05).toFixed(6));
+  const taskId = 100000 + id * 7 + Math.floor(Math.random() * 100);
+  return {
+    id, hash: randomHash(), amount, yieldAmt, yieldRate, token, fromProto: proto1, toProto: proto2,
+    buyExchange: proto1, sellExchange: proto2,
+    buyPrice, sellPrice, spread: spreadPct, volume, totalProfit, fees, feeToken,
+    taskId, chain,
+  };
 }
 
 // ─── 거래 신호 ────────────────────────────────────────────────────────────────
@@ -581,6 +609,17 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                       token: trade.token,
                       fromProto: trade.fromProto,
                       toProto: trade.toProto,
+                      buyExchange: trade.buyExchange,
+                      sellExchange: trade.sellExchange,
+                      buyPrice: trade.buyPrice,
+                      sellPrice: trade.sellPrice,
+                      spread: trade.spread,
+                      volume: trade.volume,
+                      totalProfit: trade.totalProfit,
+                      fees: trade.fees,
+                      feeToken: trade.feeToken,
+                      taskId: trade.taskId,
+                      chain: trade.chain,
                     });
                   }}
                   onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = `${C.panel}cc`; }}

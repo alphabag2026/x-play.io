@@ -2,7 +2,8 @@ import { useState, useRef, useEffect } from "react";
 import {
   X, TrendingUp, TrendingDown, MessageCircle, Send, ChevronRight,
   Target, ShieldAlert, ArrowUpRight, ArrowDownRight, Cpu, Zap,
-  BarChart2, Clock, Activity, Share2, Copy, Check, Star
+  BarChart2, Clock, Activity, Share2, Copy, Check, Star,
+  ArrowRight, Hash, Link2
 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
@@ -79,6 +80,18 @@ export interface TradeDetailData {
   token?: string;
   fromProto?: string;
   toProto?: string;
+  // 경로/실행정보/정보 필드
+  buyExchange?: string;
+  sellExchange?: string;
+  buyPrice?: number;
+  sellPrice?: number;
+  spread?: number;
+  volume?: number;
+  totalProfit?: number;
+  fees?: number;
+  feeToken?: string;
+  taskId?: number;
+  chain?: string;
 }
 interface TradeDetailPanelProps {
   trade: TradeDetailData | null;
@@ -100,24 +113,14 @@ function ShareButtons({ trade, levels }: { trade: TradeDetailData; levels: Retur
   }
 
   function shareToKakao() {
-    // 카카오톡 공유 - 카카오링크 URL 스킴
-    const kakaoUrl = `https://sharer.kakao.com/talk/friends/picker/link?app_key=kakao&text=${encodeURIComponent(shareText)}`;
-    // 카카오톡 앱이 없으면 클립보드에 복사
-    if (navigator.userAgent.includes("KAKAO")) {
-      window.open(kakaoUrl, "_blank");
-    } else {
-      // 모바일에서는 카카오톡 딥링크 시도
-      const kakaoDeepLink = `kakaolink://send?text=${encodeURIComponent(shareText)}`;
-      const fallbackTimer = setTimeout(() => {
-        // 앱이 없으면 클립보드 복사
-        navigator.clipboard.writeText(shareText).then(() => {
-          toast.success("신호 정보가 클립보드에 복사되었습니다.");
-        });
-      }, 1500);
-      window.location.href = kakaoDeepLink;
-      // 앱이 열리면 타이머 취소
-      window.addEventListener("blur", () => clearTimeout(fallbackTimer), { once: true });
-    }
+    const kakaoDeepLink = `kakaolink://send?text=${encodeURIComponent(shareText)}`;
+    const fallbackTimer = setTimeout(() => {
+      navigator.clipboard.writeText(shareText).then(() => {
+        toast.success("신호 정보가 클립보드에 복사되었습니다.");
+      });
+    }, 1500);
+    window.location.href = kakaoDeepLink;
+    window.addEventListener("blur", () => clearTimeout(fallbackTimer), { once: true });
   }
 
   function copyToClipboard() {
@@ -169,6 +172,131 @@ function ShareButtons({ trade, levels }: { trade: TradeDetailData; levels: Retur
     </div>
   );
 }
+// ─── 경로 섹션 ───────────────────────────────────────────────────────────────
+function RouteSection({ trade }: { trade: TradeDetailData }) {
+  const buyEx = trade.buyExchange ?? trade.fromProto ?? "uniswap";
+  const sellEx = trade.sellExchange ?? trade.toProto ?? "uniswap";
+  return (
+    <div className="rounded-2xl overflow-hidden" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+      <div className="px-4 py-3 flex items-center gap-2" style={{ borderBottom: `1px solid ${C.border}` }}>
+        <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${C.cyan}22` }}>
+          <Link2 className="w-4 h-4" style={{ color: C.cyan }} />
+        </div>
+        <span className="font-bold text-sm" style={{ color: C.text }}>경로</span>
+      </div>
+      <div className="p-4 flex items-center gap-3">
+        {/* 매수 거래소 */}
+        <div
+          className="flex-1 flex flex-col items-center justify-center py-4 rounded-xl"
+          style={{
+            background: `${C.cyan}11`,
+            border: `1.5px solid ${C.cyan}55`,
+          }}
+        >
+          <span className="text-xs font-semibold mb-1" style={{ color: C.subtext }}>매수</span>
+          <span className="text-base font-black" style={{ color: C.cyan }}>{buyEx}</span>
+        </div>
+        {/* 화살표 */}
+        <div className="flex-shrink-0 flex items-center justify-center">
+          <ArrowRight className="w-5 h-5" style={{ color: C.muted }} />
+        </div>
+        {/* 매도 거래소 */}
+        <div
+          className="flex-1 flex flex-col items-center justify-center py-4 rounded-xl"
+          style={{
+            background: `${C.accent}11`,
+            border: `1.5px solid ${C.accent}55`,
+          }}
+        >
+          <span className="text-xs font-semibold mb-1" style={{ color: C.subtext }}>매도</span>
+          <span className="text-base font-black" style={{ color: C.accent }}>{sellEx}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+// ─── 실행 정보 섹션 ──────────────────────────────────────────────────────────
+function ExecutionSection({ trade }: { trade: TradeDetailData }) {
+  const p = parseFloat(trade.price);
+  const buyPrice = trade.buyPrice ?? p * (1 - 0.0005);
+  const sellPrice = trade.sellPrice ?? p * (1 + 0.0005);
+  const spread = trade.spread ?? ((sellPrice - buyPrice) / buyPrice * 100);
+  const volume = trade.volume ?? (trade.amount ?? 2.85);
+  const totalProfit = trade.totalProfit ?? (trade.yieldAmt ?? volume * spread / 100);
+  const fees = trade.fees ?? (volume * 0.001);
+  const feeToken = trade.feeToken ?? trade.chain ?? "MATIC";
+
+  const fmtNum = (v: number, digits = 6) => {
+    if (v >= 1000) return v.toFixed(2);
+    if (v >= 1) return v.toFixed(4);
+    return v.toFixed(digits);
+  };
+
+  const rows: { label: string; value: string; color?: string }[] = [
+    { label: "매수가", value: fmtNum(buyPrice), color: C.green },
+    { label: "매도가", value: fmtNum(sellPrice) },
+    { label: "스프레드", value: `+${spread.toFixed(4)}%`, color: C.green },
+    { label: "규모", value: fmtNum(volume, 2) },
+    { label: "총이익", value: `+${fmtNum(totalProfit)}`, color: C.green },
+    { label: "수수료", value: `-${fmtNum(fees)} ${feeToken}`, color: C.red },
+  ];
+
+  return (
+    <div className="rounded-2xl overflow-hidden" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+      <div className="px-4 py-3 flex items-center gap-2" style={{ borderBottom: `1px solid ${C.border}` }}>
+        <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${C.gold}22` }}>
+          <Zap className="w-4 h-4" style={{ color: C.gold }} />
+        </div>
+        <span className="font-bold text-sm" style={{ color: C.text }}>실행</span>
+      </div>
+      <div className="divide-y" style={{ borderColor: C.border }}>
+        {rows.map(({ label, value, color }) => (
+          <div key={label} className="px-4 py-3.5 flex items-center justify-between">
+            <span className="text-sm" style={{ color: C.subtext }}>{label}</span>
+            <span className="font-mono font-semibold text-sm" style={{ color: color ?? C.text }}>{value}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+// ─── 정보 섹션 ───────────────────────────────────────────────────────────────
+function InfoSection({ trade }: { trade: TradeDetailData }) {
+  const taskId = trade.taskId ?? trade.id;
+  const chain = trade.chain ?? "POLYGON";
+  const timeAgo = trade.secsAgo < 60
+    ? `${trade.secsAgo}초 전`
+    : `${Math.floor(trade.secsAgo / 60)}분 전`;
+
+  const rows: { label: string; value: string }[] = [
+    { label: "작업 ID", value: String(taskId) },
+    { label: "체인", value: chain.toUpperCase() },
+    { label: "시간", value: timeAgo },
+  ];
+
+  if (trade.hash) {
+    rows.push({ label: "해시", value: `${trade.hash.slice(0, 8)}...${trade.hash.slice(-6)}` });
+  }
+
+  return (
+    <div className="rounded-2xl overflow-hidden" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+      <div className="px-4 py-3 flex items-center gap-2" style={{ borderBottom: `1px solid ${C.border}` }}>
+        <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${C.muted}33` }}>
+          <Hash className="w-4 h-4" style={{ color: C.subtext }} />
+        </div>
+        <span className="font-bold text-sm" style={{ color: C.text }}>정보</span>
+      </div>
+      <div className="divide-y" style={{ borderColor: C.border }}>
+        {rows.map(({ label, value }) => (
+          <div key={label} className="px-4 py-3.5 flex items-center justify-between">
+            <span className="text-sm" style={{ color: C.subtext }}>{label}</span>
+            <span className="font-mono text-sm font-semibold" style={{ color: C.text }}>{value}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 // ─── 메인 컴포넌트 ────────────────────────────────────────────────────────────
 export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelProps) {
   const { address } = useAccount();
@@ -216,11 +344,10 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
     onSuccess: (data) => {
       setIsTyping(false);
       const fullText = data.reply;
-      // 타이핑 스트리밍 효과: 빈 메시지 추가 후 글자 단위로 채워나감
       setChatMessages(prev => [...prev, { role: "ai", text: "", streaming: true }]);
       let i = 0;
       const interval = setInterval(() => {
-        i += 3; // 3글자씩 추가 (속도 조절)
+        i += 3;
         const chunk = fullText.slice(0, i);
         setChatMessages(prev => {
           const updated = [...prev];
@@ -249,7 +376,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
     },
   });
 
-  // trade가 바뀔 때 AI 초기 메시지 설정
   useEffect(() => {
     if (!trade) return;
     setChatMessages([{
@@ -390,6 +516,12 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
         {/* 신호 분석 섹션 */}
         {activeSection === "signal" && (
           <div className="flex-1 overflow-y-auto px-5 pb-6 space-y-4">
+            {/* ── 경로 섹션 ── */}
+            <RouteSection trade={trade} />
+            {/* ── 실행 정보 섹션 ── */}
+            <ExecutionSection trade={trade} />
+            {/* ── 정보 섹션 ── */}
+            <InfoSection trade={trade} />
             {/* 신호 근거 카드 */}
             <div className="rounded-2xl overflow-hidden" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
               <div className="px-4 py-3 flex items-center justify-between"
@@ -433,7 +565,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
                 <span className="font-bold text-sm" style={{ color: C.text }}>진입 / 익절 / 손절</span>
               </div>
               <div className="divide-y" style={{ borderColor: C.border }}>
-                {/* 진입 */}
                 <div className="px-4 py-3.5 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full" style={{ background: C.subtext }} />
@@ -443,7 +574,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
                     {levels.entryLow} — {levels.entryHigh}
                   </span>
                 </div>
-                {/* 익절 */}
                 <div className="px-4 py-3.5 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <TrendingUp className="w-4 h-4" style={{ color: C.green }} />
@@ -453,7 +583,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
                     {levels.tp}
                   </span>
                 </div>
-                {/* 손절 */}
                 <div className="px-4 py-3.5 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <ShieldAlert className="w-4 h-4" style={{ color: C.red }} />
@@ -513,7 +642,6 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
         {/* AI 대화 섹션 */}
         {activeSection === "chat" && (
           <div className="flex-1 flex flex-col overflow-hidden">
-            {/* 메시지 목록 */}
             <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
               {chatMessages.map((msg, i) => (
                 <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"} gap-2`}>
