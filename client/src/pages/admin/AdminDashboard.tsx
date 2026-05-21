@@ -716,7 +716,12 @@ function RevenueForecastSection() {
     { refetchInterval: 300000 }
   );
 
-  const chartData = forecastData?.forecast || [];
+  // 데모 모드(dailyRevenue) vs 실제 DB 모드(expectedRevenue) 필드명 통일
+  const chartData = (forecastData?.forecast || []).map((item: any) => ({
+    ...item,
+    expectedRevenue: item.expectedRevenue ?? item.dailyRevenue ?? 0,
+    cumulativeRevenue: item.cumulativeRevenue ?? 0,
+  }));
   const summary = forecastData?.summary;
 
   return (
