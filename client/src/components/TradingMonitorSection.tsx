@@ -210,6 +210,10 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   const walletConnected = isConnected;
   const [profileTab, setProfileTab] = useState<"direct" | "indirect">("direct");
   const [inviteCode, setInviteCode] = useState("");
+  const [showInvitePanel, setShowInvitePanel] = useState(false);
+  const [copiedInviteCode, setCopiedInviteCode] = useState(false);
+  const [copiedInviteLink, setCopiedInviteLink] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
   const [showXusdInfo, setShowXusdInfo] = useState(false);
   // 스테이킹 현황 (로컬 상태 시뮬레이션)
   const [stakedXusd, setStakedXusd] = useState(0);
@@ -311,6 +315,20 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
     { walletAddress: address ?? "", type: earningsTab === "daily_xusd" ? "xusd" : earningsTab === "daily_usdt" ? "usdt" : "xp" },
     { enabled: !!address && showEarningsModal }
   );
+  // 초대코드 시스템
+  const { data: inviteInfo, refetch: refetchInviteInfo } = trpc.wallet.getMyInviteInfo.useQuery(
+    undefined,
+    { enabled: !!address }
+  );
+  const connectReferralMutation = trpc.wallet.connectReferral.useMutation({
+    onSuccess: (data) => {
+      toast.success(data.message || "추천인 연결 완료!");
+      setInviteCode("");
+      refetchInviteInfo();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   // 수령 주소 조회
   const { data: receiveAddrData, refetch: refetchReceiveAddr } = trpc.receiveAddress.get.useQuery(
     { walletAddress: address ?? "" },
@@ -959,23 +977,232 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
               </button>
             </div>
 
-            {/* 친구 연결 */}
-            <div className="mx-3 mt-3 rounded-2xl p-4" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
-              <div className="text-sm font-bold mb-3" style={{ color: C.text }}>친구 연결</div>
-              <div className="flex gap-2">
-                <input
-                  value={inviteCode}
-                  onChange={e => setInviteCode(e.target.value)}
-                  placeholder="초대 코드를 입력하세요"
-                  className="flex-1 px-3 py-2.5 rounded-xl text-sm outline-none"
-                  style={{ background: C.panel2, border: `1px solid ${C.border}`, color: C.text }}
-                />
-                <button className="px-4 py-2.5 rounded-xl text-sm font-bold text-white flex items-center gap-1"
-                  style={{ background: C.primaryGrad }}>
-                  <Gift className="w-3.5 h-3.5" /> 연결
+            {/* 초대코드 시스템 */}
+            <div className="mx-3 mt-3 rounded-2xl overflow-hidden" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+              {/* 내 초대코드 헤더 */}
+              <div className="flex items-center justify-between px-4 pt-4 pb-2">
+                <div className="flex items-center gap-2">
+                  <Gift className="w-4 h-4" style={{ color: C.gold }} />
+                  <span className="text-sm font-bold" style={{ color: C.text }}>친구 연결</span>
+                </div>
+                <button
+                  className="text-xs px-2 py-1 rounded-lg"
+                  style={{ background: C.panel2, color: C.subtext }}
+                  onClick={() => setShowInvitePanel(v => !v)}
+                >
+                  {showInvitePanel ? "닫기" : "내 초대코드"}
                 </button>
               </div>
+
+              {/* 내 초대코드 패널 (toggleable) */}
+              {showInvitePanel && (
+                <div className="px-4 pb-4">
+                  <div className="rounded-xl p-3 mb-3" style={{ background: C.panel2, border: `1px solid ${C.border}` }}>
+                    <div className="text-xs mb-1" style={{ color: C.subtext }}>내 초대코드</div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg font-black tracking-widest" style={{ color: C.gold }}>
+                        {inviteInfo?.inviteCode ?? "------"}
+                      </span>
+                      <button
+                        className="ml-auto p-1.5 rounded-lg"
+                        style={{ background: copiedInviteCode ? `${C.green}22` : C.panel, border: `1px solid ${C.border}` }}
+                        onClick={() => {
+                          const code = inviteInfo?.inviteCode ?? "";
+                          if (!code) return;
+                          navigator.clipboard.writeText(code);
+                          setCopiedInviteCode(true);
+                          toast.success("초대코드 복사 완료!");
+                          setTimeout(() => setCopiedInviteCode(false), 2000);
+                        }}
+                      >
+                        {copiedInviteCode ? <Check className="w-3.5 h-3.5" style={{ color: C.green }} /> : <Copy className="w-3.5 h-3.5" style={{ color: C.subtext }} />}
+                      </button>
+                    </div>
+                    <div className="mt-2 text-xs" style={{ color: C.subtext }}>
+                      직접 추천: <span style={{ color: C.cyan }}>{inviteInfo?.directCount ?? 0}명</span>
+                      <span className="mx-2">|</span>
+                      팀 규모: <span style={{ color: C.cyan }}>{inviteInfo?.totalTeamCount ?? 0}명</span>
+                    </div>
+                  </div>
+
+                  {/* 추천인 연결 상태 */}
+                  {inviteInfo?.referrerUid ? (
+                    <div className="rounded-xl p-3 mb-3 flex items-center gap-2" style={{ background: `${C.green}11`, border: `1px solid ${C.green}44` }}>
+                      <Check className="w-4 h-4" style={{ color: C.green }} />
+                      <div>
+                        <div className="text-xs font-bold" style={{ color: C.green }}>추천인 연결됨</div>
+                        <div className="text-xs mt-0.5" style={{ color: C.subtext }}>
+                          {inviteInfo.referrerNickname || (inviteInfo.referrerWallet ? `${inviteInfo.referrerWallet.slice(0,6)}...${inviteInfo.referrerWallet.slice(-4)}` : "")}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl p-3 mb-3" style={{ background: C.panel2, border: `1px solid ${C.border}` }}>
+                      <div className="text-xs mb-2" style={{ color: C.subtext }}>추천인 코드 입력</div>
+                      <div className="flex gap-2">
+                        <input
+                          value={inviteCode}
+                          onChange={e => setInviteCode(e.target.value.toUpperCase())}
+                          placeholder="초대 코드를 입력하세요"
+                          className="flex-1 px-3 py-2 rounded-xl text-sm outline-none font-mono"
+                          style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.text }}
+                          maxLength={10}
+                        />
+                        <button
+                          className="px-4 py-2 rounded-xl text-sm font-bold text-white flex items-center gap-1 disabled:opacity-50"
+                          style={{ background: C.primaryGrad }}
+                          disabled={!inviteCode.trim() || connectReferralMutation.isPending}
+                          onClick={() => {
+                            if (!inviteCode.trim()) return;
+                            connectReferralMutation.mutate({ inviteCode: inviteCode.trim() });
+                          }}
+                        >
+                          {connectReferralMutation.isPending ? (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <><Gift className="w-3.5 h-3.5" /> 연결</>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 초대 링크 + 공유 문구 */}
+                  <div className="space-y-2">
+                    <div className="flex gap-2">
+                      <button
+                        className="flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+                        style={{ background: C.accentGrad, color: "#fff" }}
+                        onClick={() => {
+                          const link = `${window.location.origin}${window.location.pathname}#/?ref=${inviteInfo?.inviteCode ?? ""}`;
+                          navigator.clipboard.writeText(link);
+                          setCopiedInviteLink(true);
+                          toast.success("초대 링크 복사 완료!");
+                          setTimeout(() => setCopiedInviteLink(false), 2000);
+                        }}
+                      >
+                        {copiedInviteLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        링크 복사
+                      </button>
+                      <button
+                        className="flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+                        style={{ background: C.cyanGrad, color: "#fff" }}
+                        onClick={() => setShowShareModal(true)}
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        공유 문구
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 초대코드 입력 (닫힌 상태에서도 표시) */}
+              {!showInvitePanel && !inviteInfo?.referrerUid && (
+                <div className="px-4 pb-4">
+                  <div className="flex gap-2">
+                    <input
+                      value={inviteCode}
+                      onChange={e => setInviteCode(e.target.value.toUpperCase())}
+                      placeholder="초대 코드를 입력하세요"
+                      className="flex-1 px-3 py-2.5 rounded-xl text-sm outline-none font-mono"
+                      style={{ background: C.panel2, border: `1px solid ${C.border}`, color: C.text }}
+                      maxLength={10}
+                    />
+                    <button
+                      className="px-4 py-2.5 rounded-xl text-sm font-bold text-white flex items-center gap-1 disabled:opacity-50"
+                      style={{ background: C.primaryGrad }}
+                      disabled={!inviteCode.trim() || connectReferralMutation.isPending}
+                      onClick={() => {
+                        if (!inviteCode.trim()) return;
+                        connectReferralMutation.mutate({ inviteCode: inviteCode.trim() });
+                      }}
+                    >
+                      {connectReferralMutation.isPending ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <><Gift className="w-3.5 h-3.5" /> 연결</>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {!showInvitePanel && inviteInfo?.referrerUid && (
+                <div className="px-4 pb-3">
+                  <div className="flex items-center gap-1.5 text-xs" style={{ color: C.green }}>
+                    <Check className="w-3.5 h-3.5" />
+                    추천인 연결됨: {inviteInfo.referrerNickname || (
+                      inviteInfo.referrerWallet ? `${inviteInfo.referrerWallet.slice(0,6)}...${inviteInfo.referrerWallet.slice(-4)}` : ""
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
+
+            {/* 공유 문구 모달 */}
+            {showShareModal && (
+              <div className="fixed inset-0 z-50 flex items-end" style={{ background: "rgba(0,0,0,0.7)" }}
+                onClick={() => setShowShareModal(false)}>
+                <div className="w-full rounded-t-3xl p-5" style={{ background: C.panel, border: `1px solid ${C.border}` }}
+                  onClick={e => e.stopPropagation()}>
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-sm font-bold" style={{ color: C.text }}>공유 문구 생성</span>
+                    <button onClick={() => setShowShareModal(false)}><X className="w-5 h-5" style={{ color: C.muted }} /></button>
+                  </div>
+                  {[
+                    {
+                      label: "텔레그램 공유",
+                      emoji: "💬",
+                      text: `🚀 XPlay AI 보트로 자동 수익 생성!
+
+✅ 24시간 AI 자동 거래
+✅ 일일 수익 지급
+✅ 추천보너스 5%
+
+🔗 지금 바로 시작하세요:
+${window.location.origin}${window.location.pathname}#/?ref=${inviteInfo?.inviteCode ?? ""}
+
+🌟 초대코드: ${inviteInfo?.inviteCode ?? ""}`,
+                    },
+                    {
+                      label: "카카오톡 공유",
+                      emoji: "📲",
+                      text: `[XPlay AI 보트] 함께 수익 내세요! 💰
+
+초대 링크: ${window.location.origin}${window.location.pathname}#/?ref=${inviteInfo?.inviteCode ?? ""}
+초대코드: ${inviteInfo?.inviteCode ?? ""}`,
+                    },
+                    {
+                      label: "일반 공유",
+                      emoji: "📤",
+                      text: `XPlay AI 보트 초대
+링크: ${window.location.origin}${window.location.pathname}#/?ref=${inviteInfo?.inviteCode ?? ""}
+코드: ${inviteInfo?.inviteCode ?? ""}`,
+                    },
+                  ].map((item) => (
+                    <div key={item.label} className="mb-3">
+                      <div className="text-xs mb-1.5" style={{ color: C.subtext }}>{item.emoji} {item.label}</div>
+                      <div className="rounded-xl p-3 text-xs" style={{ background: C.panel2, color: C.text, whiteSpace: "pre-line", lineHeight: 1.6 }}>
+                        {item.text}
+                      </div>
+                      <button
+                        className="mt-1.5 w-full py-2 rounded-xl text-xs font-bold"
+                        style={{ background: C.accentGrad, color: "#fff" }}
+                        onClick={() => {
+                          navigator.clipboard.writeText(item.text);
+                          toast.success(`${item.label} 복사 완료!`);
+                          if (navigator.share) {
+                            navigator.share({ text: item.text, url: `${window.location.origin}${window.location.pathname}#/?ref=${inviteInfo?.inviteCode ?? ""}` }).catch(() => {});
+                          }
+                        }}
+                      >
+                        복사 후 공유
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* 메뉴 목록 */}
             <div className="mx-3 mt-3 rounded-2xl overflow-hidden" style={{ background: C.panel, border: `1px solid ${C.border}` }}>

@@ -1251,6 +1251,91 @@ export const walletRouter = router({
       };
     }),
 
+  // ─── Invite / Referral ─────────────────────────────────────────────────────
+  // 내 초대코드 + 추천인 정보 조회
+  getMyInviteInfo: walletProcedure
+    .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) {
+        return {
+          inviteCode: "DEMO123",
+          referrerUid: null as string | null,
+          referrerNickname: null as string | null,
+          referrerWallet: null as string | null,
+          directCount: 3,
+          totalTeamCount: 12,
+        };
+      }
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const [user] = await db.select({
+        inviteCode: botUsers.inviteCode,
+        referrerUid: botUsers.referrerUid,
+      }).from(botUsers).where(eq(botUsers.uid, ctx.walletUser.uid));
+      if (!user) throw new TRPCError({ code: "NOT_FOUND" });
+      let referrerNickname: string | null = null;
+      let referrerWallet: string | null = null;
+      if (user.referrerUid) {
+        const [ref] = await db.select({ nickname: botUsers.nickname, walletAddress: botUsers.walletAddress })
+          .from(botUsers).where(eq(botUsers.uid, user.referrerUid));
+        if (ref) {
+          referrerNickname = ref.nickname;
+          referrerWallet = ref.walletAddress;
+        }
+      }
+      const [{ cnt }] = await db.select({ cnt: count() }).from(botUsers)
+        .where(eq(botUsers.referrerUid, ctx.walletUser.uid));
+      const directMembers = await db.select({ uid: botUsers.uid }).from(botUsers)
+        .where(eq(botUsers.referrerUid, ctx.walletUser.uid));
+      let subCount = 0;
+      for (const m of directMembers) {
+        const [{ sc }] = await db.select({ sc: count() }).from(botUsers)
+          .where(eq(botUsers.referrerUid, m.uid));
+        subCount += Number(sc);
+      }
+      return {
+        inviteCode: user.inviteCode,
+        referrerUid: user.referrerUid,
+        referrerNickname,
+        referrerWallet,
+        directCount: Number(cnt),
+        totalTeamCount: Number(cnt) + subCount,
+      };
+    }),
+
+  // 초대코드 입력 → 추천인 연결
+  connectReferral: walletProcedure
+    .input(z.object({ inviteCode: z.string().min(1).max(30) }))
+    .mutation(async ({ input, ctx }) => {
+      if ((ctx as any).isDemo) {
+        return { success: true, referrerNickname: "Demo Referrer", message: "데모 모드: 연결 성공" };
+      }
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const [me] = await db.select({ referrerUid: botUsers.referrerUid, uid: botUsers.uid })
+        .from(botUsers).where(eq(botUsers.uid, ctx.walletUser.uid));
+      if (!me) throw new TRPCError({ code: "NOT_FOUND" });
+      if (me.referrerUid) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "이미 추천인이 연결되어 있습니다." });
+      }
+      const code = input.inviteCode.trim().toUpperCase();
+      const [referrer] = await db.select({ uid: botUsers.uid, nickname: botUsers.nickname, walletAddress: botUsers.walletAddress })
+        .from(botUsers).where(eq(botUsers.inviteCode, code));
+      if (!referrer) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "존재하지 않는 초대코드입니다." });
+      }
+      if (referrer.uid === me.uid) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "본인의 초대코드는 사용할 수 없습니다." });
+      }
+      await db.update(botUsers)
+        .set({ referrerUid: referrer.uid })
+        .where(eq(botUsers.uid, me.uid));
+      return {
+        success: true,
+        referrerNickname: referrer.nickname || `${referrer.walletAddress.slice(0,6)}...${referrer.walletAddress.slice(-4)}`,
+        message: "추천인 연결이 완료되었습니다!",
+      };
+    }),
+
   updateNotificationSettings: walletProcedure
     .input(z.object({
       telegramEnabled: z.boolean().optional(),

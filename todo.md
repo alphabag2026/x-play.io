@@ -511,3 +511,12 @@
 - [x] 봇 오버레이: 봇 카드 클릭 시 해당 봇 currency 기준 토큰 자동 필터 설정
 - [x] 홈(/): TradingMonitorSection 필터 토큰 8개로 확장 (XP/XUSD/WETH/USDC/WBTC/BNB/MATIC/IDL)
 - [x] 크론잡: 페이아웃 지갑 BNB/USDT 잔액 부족 시 텔레그램 관리자 경고 발송
+
+## 초대코드 / 추천코드 시스템 (2026-05-21)
+- [x] 서버: wallet.getMyInviteInfo 프로시저 (내 초대코드 + 추천인 정보 + 팀 통계)
+- [x] 서버: wallet.connectReferral 프로시저 (코드 입력 → 추천인 연결, 중복/자기코드 방지)
+- [x] TradingMonitorSection: 친구 연결 섹션 완전 리뉴얼 (내 초대코드 표시/복사, 추천인 연결 상태)
+- [x] TradingMonitorSection: 공유 문구 모달 (텔레그램/카카오톡/일반 3가지 템플릿)
+- [x] TradingMonitorSection: 초대 링크 복사 버튼 (ref= 파라미터 포함)
+- [x] 테스트: invite-referral.test.ts 20개 테스트 작성 (20/20 통과)
+- [x] 전체 테스트: 302개 전부 통과 (TypeScript 오류 0)
