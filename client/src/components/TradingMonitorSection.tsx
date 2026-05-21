@@ -214,6 +214,9 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   const [copiedInviteCode, setCopiedInviteCode] = useState(false);
   const [copiedInviteLink, setCopiedInviteLink] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
+  const [showReferralStats, setShowReferralStats] = useState(false);
+  const [pendingRefCode, setPendingRefCode] = useState<string | null>(null);
   const [showXusdInfo, setShowXusdInfo] = useState(false);
   // 스테이킹 현황 (로컬 상태 시뮬레이션)
   const [stakedXusd, setStakedXusd] = useState(0);
@@ -320,14 +323,48 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
     undefined,
     { enabled: !!address }
   );
+  const { data: referralStats } = trpc.wallet.getMyReferralStats.useQuery(
+    undefined,
+    { enabled: !!address && showReferralStats }
+  );
   const connectReferralMutation = trpc.wallet.connectReferral.useMutation({
     onSuccess: (data) => {
       toast.success(data.message || "추천인 연결 완료!");
       setInviteCode("");
+      setPendingRefCode(null);
       refetchInviteInfo();
     },
     onError: (err) => toast.error(err.message),
   });
+
+  // URL ref= 파라미터 자동 처리
+  useEffect(() => {
+    const hash = window.location.hash; // e.g. "#/?ref=ABC1234"
+    const match = hash.match(/[?&]ref=([A-Z0-9a-z]{4,10})/);
+    if (match) {
+      const refCode = match[1].toUpperCase();
+      // localStorage에 저장 (지갑 연결 전에도 유지)
+      localStorage.setItem("pendingRefCode", refCode);
+      setPendingRefCode(refCode);
+      setInviteCode(refCode);
+    } else {
+      // localStorage에서 복원
+      const saved = localStorage.getItem("pendingRefCode");
+      if (saved) {
+        setPendingRefCode(saved);
+        setInviteCode(saved);
+      }
+    }
+  }, []);
+
+  // 지갑 연결 후 자동 추천인 연결 (추천인 없을 때만)
+  useEffect(() => {
+    if (address && pendingRefCode && inviteInfo && !inviteInfo.referrerUid) {
+      // 지갑 연결 완료 + 추천인 없음 + 대기중 코드 있음 → 자동 연결 시도
+      connectReferralMutation.mutate({ inviteCode: pendingRefCode });
+      localStorage.removeItem("pendingRefCode");
+    }
+  }, [address, inviteInfo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 수령 주소 조회
   const { data: receiveAddrData, refetch: refetchReceiveAddr } = trpc.receiveAddress.get.useQuery(
@@ -1067,11 +1104,11 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                     </div>
                   )}
 
-                  {/* 초대 링크 + 공유 문구 */}
+                  {/* 초대 링크 + 공유 문구 + QR코드 + 통계 */}
                   <div className="space-y-2">
-                    <div className="flex gap-2">
+                    <div className="grid grid-cols-2 gap-2">
                       <button
-                        className="flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+                        className="py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
                         style={{ background: C.accentGrad, color: "#fff" }}
                         onClick={() => {
                           const link = `${window.location.origin}${window.location.pathname}#/?ref=${inviteInfo?.inviteCode ?? ""}`;
@@ -1085,12 +1122,28 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                         링크 복사
                       </button>
                       <button
-                        className="flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+                        className="py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
                         style={{ background: C.cyanGrad, color: "#fff" }}
                         onClick={() => setShowShareModal(true)}
                       >
                         <Users className="w-3.5 h-3.5" />
                         공유 문구
+                      </button>
+                      <button
+                        className="py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+                        style={{ background: "linear-gradient(135deg, #2196f3, #1565c0)", color: "#fff" }}
+                        onClick={() => setShowQrModal(true)}
+                      >
+                        <span className="text-sm">&#x2588;</span>
+                        QR 코드
+                      </button>
+                      <button
+                        className="py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+                        style={{ background: "linear-gradient(135deg, #ff9800, #e65100)", color: "#fff" }}
+                        onClick={() => setShowReferralStats(true)}
+                      >
+                        <BarChart3 className="w-3.5 h-3.5" />
+                        초대 통계
                       </button>
                     </div>
                   </div>
@@ -1200,6 +1253,139 @@ ${window.location.origin}${window.location.pathname}#/?ref=${inviteInfo?.inviteC
                       </button>
                     </div>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {/* QR코드 모달 */}
+            {showQrModal && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(0,0,0,0.85)" }}
+                onClick={() => setShowQrModal(false)}>
+                <div className="rounded-3xl p-6 mx-4 w-full max-w-xs" style={{ background: C.panel, border: `1px solid ${C.border}` }}
+                  onClick={e => e.stopPropagation()}>
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-sm font-bold" style={{ color: C.text }}>내 초대 QR 코드</span>
+                    <button onClick={() => setShowQrModal(false)}><X className="w-5 h-5" style={{ color: C.muted }} /></button>
+                  </div>
+                  <div className="flex flex-col items-center">
+                    <div className="p-4 rounded-2xl mb-4" style={{ background: "#fff" }}>
+                      {/* qrcode.react QR 생성 */}
+                      {(() => {
+                        const QRCode = (window as any).__QRCode;
+                        const link = `${window.location.origin}${window.location.pathname}#/?ref=${inviteInfo?.inviteCode ?? ""}`;
+                        if (QRCode) {
+                          return <QRCode value={link} size={180} />;
+                        }
+                        // qrcode.react가 없으면 일반 QR 이미지 API 사용
+                        return (
+                          <img
+                            src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(link)}`}
+                            alt="QR Code"
+                            className="w-44 h-44"
+                          />
+                        );
+                      })()}
+                    </div>
+                    <div className="text-center mb-4">
+                      <div className="text-lg font-black tracking-widest mb-1" style={{ color: C.gold }}>
+                        {inviteInfo?.inviteCode ?? "------"}
+                      </div>
+                      <div className="text-xs" style={{ color: C.subtext }}>QR코드를 스캔하면 자동으로 초대코드가 적용됩니다</div>
+                    </div>
+                    <button
+                      className="w-full py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2"
+                      style={{ background: C.accentGrad, color: "#fff" }}
+                      onClick={() => {
+                        const link = `${window.location.origin}${window.location.pathname}#/?ref=${inviteInfo?.inviteCode ?? ""}`;
+                        navigator.clipboard.writeText(link);
+                        toast.success("초대 링크 복사 완료!");
+                      }}
+                    >
+                      <Copy className="w-4 h-4" /> 링크 복사
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 초대 통계 대시보드 모달 */}
+            {showReferralStats && (
+              <div className="fixed inset-0 z-50 flex items-end" style={{ background: "rgba(0,0,0,0.85)" }}
+                onClick={() => setShowReferralStats(false)}>
+                <div className="w-full rounded-t-3xl" style={{ background: C.panel, border: `1px solid ${C.border}`, maxHeight: "85vh", overflowY: "auto" }}
+                  onClick={e => e.stopPropagation()}>
+                  <div className="sticky top-0 flex items-center justify-between px-5 pt-5 pb-3" style={{ background: C.panel }}>
+                    <span className="text-sm font-bold" style={{ color: C.text }}>초대 통계 대시보드</span>
+                    <button onClick={() => setShowReferralStats(false)}><X className="w-5 h-5" style={{ color: C.muted }} /></button>
+                  </div>
+                  <div className="px-5 pb-6">
+                    {/* 요약 통계 카드 */}
+                    <div className="grid grid-cols-3 gap-2 mb-4">
+                      {[
+                        { label: "직접 초대", value: `${referralStats?.directFriends?.length ?? 0}명`, color: C.cyan },
+                        { label: "전체 보너스", value: `$${parseFloat(referralStats?.totalReferralBonus ?? "0").toFixed(2)}`, color: C.gold },
+                        { label: "이번 달", value: `$${parseFloat(referralStats?.monthlyReferralBonus ?? "0").toFixed(2)}`, color: C.primary },
+                      ].map(stat => (
+                        <div key={stat.label} className="rounded-xl p-3 text-center" style={{ background: C.panel2, border: `1px solid ${C.border}` }}>
+                          <div className="text-base font-black" style={{ color: stat.color }}>{stat.value}</div>
+                          <div className="text-xs mt-0.5" style={{ color: C.subtext }}>{stat.label}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* 초대한 친구 목록 */}
+                    <div className="mb-4">
+                      <div className="text-xs font-bold mb-2" style={{ color: C.subtext }}>초대한 친구 ({referralStats?.directFriends?.length ?? 0}명)</div>
+                      {!referralStats?.directFriends?.length ? (
+                        <div className="rounded-xl p-4 text-center" style={{ background: C.panel2 }}>
+                          <Users className="w-8 h-8 mx-auto mb-2" style={{ color: C.muted }} />
+                          <div className="text-xs" style={{ color: C.subtext }}>아직 초대한 친구가 없습니다</div>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {referralStats.directFriends.map((f) => (
+                            <div key={f.uid} className="flex items-center justify-between rounded-xl px-3 py-2.5" style={{ background: C.panel2, border: `1px solid ${C.border}` }}>
+                              <div className="flex items-center gap-2">
+                                <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: f.isActive ? `${C.green}22` : `${C.muted}22`, color: f.isActive ? C.green : C.muted }}>
+                                  {(f.nickname || f.walletAddress).slice(0,1).toUpperCase()}
+                                </div>
+                                <div>
+                                  <div className="text-xs font-medium" style={{ color: C.text }}>
+                                    {f.nickname || `${f.walletAddress.slice(0,6)}...${f.walletAddress.slice(-4)}`}
+                                  </div>
+                                  <div className="text-xs" style={{ color: C.subtext }}>
+                                    Lv.{f.level} · {f.createdAt ? new Date(f.createdAt).toLocaleDateString() : ""}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <div className="text-xs font-bold" style={{ color: C.gold }}>${parseFloat(f.totalEarned).toFixed(2)}</div>
+                                <div className="text-xs" style={{ color: f.isActive ? C.green : C.muted }}>{f.isActive ? "활성" : "비활성"}</div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 추천 보너스 내역 */}
+                    {referralStats?.bonusHistory && referralStats.bonusHistory.length > 0 && (
+                      <div>
+                        <div className="text-xs font-bold mb-2" style={{ color: C.subtext }}>최근 추천 보너스 내역</div>
+                        <div className="space-y-1.5">
+                          {referralStats.bonusHistory.map((b, i) => (
+                            <div key={i} className="flex items-center justify-between rounded-lg px-3 py-2" style={{ background: C.panel2 }}>
+                              <div className="text-xs" style={{ color: C.subtext }}>{b.date}</div>
+                              <div className="flex items-center gap-2">
+                                {b.fromNickname && <span className="text-xs" style={{ color: C.text }}>{b.fromNickname}</span>}
+                                <span className="text-xs font-bold" style={{ color: C.gold }}>+${parseFloat(b.amount).toFixed(4)}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}

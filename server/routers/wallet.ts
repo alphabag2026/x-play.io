@@ -4,7 +4,7 @@ import { getDb } from "../db";
 import {
   botUsers, botProducts, exchangeOrders, rewardDistributions, redemptionReviews, systemSettings, notifications, levelLimits, notificationPreferences,
 } from "../../drizzle/schema";
-import { eq, desc, and, sum, count, gte } from "drizzle-orm";
+import { eq, desc, and, sum, count, gte, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { TRPCError } from "@trpc/server";
 
@@ -1333,6 +1333,85 @@ export const walletRouter = router({
         success: true,
         referrerNickname: referrer.nickname || `${referrer.walletAddress.slice(0,6)}...${referrer.walletAddress.slice(-4)}`,
         message: "추천인 연결이 완료되었습니다!",
+      };
+    }),
+
+  // 초대 친구 목록 + 추천 보너스 누적 통계
+  getMyReferralStats: walletProcedure
+    .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) {
+        const now = Date.now();
+        return {
+          directFriends: [
+            { uid: "D001", nickname: "Alice", walletAddress: "0xabc1", level: 2, createdAt: new Date(now - 86400000 * 5), totalEarned: "12.50", isActive: true },
+            { uid: "D002", nickname: null, walletAddress: "0xdef2", level: 1, createdAt: new Date(now - 86400000 * 10), totalEarned: "8.20", isActive: true },
+            { uid: "D003", nickname: "Bob", walletAddress: "0xghi3", level: 0, createdAt: new Date(now - 86400000 * 2), totalEarned: "0.00", isActive: false },
+          ],
+          totalReferralBonus: "45.80",
+          monthlyReferralBonus: "18.30",
+          bonusHistory: [
+            { date: "2026-05-20", amount: "2.50", fromNickname: "Alice" },
+            { date: "2026-05-19", amount: "1.80", fromNickname: "D002" },
+            { date: "2026-05-18", amount: "2.50", fromNickname: "Alice" },
+            { date: "2026-05-17", amount: "1.80", fromNickname: "D002" },
+            { date: "2026-05-16", amount: "2.50", fromNickname: "Alice" },
+          ],
+        };
+      }
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      // 직접 추천 친구 목록
+      const friends = await db.select({
+        uid: botUsers.uid,
+        nickname: botUsers.nickname,
+        walletAddress: botUsers.walletAddress,
+        level: botUsers.level,
+        createdAt: botUsers.createdAt,
+        isActive: botUsers.isActive,
+      }).from(botUsers).where(eq(botUsers.referrerUid, ctx.walletUser.uid));
+      // 각 친구의 총 수익 합산
+      const friendsWithEarnings = await Promise.all(
+        friends.map(async (f) => {
+          const [{ total }] = await db.select({ total: sql<string>`COALESCE(SUM(${rewardDistributions.amount}), 0)` })
+            .from(rewardDistributions)
+            .where(and(eq(rewardDistributions.userUid, f.uid), eq(rewardDistributions.status, "distributed")));
+          return { ...f, totalEarned: total ?? "0" };
+        })
+      );
+      // 내가 받은 추천 보너스 총합
+      const [{ totalBonus }] = await db.select({ totalBonus: sql<string>`COALESCE(SUM(${rewardDistributions.amount}), 0)` })
+        .from(rewardDistributions)
+        .where(and(eq(rewardDistributions.userUid, ctx.walletUser.uid), eq(rewardDistributions.type, "referral")));
+      // 이번 달 추천 보너스
+      const startOfMonth = new Date(); startOfMonth.setDate(1); startOfMonth.setHours(0,0,0,0);
+      const [{ monthBonus }] = await db.select({ monthBonus: sql<string>`COALESCE(SUM(${rewardDistributions.amount}), 0)` })
+        .from(rewardDistributions)
+        .where(and(
+          eq(rewardDistributions.userUid, ctx.walletUser.uid),
+          eq(rewardDistributions.type, "referral"),
+          gte(rewardDistributions.createdAt, startOfMonth)
+        ));
+      // 최근 추천 보너스 내역 (최대 20건)
+      const bonusHistory = await db.select({
+        id: rewardDistributions.id,
+        amount: rewardDistributions.amount,
+        createdAt: rewardDistributions.createdAt,
+        fromUid: rewardDistributions.orderId, // orderId를 fromUid 힌트로 사용
+      }).from(rewardDistributions)
+        .where(and(eq(rewardDistributions.userUid, ctx.walletUser.uid), eq(rewardDistributions.type, "referral")))
+        .orderBy(desc(rewardDistributions.createdAt))
+        .limit(20);
+      // 날짜별 집계
+      const bonusHistoryFormatted = bonusHistory.map(b => ({
+        date: b.createdAt ? new Date(b.createdAt).toISOString().slice(0,10) : "",
+        amount: b.amount,
+        fromNickname: "",
+      }));
+      return {
+        directFriends: friendsWithEarnings,
+        totalReferralBonus: totalBonus ?? "0",
+        monthlyReferralBonus: monthBonus ?? "0",
+        bonusHistory: bonusHistoryFormatted,
       };
     }),
 

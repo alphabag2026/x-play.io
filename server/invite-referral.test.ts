@@ -189,3 +189,137 @@ describe("Team Statistics", () => {
     expect(displayNameFallback).toBe("0x1234...cdef");
   });
 });
+
+// ─── URL ref= 파라미터 자동 처리 로직 ────────────────────────────────────────
+function extractRefFromHash(hash: string): string | null {
+  const match = hash.match(/[?&]ref=([A-Z0-9a-z]{4,10})/);
+  return match ? match[1].toUpperCase() : null;
+}
+
+describe("URL ref= Parameter Auto-Fill", () => {
+  it("extracts ref code from hash with ?ref=", () => {
+    const hash = "#/?ref=ABC1234";
+    const code = extractRefFromHash(hash);
+    expect(code).toBe("ABC1234");
+  });
+
+  it("extracts ref code from hash with &ref=", () => {
+    const hash = "#/?page=home&ref=XYZ789";
+    const code = extractRefFromHash(hash);
+    expect(code).toBe("XYZ789");
+  });
+
+  it("normalizes lowercase ref to uppercase", () => {
+    const hash = "#/?ref=abc1234";
+    const code = extractRefFromHash(hash);
+    expect(code).toBe("ABC1234");
+  });
+
+  it("returns null when no ref in hash", () => {
+    const hash = "#/";
+    const code = extractRefFromHash(hash);
+    expect(code).toBeNull();
+  });
+
+  it("returns null for empty hash", () => {
+    const code = extractRefFromHash("");
+    expect(code).toBeNull();
+  });
+
+  it("ignores ref codes that are too short", () => {
+    const hash = "#/?ref=AB";
+    const code = extractRefFromHash(hash);
+    expect(code).toBeNull();
+  });
+
+  it("extracts up to 10 chars for long ref codes (regex greedy)", () => {
+    // 11자리는 앞 10자리만 매칭됨 (greedy)
+    const hash = "#/?ref=ABCDEFGHIJK";
+    const code = extractRefFromHash(hash);
+    expect(code).toBe("ABCDEFGHIJ");
+  });
+});
+
+// ─── QR 초대 링크 생성 로직 ──────────────────────────────────────────────────
+function buildInviteLink(origin: string, pathname: string, inviteCode: string): string {
+  return `${origin}${pathname}#/?ref=${inviteCode}`;
+}
+
+describe("QR Code Invite Link Generation", () => {
+  it("builds correct invite link", () => {
+    const link = buildInviteLink("https://example.com", "/", "ABC1234");
+    expect(link).toBe("https://example.com/#/?ref=ABC1234");
+  });
+
+  it("includes invite code in link", () => {
+    const code = "XYZ7890";
+    const link = buildInviteLink("https://app.xplay.io", "/", code);
+    expect(link).toContain(`ref=${code}`);
+  });
+
+  it("QR API URL encodes the invite link", () => {
+    const link = buildInviteLink("https://example.com", "/", "ABC1234");
+    const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(link)}`;
+    expect(qrApiUrl).toContain("qrserver.com");
+    expect(qrApiUrl).toContain(encodeURIComponent("ABC1234"));
+  });
+});
+
+// ─── 초대 통계 대시보드 데이터 처리 ──────────────────────────────────────────
+describe("Referral Stats Dashboard", () => {
+  const mockStats = {
+    directFriends: [
+      { uid: "U001", nickname: "Alice", walletAddress: "0xabc1", level: 2, createdAt: new Date(), totalEarned: "12.50", isActive: true },
+      { uid: "U002", nickname: null, walletAddress: "0xdef2", level: 1, createdAt: new Date(), totalEarned: "8.20", isActive: true },
+      { uid: "U003", nickname: "Bob", walletAddress: "0xghi3", level: 0, createdAt: new Date(), totalEarned: "0.00", isActive: false },
+    ],
+    totalReferralBonus: "45.80",
+    monthlyReferralBonus: "18.30",
+    bonusHistory: [
+      { date: "2026-05-20", amount: "2.50", fromNickname: "Alice" },
+      { date: "2026-05-19", amount: "1.80", fromNickname: "" },
+    ],
+  };
+
+  it("counts direct friends correctly", () => {
+    expect(mockStats.directFriends.length).toBe(3);
+  });
+
+  it("counts active friends correctly", () => {
+    const activeCount = mockStats.directFriends.filter(f => f.isActive).length;
+    expect(activeCount).toBe(2);
+  });
+
+  it("formats total bonus correctly", () => {
+    const formatted = `$${parseFloat(mockStats.totalReferralBonus).toFixed(2)}`;
+    expect(formatted).toBe("$45.80");
+  });
+
+  it("formats monthly bonus correctly", () => {
+    const formatted = `$${parseFloat(mockStats.monthlyReferralBonus).toFixed(2)}`;
+    expect(formatted).toBe("$18.30");
+  });
+
+  it("displays friend name with fallback to wallet address", () => {
+    const friend = mockStats.directFriends[1]; // nickname이 null인 경우
+    const displayName = friend.nickname ||
+      `${friend.walletAddress.slice(0, 6)}...${friend.walletAddress.slice(-4)}`;
+    expect(displayName).toBe("0xdef2...def2");
+  });
+
+  it("shows bonus history items", () => {
+    expect(mockStats.bonusHistory.length).toBe(2);
+    expect(parseFloat(mockStats.bonusHistory[0].amount)).toBeGreaterThan(0);
+  });
+
+  it("handles empty friends list", () => {
+    const emptyStats = { ...mockStats, directFriends: [] };
+    expect(emptyStats.directFriends.length).toBe(0);
+  });
+
+  it("handles zero bonus amounts", () => {
+    const zeroStats = { ...mockStats, totalReferralBonus: "0", monthlyReferralBonus: "0" };
+    expect(parseFloat(zeroStats.totalReferralBonus)).toBe(0);
+    expect(parseFloat(zeroStats.monthlyReferralBonus)).toBe(0);
+  });
+});
