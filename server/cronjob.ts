@@ -1,6 +1,8 @@
 /**
  * Daily ROI Distribution Cron Job
  * 매일 자정(UTC) 활성 주문에 대해 일일 수익을 자동 계산·배분
+ * - USDT 봇: pendingAmount >= threshold 시 receiveAddress로 자동 USDT 전송
+ * - XUSD 봇: dailyEarning을 xusdPoints로 자동 충전
  */
 import { getDb } from "./db";
 import { exchangeOrders, rewardDistributions, botUsers, botProducts, miningMachines, xpMiningRewards } from "../drizzle/schema";
@@ -8,6 +10,7 @@ import { eq, and, sql, isNotNull, count, sum } from "drizzle-orm";
 import { notifyRewardDistributed, notifySubscriptionExpiring, sendMessage } from "./telegram";
 import { broadcastRewardDistributed, broadcastCronJobComplete, broadcastSubscriptionExpiring } from "./realtime";
 import { notifications, levelLimits } from "../drizzle/schema";
+import { transferUSDT, isAutoTransferConfigured } from "./usdtTransfer";
 
 // 추천인 보너스 비율 폴백 (레벨별) - DB에 데이터 없을 때 사용
 const REFERRAL_BONUS_RATES_FALLBACK: Record<number, number> = {
@@ -36,6 +39,8 @@ interface CronJobResult {
   processedOrders: number;
   totalDistributed: string;
   referralBonuses: number;
+  usdtAutoSent: number;
+  xusdPointsAdded: number;
   errors: string[];
   executedAt: Date;
 }
@@ -58,6 +63,8 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
       processedOrders: 0,
       totalDistributed: "0",
       referralBonuses: 0,
+      usdtAutoSent: 0,
+      xusdPointsAdded: 0,
       errors: ["Cron job is already running"],
       executedAt: new Date(),
     };
@@ -68,6 +75,8 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
   let processedOrders = 0;
   let totalDistributed = 0;
   let referralBonuses = 0;
+  let usdtAutoSent = 0;
+  let xusdPointsAdded = 0;
 
   try {
     const db = await getDb();
@@ -75,6 +84,9 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
 
     // 0. DB에서 레벨별 추천 보너스 비율 로드
     const referralBonusRates = await loadReferralBonusRates();
+
+    // 자동 USDT 전송 설정 여부 확인
+    const autoTransferEnabled = isAutoTransferConfigured();
 
     // 1. 활성 주문 조회 (status = 'active', isPausedReward = false)
     const activeOrders = await db
@@ -84,6 +96,7 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
         amount: exchangeOrders.amount,
         dailyRoi: exchangeOrders.dailyRoi,
         botProductId: exchangeOrders.botProductId,
+        currency: exchangeOrders.currency,
         totalEarned: exchangeOrders.totalEarned,
       })
       .from(exchangeOrders)
@@ -102,6 +115,9 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
             level: botUsers.level,
             pendingAmount: botUsers.pendingAmount,
             threshold: botUsers.threshold,
+            receiveAddress: botUsers.receiveAddress,
+            xusdPoints: botUsers.xusdPoints,
+            telegramChatId: botUsers.telegramChatId,
           })
           .from(botUsers)
           .where(eq(botUsers.uid, order.userUid));
@@ -128,33 +144,174 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
         const orderAmount = parseFloat(order.amount);
         const dailyEarning = orderAmount * (dailyRoiRate / 100);
 
-        // 3. 수익 기록 생성 (pending 상태)
-        const newPending = parseFloat(user.pendingAmount || "0") + dailyEarning;
-        const userThreshold = parseFloat(user.threshold || "5");
+        // ─── 통화 분기: XUSD vs USDT ─────────────────────────────────────────
+        const orderCurrency = (order.currency || "USDT").toUpperCase();
+        const isXusd = orderCurrency === "XUSD";
 
-        // pending 금액이 임계값 이상이면 distributed로, 아니면 pending으로
-        const rewardStatus = newPending >= userThreshold ? "distributed" : "pending";
+        if (isXusd) {
+          // ── XUSD 경로: 포인트(xusdPoints)로 자동 충전 ──────────────────────
+          const currentPoints = parseFloat(user.xusdPoints || "0");
+          const newPoints = currentPoints + dailyEarning;
 
-        await db.insert(rewardDistributions).values({
-          userUid: order.userUid,
-          orderId: order.orderId,
-          amount: dailyEarning.toFixed(8),
-          type: "daily",
-          status: rewardStatus,
-          distributedAt: rewardStatus === "distributed" ? new Date() : null,
-        });
+          // rewardDistributions 기록 (XUSD)
+          await db.insert(rewardDistributions).values({
+            userUid: order.userUid,
+            orderId: order.orderId,
+            amount: dailyEarning.toFixed(8),
+            type: "daily",
+            rewardCurrency: "XUSD",
+            status: "distributed",
+            autoTransferStatus: "points_added",
+            distributedAt: new Date(),
+          });
 
-        // 4. 사용자 pendingAmount 업데이트
-        if (rewardStatus === "distributed") {
-          // 임계값 초과 → pending 리셋
+          // xusdPoints 업데이트
           await db.update(botUsers)
-            .set({ pendingAmount: "0" })
+            .set({ xusdPoints: newPoints.toFixed(8) })
             .where(eq(botUsers.uid, order.userUid));
+
+          // 인앱 알림
+          await db.insert(notifications).values({
+            userUid: order.userUid,
+            type: "reward",
+            title: "✅ XUSD 포인트 충전",
+            message: `${dailyEarning.toFixed(4)} XUSD가 포인트 지갑에 자동 충전되었습니다. (누적: ${newPoints.toFixed(4)} XUSD)`,
+            metadata: { amount: dailyEarning.toFixed(8), currency: "XUSD", orderId: order.orderId },
+          });
+
+          xusdPointsAdded++;
+          totalDistributed += dailyEarning;
+          processedOrders++;
+
+          // 실시간 알림
+          broadcastRewardDistributed(order.userUid, {
+            amount: dailyEarning.toFixed(8),
+            type: "daily",
+            orderId: order.orderId,
+            currency: "XUSD",
+          });
+
+          // 텔레그램 알림
+          if (user.telegramChatId) {
+            notifyRewardDistributed(user.telegramChatId, {
+              amount: dailyEarning.toFixed(8),
+              currency: "XUSD",
+              type: "daily",
+            }).catch(() => {});
+          }
+
         } else {
-          // pending 누적
-          await db.update(botUsers)
-            .set({ pendingAmount: newPending.toFixed(8) })
-            .where(eq(botUsers.uid, order.userUid));
+          // ── USDT 경로: pendingAmount 누적 후 임계값 초과 시 자동 전송 ────────
+          const newPending = parseFloat(user.pendingAmount || "0") + dailyEarning;
+          const userThreshold = parseFloat(user.threshold || "5");
+          const shouldAutoTransfer = newPending >= userThreshold;
+
+          let autoTransferStatus: "none" | "sent" | "failed" | "points_added" = "none";
+          let autoTxHash: string | undefined;
+          let transferError: string | undefined;
+
+          // 임계값 초과 + receiveAddress 있음 + 자동 전송 설정됨 → USDT 자동 전송
+          if (shouldAutoTransfer && user.receiveAddress && autoTransferEnabled) {
+            console.log(`[CronJob] Auto-transferring ${newPending.toFixed(4)} USDT to ${user.receiveAddress} for user ${order.userUid}`);
+            const transferResult = await transferUSDT(user.receiveAddress, newPending.toFixed(6));
+
+            if (transferResult.success && transferResult.txHash) {
+              autoTransferStatus = "sent";
+              autoTxHash = transferResult.txHash;
+
+              // pendingAmount 리셋
+              await db.update(botUsers)
+                .set({ pendingAmount: "0" })
+                .where(eq(botUsers.uid, order.userUid));
+
+              // 성공 인앱 알림
+              await db.insert(notifications).values({
+                userUid: order.userUid,
+                type: "reward",
+                title: "💸 USDT 자동 출금 완료",
+                message: `${newPending.toFixed(4)} USDT가 ${user.receiveAddress.slice(0, 8)}...${user.receiveAddress.slice(-6)}으로 자동 출금되었습니다.`,
+                metadata: { amount: newPending.toFixed(8), txHash: autoTxHash, address: user.receiveAddress },
+              });
+
+              // 텔레그램 알림
+              if (user.telegramChatId) {
+                sendMessage({
+                  chatId: user.telegramChatId,
+                  text: `💸 <b>USDT 자동 출금 완료</b>\n\n금액: ${newPending.toFixed(4)} USDT\n주소: ${user.receiveAddress.slice(0, 10)}...\nTx: <a href="https://polygonscan.com/tx/${autoTxHash}">${autoTxHash.slice(0, 16)}...</a>`,
+                  parseMode: "HTML",
+                }).catch(() => {});
+              }
+
+              usdtAutoSent++;
+            } else {
+              // 전송 실패 → pendingAmount 유지, 실패 기록
+              autoTransferStatus = "failed";
+              transferError = transferResult.error;
+
+              // 실패 시 pendingAmount는 그대로 유지 (다음 날 재시도)
+              await db.update(botUsers)
+                .set({ pendingAmount: newPending.toFixed(8) })
+                .where(eq(botUsers.uid, order.userUid));
+
+              // 실패 인앱 알림
+              await db.insert(notifications).values({
+                userUid: order.userUid,
+                type: "system",
+                title: "⚠️ USDT 자동 출금 실패",
+                message: `${newPending.toFixed(4)} USDT 자동 출금에 실패했습니다. 수동 출금을 요청해 주세요.`,
+                metadata: { amount: newPending.toFixed(8), error: transferError },
+              });
+
+              errors.push(`Auto-transfer failed for ${order.userUid}: ${transferError}`);
+            }
+          } else if (shouldAutoTransfer) {
+            // 임계값 초과이지만 자동 전송 미설정 → distributed 상태로 기록
+            autoTransferStatus = "none";
+            await db.update(botUsers)
+              .set({ pendingAmount: "0" })
+              .where(eq(botUsers.uid, order.userUid));
+          } else {
+            // 임계값 미달 → pending 누적
+            await db.update(botUsers)
+              .set({ pendingAmount: newPending.toFixed(8) })
+              .where(eq(botUsers.uid, order.userUid));
+          }
+
+          const rewardStatus = shouldAutoTransfer ? "distributed" : "pending";
+
+          // rewardDistributions 기록 (USDT)
+          await db.insert(rewardDistributions).values({
+            userUid: order.userUid,
+            orderId: order.orderId,
+            amount: dailyEarning.toFixed(8),
+            type: "daily",
+            rewardCurrency: "USDT",
+            status: rewardStatus,
+            autoTransferStatus,
+            autoTxHash: autoTxHash || null,
+            transferError: transferError || null,
+            distributedAt: rewardStatus === "distributed" ? new Date() : null,
+          });
+
+          totalDistributed += dailyEarning;
+          processedOrders++;
+
+          // 실시간 알림
+          broadcastRewardDistributed(order.userUid, {
+            amount: dailyEarning.toFixed(8),
+            type: "daily",
+            orderId: order.orderId,
+            currency: "USDT",
+          });
+
+          // 텔레그램 알림 (자동 전송 미설정 시만 - 전송 성공/실패는 위에서 이미 발송)
+          if (!shouldAutoTransfer && user.telegramChatId) {
+            notifyRewardDistributed(user.telegramChatId, {
+              amount: dailyEarning.toFixed(8),
+              currency: "USDT",
+              type: "daily",
+            }).catch(() => {});
+          }
         }
 
         // 5. 주문 totalEarned 업데이트
@@ -163,33 +320,7 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
           .set({ totalEarned: newTotalEarned.toFixed(8) })
           .where(eq(exchangeOrders.orderId, order.orderId));
 
-        totalDistributed += dailyEarning;
-        processedOrders++;
-
-        // 실시간 인앱 알림 발송
-        broadcastRewardDistributed(order.userUid, {
-          amount: dailyEarning.toFixed(8),
-          type: "daily",
-          orderId: order.orderId,
-        });
-
-        // 텔레그램 알림 발송 (telegramChatId가 있는 경우)
-        const [userForTg] = await db
-          .select({ telegramChatId: botUsers.telegramChatId })
-          .from(botUsers)
-          .where(eq(botUsers.uid, order.userUid));
-        if (userForTg?.telegramChatId) {
-          notifyRewardDistributed(
-            userForTg.telegramChatId,
-            {
-              amount: dailyEarning.toFixed(8),
-              currency: "USDT",
-              type: "daily",
-            }
-          ).catch(() => {}); // fire and forget
-        }
-
-        // 6. 추천인 보너스 계산
+        // 6. 추천인 보너스 계산 (통화 무관하게 적용)
         if (user.referrerUid) {
           try {
             const [referrer] = await db
@@ -211,7 +342,9 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
                   orderId: order.orderId,
                   amount: referralBonus.toFixed(8),
                   type: "referral",
+                  rewardCurrency: isXusd ? "XUSD" : "USDT",
                   status: "distributed",
+                  autoTransferStatus: "none",
                   distributedAt: new Date(),
                 });
 
@@ -233,18 +366,22 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
       processedOrders,
       totalDistributed: totalDistributed.toFixed(8),
       referralBonuses,
+      usdtAutoSent,
+      xusdPointsAdded,
       errors,
       executedAt: new Date(),
     };
 
     lastCronResult = result;
-    console.log(`[CronJob] Daily ROI distribution completed: ${processedOrders} orders, $${totalDistributed.toFixed(4)} distributed, ${referralBonuses} referral bonuses`);
+    console.log(`[CronJob] Daily ROI distribution completed: ${processedOrders} orders, $${totalDistributed.toFixed(4)} distributed, ${referralBonuses} referral bonuses, ${usdtAutoSent} USDT auto-sent, ${xusdPointsAdded} XUSD points added`);
 
     // 관리자에게 크론잡 완료 알림
     broadcastCronJobComplete({
       processedOrders,
       totalDistributed: totalDistributed.toFixed(8),
       referralBonuses,
+      usdtAutoSent,
+      xusdPointsAdded,
     });
 
     return result;
@@ -254,6 +391,8 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
       processedOrders,
       totalDistributed: totalDistributed.toFixed(8),
       referralBonuses,
+      usdtAutoSent,
+      xusdPointsAdded,
       errors: [err.message, ...errors],
       executedAt: new Date(),
     };
@@ -456,7 +595,7 @@ export async function checkAutoRenewal(): Promise<void> {
           userUid: order.userUid,
           type: "system",
           title: "❌ 자동 갱신 실패",
-          message: `${product.name} 구독의 잔여 수익(₮${pendingAmount.toFixed(2)})\uc774 최소 구독 금액(₮${minAmount.toFixed(2)})보다 적어 자동 갱신이 실패했습니다.`,
+          message: `${product.name} 구독의 잔여 수익(₮${pendingAmount.toFixed(2)})이 최소 구독 금액(₮${minAmount.toFixed(2)})보다 적어 자동 갱신이 실패했습니다.`,
           metadata: { orderId: order.orderId, productName: product.name, pendingAmount, minAmount },
         });
 

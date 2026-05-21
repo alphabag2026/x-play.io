@@ -124,6 +124,7 @@ export function broadcastRewardDistributed(userUid: string, reward: {
   amount: string;
   type: string;
   orderId: string;
+  currency?: string;
 }): void {
   if (!io) return;
   io.to(`user:${userUid}`).emit("reward:distributed", {
@@ -150,6 +151,8 @@ export function broadcastCronJobComplete(result: {
   processedOrders: number;
   totalDistributed: string;
   referralBonuses: number;
+  usdtAutoSent?: number;
+  xusdPointsAdded?: number;
 }): void {
   if (!io) return;
   io.to("admin").emit("cronjob:complete", {

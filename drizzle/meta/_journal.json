@@ -99,6 +99,13 @@
       "when": 1779073283195,
       "tag": "0013_heavy_speed",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "5",
+      "when": 1779336906185,
+      "tag": "0014_goofy_gertrude_yorkes",
+      "breakpoints": true
     }
   ]
 }

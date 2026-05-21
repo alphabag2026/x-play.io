@@ -494,3 +494,12 @@
 - [x] CompactTradeMonitor 토큰/체인별 필터 기능 추가 (8개 토큰 + 5개 체인 필터, 체인 색상 배지)
 - [x] 봇 오버레이 헤더에 봇 전용 통계 표시 (총 거래 수 / 누적 수익률 / 운영 기간)
 - [x] TradeDetailPanel Tx Hash → 체인 탐색기 링크 연결 (Polygonscan/BSCScan/Etherscan/Arbiscan/Optimistic.etherscan)
+
+## USDT 자동 출금 + XUSD 포인트 자동 충전 (2026-05-21)
+- [x] DB 스키마: botUsers에 xusdPoints 필드 추가 (XUSD 포인트 잔액)
+- [x] DB 스키마: rewardDistributions에 autoTransferStatus/autoTxHash/transferError 필드 추가 및 마이그레이션 실행
+- [x] 크론잡 ROI 배분: 봇 상품 currency 기준으로 USDT vs XUSD 분기 처리
+- [x] 크론잡 USDT 경로: receiveAddress 있을 시 transferUSDT 자동 전송 → autoTxHash 기록 / 실패 시 transferError 기록
+- [x] 크론잡 XUSD 경로: dailyEarning → xusdPoints 누적 충전 (bot_users.xusdPoints += 금액)
+- [x] 백오피스 수익 내역(AdminEarnings): 자동 전송 컨럼 추가 (자동 전송/전송 실패/포인트 충전 배지 + Polygonscan 링크)
+- [x] TypeScript 오류 0, 테스트 282개 전부 통과

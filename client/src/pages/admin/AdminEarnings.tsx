@@ -196,6 +196,7 @@ export default function AdminEarnings() {
                 <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">금액</th>
                 <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">수령 주소</th>
                 <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">상태</th>
+                <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">자동 전송</th>
                 <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">메모</th>
                 <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">등록일</th>
                 <th className="px-4 py-3 text-left text-[oklch(0.5_0.02_260)] font-medium">작업</th>
@@ -203,9 +204,9 @@ export default function AdminEarnings() {
             </thead>
             <tbody>
               {isLoading ? (
-                <tr><td colSpan={9} className="px-4 py-8 text-center text-[oklch(0.5_0.02_260)]">로딩 중...</td></tr>
+                <tr><td colSpan={10} className="px-4 py-8 text-center text-[oklch(0.5_0.02_260)]">로딩 중...</td></tr>
               ) : (data?.rows ?? []).length === 0 ? (
-                <tr><td colSpan={9} className="px-4 py-8 text-center text-[oklch(0.5_0.02_260)]">데이터 없음</td></tr>
+                <tr><td colSpan={10} className="px-4 py-8 text-center text-[oklch(0.5_0.02_260)]">데이터 없음</td></tr>
               ) : (
                 (data?.rows ?? []).map((r: any) => (
                   <tr key={r.id} className="border-b border-[oklch(0.18_0.03_260)] hover:bg-[oklch(0.14_0.025_260/0.5)] transition-colors">
@@ -245,6 +246,25 @@ export default function AdminEarnings() {
                       <Badge className={`text-xs ${statusColors[r.status] ?? ""}`}>
                         {r.status === "pending" ? "미승인" : "지급완료"}
                       </Badge>
+                    </td>
+                    <td className="px-4 py-3">
+                      {r.autoTransferStatus === 'sent' ? (
+                        <div className="flex items-center gap-1">
+                          <Badge className="text-xs bg-green-500/20 text-green-300 border-green-500/30">자동 전송</Badge>
+                          {r.autoTxHash && (
+                            <a href={`https://polygonscan.com/tx/${r.autoTxHash}`} target="_blank" rel="noopener noreferrer"
+                              className="p-0.5 rounded hover:bg-[oklch(0.2_0.03_260)] transition-colors" title={r.autoTxHash}>
+                              <ExternalLink className="w-3 h-3 text-blue-400" />
+                            </a>
+                          )}
+                        </div>
+                      ) : r.autoTransferStatus === 'failed' ? (
+                        <Badge className="text-xs bg-red-500/20 text-red-300 border-red-500/30" title={r.transferError ?? ''}>전송 실패</Badge>
+                      ) : r.autoTransferStatus === 'points_added' ? (
+                        <Badge className="text-xs bg-purple-500/20 text-purple-300 border-purple-500/30">포인트 충전</Badge>
+                      ) : (
+                        <span className="text-[oklch(0.4_0.02_260)] text-xs">-</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-[oklch(0.6_0.02_260)] text-xs max-w-[120px] truncate">{r.note ?? "-"}</td>
                     <td className="px-4 py-3 text-[oklch(0.6_0.02_260)] text-xs">
