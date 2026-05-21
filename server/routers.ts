@@ -16,7 +16,7 @@ import { hashPassword, verifyPassword, generateTotpSecret, generateQRCode, verif
 import { broadcastNewOrder, broadcastNewUser, broadcastRedemptionRequest, broadcastOrderUpdate } from "./realtime";
 import { walletRouter } from "./routers/wallet";
 import { miningRouter, otcRouter, earningsRouter, receiveAddressRouter } from "./routers/mining";
-import { notifyAdminNewUser, notifyAdminRedemptionRequest, notifyAdminLargeOrder, notifyRedemptionStatus, isTelegramConfigured, sendMessage, notifyPaymentApproved, notifyPaymentRejected, notifyAdminNewPayment } from "./telegram";
+import { notifyAdminNewUser, notifyAdminRedemptionRequest, notifyAdminLargeOrder, notifyRedemptionStatus, isTelegramConfigured, sendMessage, notifyPaymentApproved, notifyPaymentRejected, notifyAdminNewPayment, notifyReferralFriendSubscribed } from "./telegram";
 import { transferUSDT, isAutoTransferConfigured, getPayoutWalletBalance, setPrivateKeyFromDb } from "./usdtTransfer";
 import { encryptData, decryptData, maskPrivateKey, isEncrypted } from "./encryption";
 
@@ -599,6 +599,32 @@ const adminRouter = router({
             });
           }
         } catch (e) { console.error("[Telegram] notify error:", e); }
+      }
+
+      // 추천인에게 친구 구독 알림 발송 (비동기, 실패해도 무시)
+      if (isTelegramConfigured()) {
+        try {
+          const subscriber = await db.select({ referrerUid: botUsers.referrerUid, nickname: botUsers.nickname, walletAddress: botUsers.walletAddress })
+            .from(botUsers).where(eq(botUsers.uid, o.userUid)).limit(1);
+          if (subscriber.length > 0 && subscriber[0].referrerUid) {
+            const [referrer] = await db.select({ telegramChatId: botUsers.telegramChatId })
+              .from(botUsers).where(eq(botUsers.uid, subscriber[0].referrerUid)).limit(1);
+            if (referrer?.telegramChatId) {
+              const productName = product.length > 0 ? (product[0].nameKo || product[0].name) : "Bot";
+              const dailyRoi = product.length > 0 ? parseFloat(product[0].dailyRoi) : 1.0;
+              const bonusRate = 10; // 기본 추천 보너스율 10%
+              const estimatedBonus = ((parseFloat(String(o.amount)) * dailyRoi / 100) * bonusRate / 100).toFixed(4);
+              notifyReferralFriendSubscribed(referrer.telegramChatId, {
+                friendNickname: subscriber[0].nickname ?? undefined,
+                friendWalletAddress: subscriber[0].walletAddress,
+                productName,
+                amount: String(o.amount),
+                bonusRate,
+                estimatedBonus,
+              }).catch(() => {});
+            }
+          }
+        } catch (_) { /* 알림 실패 무시 */ }
       }
 
       return { success: true, message: "Payment approved, bot activated" };

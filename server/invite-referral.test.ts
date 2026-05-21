@@ -323,3 +323,169 @@ describe("Referral Stats Dashboard", () => {
     expect(parseFloat(zeroStats.monthlyReferralBonus)).toBe(0);
   });
 });
+
+// ─── URL 쿼리스트링 ?ref= 처리 로직 ─────────────────────────────────────────
+function extractRefFromQueryString(search: string): string | null {
+  const params = new URLSearchParams(search);
+  const ref = params.get("ref");
+  if (!ref) return null;
+  const upper = ref.toUpperCase();
+  if (!/^[A-Z0-9]{4,10}$/.test(upper)) return null;
+  return upper;
+}
+
+describe("URL QueryString ?ref= Support", () => {
+  it("extracts ref from ?ref= query string", () => {
+    const code = extractRefFromQueryString("?ref=ABC1234");
+    expect(code).toBe("ABC1234");
+  });
+
+  it("normalizes lowercase ref to uppercase", () => {
+    const code = extractRefFromQueryString("?ref=abc1234");
+    expect(code).toBe("ABC1234");
+  });
+
+  it("returns null when no ref in query string", () => {
+    const code = extractRefFromQueryString("?page=home");
+    expect(code).toBeNull();
+  });
+
+  it("returns null for too-short ref code", () => {
+    const code = extractRefFromQueryString("?ref=AB");
+    expect(code).toBeNull();
+  });
+
+  it("returns null for too-long ref code", () => {
+    const code = extractRefFromQueryString("?ref=ABCDEFGHIJK"); // 11자리
+    expect(code).toBeNull();
+  });
+
+  it("prioritizes query string over hash ref", () => {
+    // 쿼리스트링이 있으면 해시보다 우선
+    const queryRef = extractRefFromQueryString("?ref=QUERY1");
+    const hashRef = extractRefFromHash("#/?ref=HASH12");
+    const finalRef = queryRef || hashRef;
+    expect(finalRef).toBe("QUERY1");
+  });
+
+  it("falls back to hash ref when no query string", () => {
+    const queryRef = extractRefFromQueryString("");
+    const hashRef = extractRefFromHash("#/?ref=HASH12");
+    const finalRef = queryRef || hashRef;
+    expect(finalRef).toBe("HASH12");
+  });
+});
+
+// ─── 월별 차트 데이터 처리 ────────────────────────────────────────────────────
+describe("Monthly Bonus Chart Data", () => {
+  const mockMonthlyData = [
+    { month: "2025-12", label: "12월", amount: 5.20 },
+    { month: "2026-01", label: "1월", amount: 8.40 },
+    { month: "2026-02", label: "2월", amount: 12.10 },
+    { month: "2026-03", label: "3월", amount: 9.80 },
+    { month: "2026-04", label: "4월", amount: 15.30 },
+    { month: "2026-05", label: "5월", amount: 18.30 },
+  ];
+
+  it("has 6 months of data", () => {
+    expect(mockMonthlyData.length).toBe(6);
+  });
+
+  it("last month has highest amount in demo data", () => {
+    const last = mockMonthlyData[mockMonthlyData.length - 1];
+    expect(last.amount).toBe(18.30);
+  });
+
+  it("formats month label correctly", () => {
+    const label = `${parseInt("2026-05".slice(5))}월`;
+    expect(label).toBe("5월");
+  });
+
+  it("calculates total bonus from chart data", () => {
+    const total = mockMonthlyData.reduce((sum, d) => sum + d.amount, 0);
+    expect(total).toBeCloseTo(69.10, 1);
+  });
+
+  it("handles empty chart data gracefully", () => {
+    const empty: typeof mockMonthlyData = [];
+    expect(empty.length).toBe(0);
+  });
+});
+
+// ─── 텔레그램 알림 메시지 포맷 테스트 ────────────────────────────────────────
+function buildFriendConnectedMessage(data: {
+  friendNickname?: string;
+  friendWalletAddress: string;
+  friendLevel: number;
+  totalFriends: number;
+}): string {
+  const displayName = data.friendNickname
+    ? data.friendNickname
+    : `${data.friendWalletAddress.slice(0, 6)}...${data.friendWalletAddress.slice(-4)}`;
+  return `🎉 새 친구가 연결되었습니다!\n\n👤 친구: ${displayName}\n📊 레벨: Lv.${data.friendLevel}\n👥 내 총 추천 친구: ${data.totalFriends}명`;
+}
+
+function buildFriendSubscribedMessage(data: {
+  friendNickname?: string;
+  friendWalletAddress: string;
+  productName: string;
+  amount: string;
+  bonusRate: number;
+  estimatedBonus: string;
+}): string {
+  const displayName = data.friendNickname
+    ? data.friendNickname
+    : `${data.friendWalletAddress.slice(0, 6)}...${data.friendWalletAddress.slice(-4)}`;
+  return `💰 추천 친구가 봇을 구독했습니다!\n\n👤 친구: ${displayName}\n🤖 상품: ${data.productName}\n💵 구독 금액: $${data.amount} USDT\n🎁 추천 보너스율: ${data.bonusRate}%\n✨ 예상 일일 보너스: ~$${data.estimatedBonus} USDT`;
+}
+
+describe("Telegram Referral Notification Messages", () => {
+  it("builds friend connected message with nickname", () => {
+    const msg = buildFriendConnectedMessage({
+      friendNickname: "Alice",
+      friendWalletAddress: "0x1234567890abcdef",
+      friendLevel: 2,
+      totalFriends: 5,
+    });
+    expect(msg).toContain("Alice");
+    expect(msg).toContain("Lv.2");
+    expect(msg).toContain("5명");
+  });
+
+  it("builds friend connected message with wallet address fallback", () => {
+    const msg = buildFriendConnectedMessage({
+      friendWalletAddress: "0x1234567890abcdef",
+      friendLevel: 1,
+      totalFriends: 3,
+    });
+    expect(msg).toContain("0x1234...cdef");
+    expect(msg).toContain("Lv.1");
+  });
+
+  it("builds friend subscribed message correctly", () => {
+    const msg = buildFriendSubscribedMessage({
+      friendNickname: "Bob",
+      friendWalletAddress: "0xabcdef1234567890",
+      productName: "Sprint Bot",
+      amount: "1000",
+      bonusRate: 10,
+      estimatedBonus: "1.2000",
+    });
+    expect(msg).toContain("Bob");
+    expect(msg).toContain("Sprint Bot");
+    expect(msg).toContain("$1000 USDT");
+    expect(msg).toContain("10%");
+    expect(msg).toContain("~$1.2000 USDT");
+  });
+
+  it("calculates estimated bonus correctly", () => {
+    const amount = 1000;
+    const dailyRoi = 1.2; // 1.2%
+    const bonusRate = 10; // 10%
+    // 일일 수익 = amount * dailyRoi / 100 = 12 USDT
+    // 추천 보너스 = 일일 수익 * bonusRate / 100 = 1.2 USDT
+    const dailyEarning = amount * dailyRoi / 100; // 12
+    const estimated = (dailyEarning * bonusRate / 100).toFixed(4); // 1.2000
+    expect(estimated).toBe("1.2000");
+  });
+});

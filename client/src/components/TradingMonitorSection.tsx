@@ -10,7 +10,8 @@ import {
   Download, RefreshCw, Star, Info, Copy, Check
 } from "lucide-react";
 import {
-  LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Area, AreaChart, CartesianGrid
+  LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Area, AreaChart, CartesianGrid,
+  BarChart, Bar, Cell
 } from "recharts";
 
 // ─── XPlay 다크 테마 색상 팔레트 ─────────────────────────────────────────────
@@ -339,14 +340,25 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
 
   // URL ref= 파라미터 자동 처리
   useEffect(() => {
+    // 1) 쿼리스트링 ?ref= 우선 확인 (SNS 공유 시 해시 잘림 대응)
+    const searchParams = new URLSearchParams(window.location.search);
+    const queryRef = searchParams.get("ref")?.toUpperCase();
+    // 2) 해시 #/?ref= 확인
     const hash = window.location.hash; // e.g. "#/?ref=ABC1234"
-    const match = hash.match(/[?&]ref=([A-Z0-9a-z]{4,10})/);
-    if (match) {
-      const refCode = match[1].toUpperCase();
+    const hashMatch = hash.match(/[?&]ref=([A-Z0-9a-z]{4,10})/);
+    const hashRef = hashMatch ? hashMatch[1].toUpperCase() : null;
+    // 3) 쿼리스트링 우선, 없으면 해시
+    const refCode = queryRef || hashRef;
+    if (refCode && /^[A-Z0-9]{4,10}$/.test(refCode)) {
       // localStorage에 저장 (지갑 연결 전에도 유지)
       localStorage.setItem("pendingRefCode", refCode);
       setPendingRefCode(refCode);
       setInviteCode(refCode);
+      // 쿼리스트링에서 왔다면 해시로 정규화 (URL 정리)
+      if (queryRef && !hashRef) {
+        const newUrl = `${window.location.pathname}#/?ref=${refCode}`;
+        window.history.replaceState(null, "", newUrl);
+      }
     } else {
       // localStorage에서 복원
       const saved = localStorage.getItem("pendingRefCode");
@@ -1367,6 +1379,46 @@ ${window.location.origin}${window.location.pathname}#/?ref=${inviteInfo?.inviteC
                         </div>
                       )}
                     </div>
+
+                    {/* 월별 추천 보너스 막대 차트 */}
+                    {referralStats?.monthlyChartData && referralStats.monthlyChartData.length > 0 && (
+                      <div className="mb-4">
+                        <div className="text-xs font-bold mb-2" style={{ color: C.subtext }}>월별 추천 보너스 추이</div>
+                        <div className="rounded-xl p-3" style={{ background: C.panel2, border: `1px solid ${C.border}` }}>
+                          <ResponsiveContainer width="100%" height={140}>
+                            <BarChart data={referralStats.monthlyChartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                              <CartesianGrid strokeDasharray="3 3" stroke={C.border} vertical={false} />
+                              <XAxis dataKey="label" tick={{ fill: C.subtext, fontSize: 10 }} axisLine={false} tickLine={false} />
+                              <YAxis tick={{ fill: C.subtext, fontSize: 10 }} axisLine={false} tickLine={false} />
+                              <Tooltip
+                                contentStyle={{ background: C.panel, border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 11 }}
+                                labelStyle={{ color: C.text }}
+                                formatter={(value: number) => [`$${value.toFixed(2)}`, "보너스"]}
+                              />
+                              <Bar dataKey="amount" radius={[4, 4, 0, 0]}>
+                                {referralStats.monthlyChartData.map((entry, index) => (
+                                  <Cell
+                                    key={`cell-${index}`}
+                                    fill={index === referralStats.monthlyChartData!.length - 1 ? C.gold : C.primary}
+                                    opacity={index === referralStats.monthlyChartData!.length - 1 ? 1 : 0.6}
+                                  />
+                                ))}
+                              </Bar>
+                            </BarChart>
+                          </ResponsiveContainer>
+                          <div className="flex items-center justify-center gap-3 mt-1">
+                            <div className="flex items-center gap-1">
+                              <div className="w-2.5 h-2.5 rounded-sm" style={{ background: C.primary, opacity: 0.6 }} />
+                              <span className="text-xs" style={{ color: C.subtext }}>이전 달</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <div className="w-2.5 h-2.5 rounded-sm" style={{ background: C.gold }} />
+                              <span className="text-xs" style={{ color: C.subtext }}>이번 달</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
                     {/* 추천 보너스 내역 */}
                     {referralStats?.bonusHistory && referralStats.bonusHistory.length > 0 && (

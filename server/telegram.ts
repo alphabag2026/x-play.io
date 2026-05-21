@@ -327,3 +327,47 @@ export async function notifySubscriptionExpiring(chatId: string, data: {
         : "💡 만료 전 재구독하면 수익이 중단 없이 계속됩니다."}`,
   });
 }
+
+// ─── Referral Friend Connected Notification ──────────────────────────────────
+export async function notifyReferralFriendConnected(referrerChatId: string, data: {
+  friendNickname?: string;
+  friendWalletAddress: string;
+  friendLevel: number;
+  totalFriends: number;
+}): Promise<void> {
+  const displayName = data.friendNickname
+    ? data.friendNickname
+    : `${data.friendWalletAddress.slice(0, 6)}...${data.friendWalletAddress.slice(-4)}`;
+  await sendMessage({
+    chatId: referrerChatId,
+    text: `🎉 <b>새 친구가 연결되었습니다!</b>\n\n` +
+      `👤 친구: <b>${displayName}</b>\n` +
+      `📊 레벨: Lv.${data.friendLevel}\n` +
+      `👥 내 총 추천 친구: <b>${data.totalFriends}명</b>\n\n` +
+      `💡 친구가 봇을 구독하면 추천 보너스를 받을 수 있습니다!`,
+  });
+}
+
+// ─── Referral Friend Subscribed Notification ─────────────────────────────────
+export async function notifyReferralFriendSubscribed(referrerChatId: string, data: {
+  friendNickname?: string;
+  friendWalletAddress: string;
+  productName: string;
+  amount: string;
+  bonusRate: number;
+  estimatedBonus: string;
+}): Promise<void> {
+  const displayName = data.friendNickname
+    ? data.friendNickname
+    : `${data.friendWalletAddress.slice(0, 6)}...${data.friendWalletAddress.slice(-4)}`;
+  await sendMessage({
+    chatId: referrerChatId,
+    text: `💰 <b>추천 친구가 봇을 구독했습니다!</b>\n\n` +
+      `👤 친구: <b>${displayName}</b>\n` +
+      `🤖 상품: ${data.productName}\n` +
+      `💵 구독 금액: <b>$${data.amount} USDT</b>\n` +
+      `🎁 추천 보너스율: ${data.bonusRate}%\n` +
+      `✨ 예상 일일 보너스: <b>~$${data.estimatedBonus} USDT</b>\n\n` +
+      `🚀 더 많은 친구를 초대하여 보너스를 늘려보세요!`,
+  });
+}

@@ -7,6 +7,7 @@ import {
 import { eq, desc, and, sum, count, gte, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { TRPCError } from "@trpc/server";
+import { notifyReferralFriendConnected } from "../telegram";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function generateUid(): string {
@@ -1329,6 +1330,23 @@ export const walletRouter = router({
       await db.update(botUsers)
         .set({ referrerUid: referrer.uid })
         .where(eq(botUsers.uid, me.uid));
+      // 추천인에게 텔레그램 알림 발송 (비동기, 실패해도 무시)
+      try {
+        const [referrerFull] = await db.select({ telegramChatId: botUsers.telegramChatId, nickname: botUsers.nickname, walletAddress: botUsers.walletAddress })
+          .from(botUsers).where(eq(botUsers.uid, referrer.uid));
+        if (referrerFull?.telegramChatId) {
+          const [{ friendCount }] = await db.select({ friendCount: sql<number>`COUNT(*)` })
+            .from(botUsers).where(eq(botUsers.referrerUid, referrer.uid));
+          const [myInfo] = await db.select({ nickname: botUsers.nickname, walletAddress: botUsers.walletAddress, level: botUsers.level })
+            .from(botUsers).where(eq(botUsers.uid, me.uid));
+          notifyReferralFriendConnected(referrerFull.telegramChatId, {
+            friendNickname: myInfo?.nickname ?? undefined,
+            friendWalletAddress: myInfo?.walletAddress ?? "",
+            friendLevel: myInfo?.level ?? 0,
+            totalFriends: Number(friendCount),
+          }).catch(() => {});
+        }
+      } catch (_) { /* 알림 실패 무시 */ }
       return {
         success: true,
         referrerNickname: referrer.nickname || `${referrer.walletAddress.slice(0,6)}...${referrer.walletAddress.slice(-4)}`,
@@ -1355,6 +1373,14 @@ export const walletRouter = router({
             { date: "2026-05-18", amount: "2.50", fromNickname: "Alice" },
             { date: "2026-05-17", amount: "1.80", fromNickname: "D002" },
             { date: "2026-05-16", amount: "2.50", fromNickname: "Alice" },
+          ],
+          monthlyChartData: [
+            { month: "2025-12", label: "12월", amount: 5.20 },
+            { month: "2026-01", label: "1월", amount: 8.40 },
+            { month: "2026-02", label: "2월", amount: 12.10 },
+            { month: "2026-03", label: "3월", amount: 9.80 },
+            { month: "2026-04", label: "4월", amount: 15.30 },
+            { month: "2026-05", label: "5월", amount: 18.30 },
           ],
         };
       }
@@ -1407,11 +1433,32 @@ export const walletRouter = router({
         amount: b.amount,
         fromNickname: "",
       }));
+      // 최근 6개월 월별 추천 보너스 집계
+      const sixMonthsAgo = new Date();
+      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+      sixMonthsAgo.setDate(1);
+      sixMonthsAgo.setHours(0, 0, 0, 0);
+      const monthlyBonusRaw = await db.select({
+        month: sql<string>`DATE_FORMAT(${rewardDistributions.createdAt}, '%Y-%m')`,
+        total: sql<string>`COALESCE(SUM(${rewardDistributions.amount}), 0)`,
+      }).from(rewardDistributions)
+        .where(and(
+          eq(rewardDistributions.userUid, ctx.walletUser.uid),
+          eq(rewardDistributions.type, "referral"),
+          gte(rewardDistributions.createdAt, sixMonthsAgo)
+        ))
+        .groupBy(sql`DATE_FORMAT(${rewardDistributions.createdAt}, '%Y-%m')`);
+      const monthlyChartData = monthlyBonusRaw.map(r => ({
+        month: r.month,
+        label: `${parseInt(r.month.slice(5))}월`,
+        amount: parseFloat(r.total),
+      }));
       return {
         directFriends: friendsWithEarnings,
         totalReferralBonus: totalBonus ?? "0",
         monthlyReferralBonus: monthBonus ?? "0",
         bonusHistory: bonusHistoryFormatted,
+        monthlyChartData,
       };
     }),
 
