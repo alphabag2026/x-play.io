@@ -468,7 +468,16 @@ export default function CompactTradeMonitor({ mode = "both", maxHeight = 400, bo
       )}
 
       {/* 상세 패널 */}
-      <TradeDetailPanel trade={selectedTrade} onClose={() => setSelectedTrade(null)} />
+      <TradeDetailPanel
+        trade={selectedTrade}
+        onClose={() => setSelectedTrade(null)}
+        onFilterToken={(token) => {
+          const mapped = token === "ALL" ? "ALL" : FILTER_TOKENS.includes(token) ? token : "ALL";
+          setFilterToken(mapped);
+          setShowFilter(false);
+          setSelectedTrade(null);
+        }}
+      />
     </div>
   );
 }

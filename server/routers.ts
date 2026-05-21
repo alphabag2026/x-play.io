@@ -2236,6 +2236,42 @@ const adminEarningsRouter = router({
       return { success: true };
     }),
 
+  // 자동 전송 실패 항목 재시도
+  retryTransfer: customAdminProcedure
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) throw new Error("DB unavailable");
+      const reward = await db.select().from(adminRewards).where(eq(adminRewards.id, input.id)).limit(1);
+      if (!reward[0]) throw new Error("Reward not found");
+      if (reward[0].autoTransferStatus !== 'failed') throw new Error("Only failed transfers can be retried");
+      if (reward[0].rewardType !== 'usdt') throw new Error("Only USDT rewards support auto transfer");
+      // 수령 주소 조회
+      const botUserInfo = await db.select({ receiveAddress: botUsers.receiveAddress })
+        .from(botUsers)
+        .where(eq(botUsers.id, reward[0].userId))
+        .limit(1);
+      const receiveAddress = botUserInfo[0]?.receiveAddress;
+      if (!receiveAddress) throw new Error("No receive address registered for this user");
+      // 전송 시도
+      const result = await transferUSDT(receiveAddress, reward[0].amount);
+      if (result.success && result.txHash) {
+        const { getBscScanUrl } = await import('./usdtTransfer.js');
+        await db.update(adminRewards).set({
+          autoTransferStatus: 'sent',
+          autoTxHash: result.txHash,
+          transferError: null,
+          updatedAt: new Date(),
+        }).where(eq(adminRewards.id, input.id));
+        return { success: true, txHash: result.txHash, explorerUrl: getBscScanUrl(result.txHash) };
+      } else {
+        await db.update(adminRewards).set({
+          transferError: result.error ?? 'Unknown error',
+          updatedAt: new Date(),
+        }).where(eq(adminRewards.id, input.id));
+        throw new Error(result.error ?? 'Transfer failed');
+      }
+    }),
   // 사용자 목록 (수익 입력 시 사용자 선택용)
   userList: customAdminProcedure
     .input(z.object({ search: z.string().optional() }))

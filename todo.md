@@ -503,3 +503,11 @@
 - [x] 크론잡 XUSD 경로: dailyEarning → xusdPoints 누적 충전 (bot_users.xusdPoints += 금액)
 - [x] 백오피스 수익 내역(AdminEarnings): 자동 전송 컨럼 추가 (자동 전송/전송 실패/포인트 충전 배지 + Polygonscan 링크)
 - [x] TypeScript 오류 0, 테스트 282개 전부 통과
+
+## 미구현 6가지 항목 개발 (2026-05-21)
+- [x] AdminEarnings: 자동 출금 실패(failed) 항목에 "재전송" 버튼 추가 + 서버 retryTransfer 프로시저
+- [x] AdminDashboard: 페이아웃 지갑 BNB/USDT 잔액 실시간 모니터링 위젯 (30초 자동 갱신)
+- [x] UserDashboard: XUSD 포인트 잔액 표시 + 포인트로 봇 구독 결제 옵션
+- [x] 봇 오버레이: 봇 카드 클릭 시 해당 봇 currency 기준 토큰 자동 필터 설정
+- [x] 홈(/): TradingMonitorSection 필터 토큰 8개로 확장 (XP/XUSD/WETH/USDC/WBTC/BNB/MATIC/IDL)
+- [x] 크론잡: 페이아웃 지갑 BNB/USDT 잔액 부족 시 텔레그램 관리자 경고 발송

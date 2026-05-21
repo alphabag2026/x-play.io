@@ -1385,6 +1385,26 @@ export default function UserDashboard() {
               </div>
             )}
 
+            {/* XUSD 포인트 잔액 */}
+            {(profile as any)?.xusdPoints !== undefined && (
+              <div className="bg-gradient-to-r from-[#0d0d2a] to-[#0a0a1f] border border-blue-800/40 rounded-xl p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-white text-sm font-medium flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-full bg-blue-500/20 flex items-center justify-center text-xs">X</span>
+                    XUSD 포인트
+                  </h3>
+                  <Badge className="bg-blue-900/40 text-blue-300 border-blue-700/30 text-xs">XUSD 구독 전용</Badge>
+                </div>
+                <div className="text-center py-3">
+                  <div className="text-3xl font-bold text-blue-400">{parseFloat((profile as any).xusdPoints || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                  <div className="text-xs text-gray-500 mt-1">XUSD Points</div>
+                </div>
+                <div className="bg-[#08061280] rounded-lg p-3 mt-2">
+                  <p className="text-gray-500 text-xs text-center">포인트는 XUSD 구독 구매 시 자동 차감됩니다.<br />매일 ROI 배상 시 XUSD 봇 수익은 포인트로 적립됩니다.</p>
+                </div>
+              </div>
+            )}
+
             {/* Wallet Info */}
             <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4">
               <h3 className="text-white text-sm font-medium mb-3">연결된 지갑</h3>

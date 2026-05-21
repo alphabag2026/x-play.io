@@ -565,10 +565,10 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                   <span className="text-xs font-bold" style={{ color: C.primary }}>LIVE</span>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                {["전체", "XP", "WETH", "IDL"].map(f => (
+              <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide" style={{ maxWidth: 220 }}>
+                {["전체", "XP", "XUSD", "WETH", "WBTC", "BNB", "IDL", "USDC"].map(f => (
                   <button key={f} onClick={() => setFilter(f)}
-                    className="px-2.5 py-1 rounded-full text-xs font-medium transition-all"
+                    className="px-2 py-1 rounded-full text-xs font-medium transition-all flex-shrink-0"
                     style={{
                       background: filter === f ? C.primary : "transparent",
                       color: filter === f ? "#fff" : C.primary,
@@ -1931,10 +1931,11 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
     </div>
 
     {/* AI 거래 상세 패널 */}
-    <TradeDetailPanel
-      trade={selectedTrade}
-      onClose={() => setSelectedTrade(null)}
-    />
+          <TradeDetailPanel
+        trade={selectedTrade}
+        onClose={() => setSelectedTrade(null)}
+        onFilterToken={(token) => { setFilter(token); setSelectedTrade(null); }}
+      />
     </>
   );
 }

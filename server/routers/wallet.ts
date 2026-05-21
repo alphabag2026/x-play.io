@@ -168,6 +168,7 @@ export const walletRouter = router({
           uid: "DEMO0001", walletAddress: "0xdemo...preview", nickname: "Demo User",
           level: 3, inviteCode: "DEMO123", receiveAddress: "0x1234...5678",
           isActive: true, createdAt: new Date("2025-01-01"),
+          xusdPoints: "1250.00000000",
           activeSubscriptions: [
             { id: 1, orderId: "DEMO-ORD-001", amount: "5000", dailyRoi: "1.2", totalEarned: "180.5000", status: "active", startedAt: new Date("2025-02-01"), expiresAt: new Date("2025-05-01") },
             { id: 2, orderId: "DEMO-ORD-002", amount: "3000", dailyRoi: "0.8", totalEarned: "72.0000", status: "active", startedAt: new Date("2025-03-01"), expiresAt: new Date("2025-06-01") },
@@ -214,6 +215,7 @@ export const walletRouter = router({
         receiveAddress: user.receiveAddress,
         isActive: user.isActive,
         createdAt: user.createdAt,
+        xusdPoints: user.xusdPoints ?? "0",
         activeSubscriptions: subs,
         totalEarnings: earnings[0]?.total ?? "0",
       };

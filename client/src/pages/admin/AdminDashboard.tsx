@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import CompactTradeMonitor from "@/components/CompactTradeMonitor";
 import { trpc } from "@/lib/trpc";
-import { Users, ShoppingCart, TrendingUp, DollarSign, Activity, Clock, BarChart3, ArrowUpRight, Wifi, WifiOff, Bell, PieChart, Download, Play, Loader2 } from "lucide-react";
+import { Users, ShoppingCart, TrendingUp, DollarSign, Activity, Clock, BarChart3, ArrowUpRight, Wifi, WifiOff, Bell, PieChart, Download, Play, Loader2, Wallet, RefreshCw, AlertTriangle } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LineChart, Line, Legend, PieChart as RechartsPieChart, Pie, Cell } from "recharts";
 import { useRealtime, LiveOrder, LiveUser, LiveEarnings, BotEarningsBreakdown } from "@/hooks/useRealtime";
 import { toast } from "sonner";
@@ -88,6 +88,10 @@ const PERIOD_OPTIONS = [
 export default function AdminDashboard() {
   const { t } = useI18n();
   const [chartPeriod, setChartPeriod] = useState(7);
+  // 페이아웃 지갑 잔액 조회 (30초마다 자동 갱신)
+  const { data: payoutBalanceData, isLoading: payoutLoading, refetch: refetchBalance } = trpc.refund.getPayoutBalance.useQuery(undefined, {
+    refetchInterval: 30000,
+  });
   const { data: stats, isLoading } = trpc.admin.getDashboardStats.useQuery(undefined, {
     refetchInterval: 30000,
   });
@@ -192,6 +196,58 @@ export default function AdminDashboard() {
           )}
         </div>
       </div>
+
+      {/* 페이아웃 지갑 잔액 위젯 */}
+      {payoutBalanceData?.configured && payoutBalanceData.balance ? (
+        <div className="bg-gradient-to-r from-[oklch(0.12_0.04_150/0.9)] to-[oklch(0.12_0.03_200/0.9)] border border-[oklch(0.3_0.1_150/0.4)] rounded-xl p-4">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-green-500/20 flex items-center justify-center">
+                <Wallet className="w-4 h-4 text-green-400" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-white">페이아웃 지갑 잔액</h3>
+                <p className="text-xs text-[oklch(0.5_0.02_260)]">자동 출금 지갑 현황</p>
+              </div>
+            </div>
+            <button
+              onClick={() => refetchBalance()}
+              disabled={payoutLoading}
+              className="p-1.5 rounded-lg hover:bg-[oklch(0.2_0.03_260)] transition-colors text-[oklch(0.5_0.02_260)] hover:text-white"
+              title="지갑 잔액 새로고침"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${payoutLoading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="bg-[oklch(0.1_0.02_260/0.6)] rounded-lg p-3">
+              <p className="text-xs text-[oklch(0.5_0.02_260)] mb-1">USDT 잔액</p>
+              <p className="text-lg font-bold text-green-400">{parseFloat(payoutBalanceData.balance.usdtBalance ?? '0').toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+              <p className="text-xs text-[oklch(0.45_0.02_260)]">USDT (BEP-20)</p>
+            </div>
+            <div className="bg-[oklch(0.1_0.02_260/0.6)] rounded-lg p-3">
+              <p className="text-xs text-[oklch(0.5_0.02_260)] mb-1">BNB 잔액</p>
+              <p className="text-lg font-bold text-yellow-400">{parseFloat(payoutBalanceData.balance.bnbBalance ?? '0').toLocaleString(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 4 })}</p>
+              <p className="text-xs text-[oklch(0.45_0.02_260)]">BNB (가스비)</p>
+            </div>
+            <div className="bg-[oklch(0.1_0.02_260/0.6)] rounded-lg p-3">
+              <p className="text-xs text-[oklch(0.5_0.02_260)] mb-1">지갑 주소</p>
+              <p className="text-sm font-mono text-[oklch(0.7_0.02_260)] truncate" title={payoutBalanceData.balance.address ?? ''}>
+                {payoutBalanceData.balance.address ? `${payoutBalanceData.balance.address.slice(0, 6)}...${payoutBalanceData.balance.address.slice(-4)}` : '-'}
+              </p>
+              <p className="text-xs text-[oklch(0.45_0.02_260)]">BSC 주소</p>
+            </div>
+          </div>
+        </div>
+      ) : payoutBalanceData && !payoutBalanceData.configured ? (
+        <div className="bg-[oklch(0.12_0.04_50/0.8)] border border-[oklch(0.3_0.1_50/0.4)] rounded-xl p-4 flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5 text-yellow-400 flex-shrink-0" />
+          <div>
+            <p className="text-sm font-medium text-yellow-300">페이아웃 지갑 미설정</p>
+            <p className="text-xs text-[oklch(0.55_0.02_260)] mt-0.5">보안 설정에서 프라이빗 키를 입력하면 USDT 자동 출금이 활성화됩니다.</p>
+          </div>
+        </div>
+      ) : null}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">

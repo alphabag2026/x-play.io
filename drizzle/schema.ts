@@ -396,13 +396,15 @@ export const adminRewards = mysqlTable("admin_rewards", {
   userId: int("userId").notNull(),
   rewardType: mysqlEnum("rewardType", ["xusd", "usdt", "xp_mining"]).notNull(),
   amount: decimal("amount", { precision: 18, scale: 8 }).notNull(),
-  status: mysqlEnum("status", ["pending", "paid"]).default("pending").notNull(),
+    status: mysqlEnum("status", ["pending", "paid"]).default("pending").notNull(),
   note: varchar("note", { length: 500 }),
   paidAt: timestamp("paidAt"),
+  autoTransferStatus: mysqlEnum("autoTransferStatus", ["none", "sent", "failed", "points_added"]).default("none").notNull(),
+  autoTxHash: varchar("autoTxHash", { length: 100 }),
+  transferError: text("transferError"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
-
 export type AdminReward = typeof adminRewards.$inferSelect;
 export type InsertAdminReward = typeof adminRewards.$inferInsert;
 

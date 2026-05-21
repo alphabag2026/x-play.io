@@ -287,6 +287,26 @@ export async function notifyAdminNewPayment(adminChatId: string, data: {
   });
 }
 
+// ─── Payout Wallet Low Balance Alert ─────────────────────────────────────────
+export async function notifyAdminLowPayoutBalance(adminChatId: string, data: {
+  usdtBalance: string;
+  bnbBalance: string;
+  address: string;
+  threshold: string;
+  pendingCount?: number;
+}): Promise<void> {
+  await sendMessage({
+    chatId: adminChatId,
+    text: `🚨 <b>페이아웃 지갑 잔액 부족 경고</b>\n\n` +
+      `💰 USDT 잔액: <b>${data.usdtBalance} USDT</b>\n` +
+      `⛽ BNB 잔액: <b>${data.bnbBalance} BNB</b>\n` +
+      `📍 주소: <code>${data.address.slice(0, 8)}...${data.address.slice(-6)}</code>\n` +
+      `⚠️ 기준 임계값: ${data.threshold} USDT\n` +
+      `${data.pendingCount !== undefined ? `📋 대기 중인 전송: <b>${data.pendingCount}건</b>\n` : ""}` +
+      `\n⚡ 즉시 지갑에 USDT를 충전해 주세요!`,
+  });
+}
+
 // ─── Subscription Expiry Notification ────────────────────────────────────────
 export async function notifySubscriptionExpiring(chatId: string, data: {
   orderId: string;

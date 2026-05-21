@@ -18,7 +18,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { DollarSign, Plus, CheckCheck, Trash2, Check, Search, Copy, ExternalLink, Send } from "lucide-react";
+import { DollarSign, Plus, CheckCheck, Trash2, Check, Search, Copy, ExternalLink, Send, RefreshCw } from "lucide-react";
 
 const typeLabel: Record<string, string> = {
   xusd: "XUSD",
@@ -104,6 +104,23 @@ export default function AdminEarnings() {
       utils.adminEarnings.list.invalidate();
     },
     onError: (e) => toast.error(e.message),
+  });
+
+  const retryTransferMutation = trpc.adminEarnings.retryTransfer.useMutation({
+    onSuccess: (result) => {
+      toast.success(
+        <div>
+          <p>재전송 성공!</p>
+          {result.explorerUrl && (
+            <a href={result.explorerUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 underline text-xs">
+              BscScan에서 확인
+            </a>
+          )}
+        </div>
+      );
+      utils.adminEarnings.list.invalidate();
+    },
+    onError: (e) => toast.error(`재전송 실패: ${e.message}`),
   });
 
   const totalPages = Math.ceil((data?.total ?? 0) / 20);
@@ -259,7 +276,19 @@ export default function AdminEarnings() {
                           )}
                         </div>
                       ) : r.autoTransferStatus === 'failed' ? (
-                        <Badge className="text-xs bg-red-500/20 text-red-300 border-red-500/30" title={r.transferError ?? ''}>전송 실패</Badge>
+                        <div className="flex items-center gap-1">
+                          <Badge className="text-xs bg-red-500/20 text-red-300 border-red-500/30" title={r.transferError ?? ''}>전송 실패</Badge>
+                          {r.rewardType === 'usdt' && (
+                            <button
+                              onClick={() => retryTransferMutation.mutate({ id: r.id })}
+                              disabled={retryTransferMutation.isPending}
+                              title="재전송 시도"
+                              className="p-0.5 rounded hover:bg-yellow-500/20 transition-colors disabled:opacity-50"
+                            >
+                              <RefreshCw className={`w-3 h-3 text-yellow-400 ${retryTransferMutation.isPending ? 'animate-spin' : ''}`} />
+                            </button>
+                          )}
+                        </div>
                       ) : r.autoTransferStatus === 'points_added' ? (
                         <Badge className="text-xs bg-purple-500/20 text-purple-300 border-purple-500/30">포인트 충전</Badge>
                       ) : (

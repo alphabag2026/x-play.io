@@ -7,10 +7,10 @@
 import { getDb } from "./db";
 import { exchangeOrders, rewardDistributions, botUsers, botProducts, miningMachines, xpMiningRewards } from "../drizzle/schema";
 import { eq, and, sql, isNotNull, count, sum } from "drizzle-orm";
-import { notifyRewardDistributed, notifySubscriptionExpiring, sendMessage } from "./telegram";
+import { notifyRewardDistributed, notifySubscriptionExpiring, sendMessage, notifyAdminLowPayoutBalance } from "./telegram";
 import { broadcastRewardDistributed, broadcastCronJobComplete, broadcastSubscriptionExpiring } from "./realtime";
 import { notifications, levelLimits } from "../drizzle/schema";
-import { transferUSDT, isAutoTransferConfigured } from "./usdtTransfer";
+import { transferUSDT, isAutoTransferConfigured, getPayoutWalletBalance } from "./usdtTransfer";
 
 // 추천인 보너스 비율 폴백 (레벨별) - DB에 데이터 없을 때 사용
 const REFERRAL_BONUS_RATES_FALLBACK: Record<number, number> = {
@@ -853,4 +853,64 @@ export function startCronScheduler() {
     checkSubscriptionExpiry();
     checkAutoRenewal();
   }, 6 * 60 * 60 * 1000);
+
+  // 페이아웃 지갑 잔액 체크는 1시간마다 실행
+  setInterval(() => {
+    checkPayoutWalletBalance().catch(() => {});
+  }, 60 * 60 * 1000);
+  // 시작 후 5분 뒤 첫 체크
+  setTimeout(() => checkPayoutWalletBalance().catch(() => {}), 5 * 60 * 1000);
+}
+
+// ─── Payout Wallet Balance Check ──────────────────────────────────────────────
+// 잔액 부족 경고 임계값 (USDT)
+const LOW_BALANCE_THRESHOLD_USDT = 500;
+// 마지막 경고 발송 시각 (동일 상태에서 반복 발송 방지 - 4시간 쿨다운)
+let lastLowBalanceAlertAt: number | null = null;
+const LOW_BALANCE_ALERT_COOLDOWN_MS = 4 * 60 * 60 * 1000;
+
+export async function checkPayoutWalletBalance(): Promise<void> {
+  if (!isAutoTransferConfigured()) return;
+  try {
+    const balance = await getPayoutWalletBalance();
+    if (!balance) return;
+    const usdtAmt = parseFloat(balance.usdtBalance || "0");
+    if (usdtAmt >= LOW_BALANCE_THRESHOLD_USDT) {
+      // 잔액 충분 → 쿨다운 리셋
+      lastLowBalanceAlertAt = null;
+      return;
+    }
+    // 쿨다운 체크
+    const now = Date.now();
+    if (lastLowBalanceAlertAt && (now - lastLowBalanceAlertAt) < LOW_BALANCE_ALERT_COOLDOWN_MS) return;
+    // 관리자 채팅 ID 조회 (systemSettings에서 admin_telegram_chat_id)
+    const db = await getDb();
+    if (!db) return;
+    const { systemSettings } = await import("../drizzle/schema");
+    const { eq: eqOp } = await import("drizzle-orm");
+    const [setting] = await db.select({ value: systemSettings.value })
+      .from(systemSettings)
+      .where(eqOp(systemSettings.key, "admin_telegram_chat_id"));
+    const adminChatId = setting?.value;
+    if (!adminChatId) {
+      console.warn("[PayoutCheck] admin_telegram_chat_id not configured in system_settings");
+      return;
+    }
+    // 대기 중인 전송 건수 조회
+    const { rewardDistributions: rd } = await import("../drizzle/schema");
+    const [pendingRow] = await db.select({ cnt: count() }).from(rd)
+      .where(eqOp(rd.autoTransferStatus, "none"));
+    const pendingCount = Number(pendingRow?.cnt ?? 0);
+    await notifyAdminLowPayoutBalance(adminChatId, {
+      usdtBalance: usdtAmt.toFixed(2),
+      bnbBalance: parseFloat(balance.bnbBalance || "0").toFixed(4),
+      address: balance.address || "",
+      threshold: String(LOW_BALANCE_THRESHOLD_USDT),
+      pendingCount,
+    });
+    lastLowBalanceAlertAt = now;
+    console.log(`[PayoutCheck] Low balance alert sent: ${usdtAmt.toFixed(2)} USDT`);
+  } catch (err) {
+    console.error("[PayoutCheck] Balance check failed:", err);
+  }
 }

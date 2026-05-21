@@ -96,6 +96,7 @@ export interface TradeDetailData {
 interface TradeDetailPanelProps {
   trade: TradeDetailData | null;
   onClose: () => void;
+  onFilterToken?: (token: string) => void;
 }
 interface ChatMessage {
   role: "ai" | "user";
@@ -357,7 +358,7 @@ function InfoSection({ trade }: { trade: TradeDetailData }) {
   );
 }
 // ─── 메인 컴포넌트 ────────────────────────────────────────────────────────────
-export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelProps) {
+export default function TradeDetailPanel({ trade, onClose, onFilterToken }: TradeDetailPanelProps) {
   const { address } = useAccount();
   const [chatInput, setChatInput] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -680,6 +681,21 @@ export default function TradeDetailPanel({ trade, onClose }: TradeDetailPanelPro
                 <span className="text-xs" style={{ color: C.muted }}>100%</span>
               </div>
             </div>
+            {/* 토큰 자동 필터 버튼 */}
+            {trade.token && onFilterToken && (
+              <button
+                onClick={() => { onFilterToken(trade.token!); onClose(); }}
+                className="w-full py-3 rounded-2xl flex items-center justify-center gap-2 font-bold text-sm transition-all active:scale-95"
+                style={{
+                  background: `${C.cyan}22`,
+                  color: C.cyan,
+                  border: `1px solid ${C.cyan}44`,
+                }}
+              >
+                <BarChart2 className="w-4 h-4" />
+                {trade.token} 거래만 열람
+              </button>
+            )}
             {/* 공유 버튼 */}
             <ShareButtons trade={trade} levels={levels} />
             {/* AI 대화 버튼 */}
