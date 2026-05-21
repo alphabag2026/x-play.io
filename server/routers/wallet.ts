@@ -2,7 +2,7 @@ import { publicProcedure, router } from "../_core/trpc";
 import { z } from "zod";
 import { getDb } from "../db";
 import {
-  botUsers, botProducts, exchangeOrders, rewardDistributions, redemptionReviews, systemSettings, notifications, levelLimits, notificationPreferences,
+  botUsers, botProducts, exchangeOrders, rewardDistributions, redemptionReviews, systemSettings, notifications, levelLimits, notificationPreferences, referralChangeRequests,
 } from "../../drizzle/schema";
 import { eq, desc, and, sum, count, gte, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -1264,6 +1264,7 @@ export const walletRouter = router({
           referrerWallet: null as string | null,
           directCount: 3,
           totalTeamCount: 12,
+          inviteLinkClicks: 47,
         };
       }
       const db = await getDb();
@@ -1271,6 +1272,7 @@ export const walletRouter = router({
       const [user] = await db.select({
         inviteCode: botUsers.inviteCode,
         referrerUid: botUsers.referrerUid,
+        inviteLinkClicks: botUsers.inviteLinkClicks,
       }).from(botUsers).where(eq(botUsers.uid, ctx.walletUser.uid));
       if (!user) throw new TRPCError({ code: "NOT_FOUND" });
       let referrerNickname: string | null = null;
@@ -1300,6 +1302,7 @@ export const walletRouter = router({
         referrerWallet,
         directCount: Number(cnt),
         totalTeamCount: Number(cnt) + subCount,
+        inviteLinkClicks: user.inviteLinkClicks,
       };
     }),
 
@@ -1494,10 +1497,83 @@ export const walletRouter = router({
           notifyExpiry: input.notifyExpiry ?? true,
           notifyPayment: input.notifyPayment ?? true,
           notifyLevelUp: input.notifyLevelUp ?? true,
-          notifySystem: input.notifySystem ?? true,
+                    notifySystem: input.notifySystem ?? true,
         });
       }
+      return { success: true };
+    }),
 
+  // ─── 추천인 변경 요청 ────────────────────────────────────────────────────────
+  requestReferralChange: walletProcedure
+    .input(z.object({
+      newInviteCode: z.string().min(4).max(20),
+      reason: z.string().max(500).optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      if ((ctx as any).isDemo) {
+        return { success: true, message: "데모 모드: 변경 요청이 접수되었습니다." };
+      }
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      // 이미 pending 요청이 있는지 확인
+      const [existing] = await db.select({ id: referralChangeRequests.id })
+        .from(referralChangeRequests)
+        .where(and(
+          eq(referralChangeRequests.requesterUid, ctx.walletUser.uid),
+          eq(referralChangeRequests.status, "pending")
+        ));
+      if (existing) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "이미 처리 중인 변경 요청이 있습니다." });
+      }
+      // 새 초대코드 유효성 확인
+      const code = input.newInviteCode.trim().toUpperCase();
+      const [newReferrer] = await db.select({ uid: botUsers.uid })
+        .from(botUsers).where(eq(botUsers.inviteCode, code));
+      if (!newReferrer) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "존재하지 않는 초대코드입니다." });
+      }
+      if (newReferrer.uid === ctx.walletUser.uid) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "본인의 초대코드는 사용할 수 없습니다." });
+      }
+      const [me] = await db.select({ referrerUid: botUsers.referrerUid })
+        .from(botUsers).where(eq(botUsers.uid, ctx.walletUser.uid));
+      await db.insert(referralChangeRequests).values({
+        requesterUid: ctx.walletUser.uid,
+        currentReferrerUid: me?.referrerUid ?? undefined,
+        newInviteCode: code,
+        newReferrerUid: newReferrer.uid,
+        reason: input.reason,
+        status: "pending",
+      });
+      return { success: true, message: "추천인 변경 요청이 접수되었습니다. 관리자 승인 후 변경됩니다." };
+    }),
+
+  // 내 추천인 변경 요청 상태 조회
+  getMyReferralChangeStatus: walletProcedure
+    .query(async ({ ctx }) => {
+      if ((ctx as any).isDemo) {
+        return { request: null };
+      }
+      const db = await getDb();
+      if (!db) return { request: null };
+      const [req] = await db.select()
+        .from(referralChangeRequests)
+        .where(eq(referralChangeRequests.requesterUid, ctx.walletUser.uid))
+        .orderBy(desc(referralChangeRequests.createdAt))
+        .limit(1);
+      return { request: req ?? null };
+    }),
+
+  // 초대 링크 클릭 카운터 업데이트 (공개 API)
+  trackInviteClick: publicProcedure
+    .input(z.object({ inviteCode: z.string().min(4).max(20) }))
+    .mutation(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return { success: false };
+      const code = input.inviteCode.trim().toUpperCase();
+      await db.update(botUsers)
+        .set({ inviteLinkClicks: sql`${botUsers.inviteLinkClicks} + 1` })
+        .where(eq(botUsers.inviteCode, code));
       return { success: true };
     }),
 });

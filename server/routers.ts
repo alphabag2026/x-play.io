@@ -8,7 +8,7 @@ import {
   users, botUsers, botProducts, exchangeOrders, arbitrageOrders,
   rewardDistributions, contractAddresses, dailyReports, auditLogs,
   systemSettings, exchangeConfigs, redemptionReviews, adminSessions, levelLimits, refundRequests, notifications,
-  miningMachines, otcOrders, xpMiningRewards, adminRewards, signalFavorites
+  miningMachines, otcOrders, xpMiningRewards, adminRewards, signalFavorites, referralChangeRequests
 } from "../drizzle/schema";
 import { eq, desc, like, and, or, count, sql, gte, lte, sum } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -2524,7 +2524,90 @@ const signalFavoritesRouter = router({
           eq(signalFavorites.type, input.type)
         ))
         .limit(1);
-      return { isFavorite: rows.length > 0 };
+            return { isFavorite: rows.length > 0 };
+    }),
+});
+
+// ─── Admin Referral Change Requests ───────────────────────────────────────────────────────────────────────
+const adminReferralRouter = router({
+  // 추천인 변경 요청 목록 조회
+  listReferralChangeRequests: customAdminProcedure
+    .input(z.object({
+      status: z.enum(["pending", "approved", "rejected", "all"]).default("pending"),
+      limit: z.number().min(1).max(100).default(50),
+      offset: z.number().min(0).default(0),
+    }))
+    .query(async ({ input }) => {
+      const { TRPCError } = await import("@trpc/server");
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const where = input.status === "all" ? undefined : eq(referralChangeRequests.status, input.status);
+      const rows = await db.select()
+        .from(referralChangeRequests)
+        .where(where)
+        .orderBy(desc(referralChangeRequests.createdAt))
+        .limit(input.limit)
+        .offset(input.offset);
+      // 요청자 정보 연결
+      const enriched = await Promise.all(rows.map(async (r) => {
+        const [requester] = await db.select({ nickname: botUsers.nickname, walletAddress: botUsers.walletAddress })
+          .from(botUsers).where(eq(botUsers.uid, r.requesterUid));
+        const [currentRef] = r.currentReferrerUid
+          ? await db.select({ nickname: botUsers.nickname, walletAddress: botUsers.walletAddress })
+              .from(botUsers).where(eq(botUsers.uid, r.currentReferrerUid))
+          : [null];
+        const [newRef] = r.newReferrerUid
+          ? await db.select({ nickname: botUsers.nickname, walletAddress: botUsers.walletAddress })
+              .from(botUsers).where(eq(botUsers.uid, r.newReferrerUid))
+          : [null];
+        return {
+          ...r,
+          requesterNickname: requester?.nickname ?? requester?.walletAddress?.slice(0,8),
+          requesterWallet: requester?.walletAddress,
+          currentRefNickname: currentRef?.nickname ?? currentRef?.walletAddress?.slice(0,8) ?? null,
+          newRefNickname: newRef?.nickname ?? newRef?.walletAddress?.slice(0,8) ?? null,
+        };
+      }));
+      return { requests: enriched };
+    }),
+
+  // 추천인 변경 승인
+  approveReferralChange: customAdminProcedure
+    .input(z.object({ id: z.number(), adminNote: z.string().optional() }))
+    .mutation(async ({ input }) => {
+      const { TRPCError } = await import("@trpc/server");
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const [req] = await db.select()
+        .from(referralChangeRequests)
+        .where(and(eq(referralChangeRequests.id, input.id), eq(referralChangeRequests.status, "pending")));
+      if (!req) throw new TRPCError({ code: "NOT_FOUND", message: "요청을 찾을 수 없습니다." });
+      // botUsers.referrerUid 업데이트
+      await db.update(botUsers)
+        .set({ referrerUid: req.newReferrerUid ?? undefined })
+        .where(eq(botUsers.uid, req.requesterUid));
+      // 요청 상태 업데이트
+      await db.update(referralChangeRequests)
+        .set({ status: "approved", adminNote: input.adminNote })
+        .where(eq(referralChangeRequests.id, input.id));
+      return { success: true, message: "추천인 변경이 승인되었습니다." };
+    }),
+
+  // 추천인 변경 거절
+  rejectReferralChange: customAdminProcedure
+    .input(z.object({ id: z.number(), adminNote: z.string().optional() }))
+    .mutation(async ({ input }) => {
+      const { TRPCError } = await import("@trpc/server");
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      const [req] = await db.select()
+        .from(referralChangeRequests)
+        .where(and(eq(referralChangeRequests.id, input.id), eq(referralChangeRequests.status, "pending")));
+      if (!req) throw new TRPCError({ code: "NOT_FOUND", message: "요청을 찾을 수 없습니다." });
+      await db.update(referralChangeRequests)
+        .set({ status: "rejected", adminNote: input.adminNote })
+        .where(eq(referralChangeRequests.id, input.id));
+      return { success: true, message: "추천인 변경 요청이 거절되었습니다." };
     }),
 });
 
@@ -2560,6 +2643,7 @@ export const appRouter = router({
   adminMining: adminMiningRouter,
   aiTradeChat: aiTradeChatRouter,
   signalFavorites: signalFavoritesRouter,
+  adminReferral: adminReferralRouter,
 });
 
 export type AppRouter = typeof appRouter;

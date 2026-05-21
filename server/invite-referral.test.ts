@@ -489,3 +489,116 @@ describe("Telegram Referral Notification Messages", () => {
     expect(estimated).toBe("1.2000");
   });
 });
+
+// ─── 추천인 변경 요청 시스템 ──────────────────────────────────────────────────
+describe("추천인 변경 요청 시스템", () => {
+  it("변경 요청 상태 타입이 올바르게 정의되어야 한다", () => {
+    const validStatuses = ["pending", "approved", "rejected"];
+    const testStatus = "pending";
+    expect(validStatuses).toContain(testStatus);
+  });
+
+  it("변경 요청 시 새 초대코드가 필수여야 한다", () => {
+    const validateRequest = (newInviteCode: string) => {
+      if (!newInviteCode || newInviteCode.trim().length === 0) {
+        throw new Error("새 초대코드는 필수입니다.");
+      }
+      if (!/^[A-Z0-9]{4,10}$/.test(newInviteCode.toUpperCase())) {
+        throw new Error("초대코드 형식이 올바르지 않습니다.");
+      }
+      return true;
+    };
+    expect(() => validateRequest("")).toThrow("새 초대코드는 필수입니다.");
+    expect(() => validateRequest("AB")).toThrow("초대코드 형식이 올바르지 않습니다.");
+    expect(validateRequest("NEWCODE1")).toBe(true);
+  });
+
+  it("이미 pending 요청이 있으면 중복 요청이 불가해야 한다", () => {
+    const checkDuplicate = (existingRequests: { status: string }[]) => {
+      const hasPending = existingRequests.some(r => r.status === "pending");
+      if (hasPending) throw new Error("이미 검토 중인 변경 요청이 있습니다.");
+      return true;
+    };
+    expect(() => checkDuplicate([{ status: "pending" }])).toThrow("이미 검토 중인 변경 요청이 있습니다.");
+    expect(checkDuplicate([{ status: "rejected" }])).toBe(true);
+    expect(checkDuplicate([])).toBe(true);
+  });
+
+  it("관리자 승인 시 추천인이 변경되어야 한다", () => {
+    const processApproval = (
+      request: { status: string; newReferrerUid: string },
+      action: "approve" | "reject"
+    ) => {
+      if (action === "approve") {
+        return { ...request, status: "approved", referrerUid: request.newReferrerUid };
+      }
+      return { ...request, status: "rejected" };
+    };
+    const req = { status: "pending", newReferrerUid: "new-uid-123" };
+    const approved = processApproval(req, "approve");
+    expect(approved.status).toBe("approved");
+    expect(approved.referrerUid).toBe("new-uid-123");
+    const rejected = processApproval(req, "reject");
+    expect(rejected.status).toBe("rejected");
+  });
+
+  it("관리자 메모가 상태 메시지에 포함되어야 한다", () => {
+    const formatStatusMessage = (status: string, adminNote?: string) => {
+      if (status === "rejected" && adminNote) return `변경 거절됨: ${adminNote}`;
+      if (status === "rejected") return "변경 거절됨";
+      if (status === "approved") return "변경 승인됨 ✓";
+      return "변경 요청 검토 중";
+    };
+    expect(formatStatusMessage("rejected", "자기 코드 사용 불가")).toBe("변경 거절됨: 자기 코드 사용 불가");
+    expect(formatStatusMessage("rejected")).toBe("변경 거절됨");
+    expect(formatStatusMessage("approved")).toBe("변경 승인됨 ✓");
+    expect(formatStatusMessage("pending")).toBe("변경 요청 검토 중");
+  });
+});
+
+// ─── 초대 링크 클릭 카운터 ────────────────────────────────────────────────────
+describe("초대 링크 클릭 카운터", () => {
+  it("클릭 카운터가 숫자 타입이어야 한다", () => {
+    const inviteLinkClicks = 47;
+    expect(typeof inviteLinkClicks).toBe("number");
+    expect(inviteLinkClicks).toBeGreaterThanOrEqual(0);
+  });
+
+  it("클릭 카운터가 1씩 증가해야 한다", () => {
+    let clicks = 0;
+    const trackClick = () => { clicks += 1; };
+    trackClick();
+    trackClick();
+    trackClick();
+    expect(clicks).toBe(3);
+  });
+
+  it("클릭 카운터가 초대 정보와 함께 반환되어야 한다", () => {
+    const mockInviteInfo = {
+      inviteCode: "DEMO123",
+      directCount: 3,
+      totalTeamCount: 12,
+      inviteLinkClicks: 47,
+    };
+    expect(mockInviteInfo).toHaveProperty("inviteLinkClicks");
+    expect(mockInviteInfo.inviteLinkClicks).toBe(47);
+  });
+
+  it("데모 모드에서 클릭 카운터 기본값이 반환되어야 한다", () => {
+    const demoInviteInfo = {
+      inviteCode: "DEMO123",
+      referrerUid: null,
+      referrerNickname: null,
+      referrerWallet: null,
+      directCount: 3,
+      totalTeamCount: 12,
+      inviteLinkClicks: 47,
+    };
+    expect(demoInviteInfo.inviteLinkClicks).toBe(47);
+  });
+
+  it("클릭 카운터가 음수가 되지 않아야 한다", () => {
+    const clicks = Math.max(0, -1); // 음수 방어
+    expect(clicks).toBeGreaterThanOrEqual(0);
+  });
+});

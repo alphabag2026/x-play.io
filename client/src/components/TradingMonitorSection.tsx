@@ -218,6 +218,9 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   const [showQrModal, setShowQrModal] = useState(false);
   const [showReferralStats, setShowReferralStats] = useState(false);
   const [pendingRefCode, setPendingRefCode] = useState<string | null>(null);
+  const [showChangeReferralModal, setShowChangeReferralModal] = useState(false);
+  const [changeReferralCode, setChangeReferralCode] = useState("");
+  const [changeReferralReason, setChangeReferralReason] = useState("");
   const [showXusdInfo, setShowXusdInfo] = useState(false);
   // 스테이킹 현황 (로컬 상태 시뮬레이션)
   const [stakedXusd, setStakedXusd] = useState(0);
@@ -337,6 +340,21 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
     },
     onError: (err) => toast.error(err.message),
   });
+  const { data: referralChangeStatus, refetch: refetchChangeStatus } = trpc.wallet.getMyReferralChangeStatus.useQuery(
+    undefined,
+    { enabled: !!address }
+  );
+  const requestReferralChangeMutation = trpc.wallet.requestReferralChange.useMutation({
+    onSuccess: (data) => {
+      toast.success(data.message || "추천인 변경 요청 완료!");
+      setShowChangeReferralModal(false);
+      setChangeReferralCode("");
+      setChangeReferralReason("");
+      refetchChangeStatus();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+  const trackInviteClickMutation = trpc.wallet.trackInviteClick.useMutation();
 
   // URL ref= 파라미터 자동 처리
   useEffect(() => {
@@ -1071,19 +1089,46 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                       직접 추천: <span style={{ color: C.cyan }}>{inviteInfo?.directCount ?? 0}명</span>
                       <span className="mx-2">|</span>
                       팀 규모: <span style={{ color: C.cyan }}>{inviteInfo?.totalTeamCount ?? 0}명</span>
+                      <span className="mx-2">|</span>
+                      링크 클릭: <span style={{ color: C.gold }}>{(inviteInfo as any)?.inviteLinkClicks ?? 0}회</span>
                     </div>
                   </div>
 
                   {/* 추천인 연결 상태 */}
                   {inviteInfo?.referrerUid ? (
-                    <div className="rounded-xl p-3 mb-3 flex items-center gap-2" style={{ background: `${C.green}11`, border: `1px solid ${C.green}44` }}>
-                      <Check className="w-4 h-4" style={{ color: C.green }} />
-                      <div>
-                        <div className="text-xs font-bold" style={{ color: C.green }}>추천인 연결됨</div>
-                        <div className="text-xs mt-0.5" style={{ color: C.subtext }}>
-                          {inviteInfo.referrerNickname || (inviteInfo.referrerWallet ? `${inviteInfo.referrerWallet.slice(0,6)}...${inviteInfo.referrerWallet.slice(-4)}` : "")}
+                    <div className="rounded-xl p-3 mb-3" style={{ background: `${C.green}11`, border: `1px solid ${C.green}44` }}>
+                      <div className="flex items-center gap-2">
+                        <Check className="w-4 h-4" style={{ color: C.green }} />
+                        <div className="flex-1">
+                          <div className="text-xs font-bold" style={{ color: C.green }}>추천인 연결됨</div>
+                          <div className="text-xs mt-0.5" style={{ color: C.subtext }}>
+                            {inviteInfo.referrerNickname || (inviteInfo.referrerWallet ? `${inviteInfo.referrerWallet.slice(0,6)}...${inviteInfo.referrerWallet.slice(-4)}` : "")}
+                          </div>
                         </div>
+                        {/* 변경 요청 버튼 */}
+                        {referralChangeStatus?.request?.status !== "pending" && (
+                          <button
+                            className="text-xs px-2 py-1 rounded-lg"
+                            style={{ background: C.panel2, color: C.subtext, border: `1px solid ${C.border}` }}
+                            onClick={() => setShowChangeReferralModal(true)}
+                          >
+                            변경 요청
+                          </button>
+                        )}
                       </div>
+                      {/* 변경 요청 상태 표시 */}
+                      {referralChangeStatus?.request && (
+                        <div className="mt-2 text-xs px-2 py-1 rounded-lg" style={{
+                          background: referralChangeStatus.request.status === "pending" ? `${C.gold}22` :
+                            referralChangeStatus.request.status === "approved" ? `${C.green}22` : `${C.red}22`,
+                          color: referralChangeStatus.request.status === "pending" ? C.gold :
+                            referralChangeStatus.request.status === "approved" ? C.green : C.red,
+                        }}>
+                          {referralChangeStatus.request.status === "pending" && `변경 요청 검토 중 → ${referralChangeStatus.request.newInviteCode}`}
+                          {referralChangeStatus.request.status === "approved" && `변경 승인됨 ✓`}
+                          {referralChangeStatus.request.status === "rejected" && `변경 거절됨${referralChangeStatus.request.adminNote ? `: ${referralChangeStatus.request.adminNote}` : ""}`}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="rounded-xl p-3 mb-3" style={{ background: C.panel2, border: `1px solid ${C.border}` }}>
@@ -1438,6 +1483,54 @@ ${window.location.origin}${window.location.pathname}#/?ref=${inviteInfo?.inviteC
                       </div>
                     )}
                   </div>
+                </div>
+              </div>
+            )}
+
+            {/* 추천인 변경 요청 모달 */}
+            {showChangeReferralModal && (
+              <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: "rgba(0,0,0,0.7)" }}
+                onClick={() => setShowChangeReferralModal(false)}>
+                <div className="w-full max-w-md rounded-t-3xl p-6 pb-8" style={{ background: C.panel, border: `1px solid ${C.border}` }}
+                  onClick={e => e.stopPropagation()}>
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-base font-bold" style={{ color: C.text }}>추천인 변경 요청</h3>
+                    <button onClick={() => setShowChangeReferralModal(false)}><X className="w-5 h-5" style={{ color: C.muted }} /></button>
+                  </div>
+                  <p className="text-xs mb-4" style={{ color: C.subtext }}>관리자 승인 후 추천인이 변경됩니다. 승인에 수일이 소요될 수 있습니다.</p>
+                  <div className="mb-3">
+                    <div className="text-xs mb-1 font-medium" style={{ color: C.subtext }}>새 추천인 초대코드</div>
+                    <input
+                      value={changeReferralCode}
+                      onChange={e => setChangeReferralCode(e.target.value.toUpperCase())}
+                      placeholder="새 추천인의 초대코드 입력"
+                      className="w-full px-3 py-2 rounded-xl text-sm outline-none font-mono"
+                      style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.text }}
+                      maxLength={10}
+                    />
+                  </div>
+                  <div className="mb-4">
+                    <div className="text-xs mb-1 font-medium" style={{ color: C.subtext }}>변경 사유 (선택)</div>
+                    <textarea
+                      value={changeReferralReason}
+                      onChange={e => setChangeReferralReason(e.target.value)}
+                      placeholder="변경 이유를 입력하세요..."
+                      className="w-full px-3 py-2 rounded-xl text-sm outline-none resize-none"
+                      style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.text }}
+                      rows={3}
+                      maxLength={500}
+                    />
+                  </div>
+                  <button
+                    className="w-full py-3 rounded-xl font-bold text-white disabled:opacity-50"
+                    style={{ background: C.primaryGrad }}
+                    disabled={!changeReferralCode.trim() || requestReferralChangeMutation.isPending}
+                    onClick={() => requestReferralChangeMutation.mutate({ newInviteCode: changeReferralCode.trim(), reason: changeReferralReason || undefined })}
+                  >
+                    {requestReferralChangeMutation.isPending ? (
+                      <RefreshCw className="w-4 h-4 animate-spin mx-auto" />
+                    ) : "변경 요청 제출"}
+                  </button>
                 </div>
               </div>
             )}

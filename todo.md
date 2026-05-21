@@ -525,3 +525,12 @@
 - [x] URL ?ref= 쿼리스트링 지원 (해시 + 쿼리스트링 둘 다 인식)
 - [x] 초대 통계 대시보드 월별 보너스 막대 차트 시각화 (recharts)
 - [x] 친구 지갑 연결/봇 구독 시 텔레그램 알림 발송
+
+## 초대코드 다음 단계 3가지 - 2차 (2026-05-21)
+- [x] DB: referralChangeRequests 테이블 + botUsers.inviteLinkClicks 필드
+- [x] 서버: wallet.requestReferralChange, wallet.getMyReferralChangeStatus, admin.getReferralChangeRequests, admin.approveReferralChange, admin.rejectReferralChange
+- [x] 서버: wallet.trackInviteClick (클릭 카운터 업데이트)
+- [x] 유저 UI: 친구 연결 섹션에 "추천인 변경 요청" 버튼 + 상태 표시
+- [x] 관리자 UI: 추천인 변경 요청 목록 + 승인/거절 페이지 (AdminReferralRequests.tsx)
+- [x] 크론잡: 추천 보너스 자동 지급 (기존 cronjob.ts에 구현 확인 - referral type rewardDistributions)
+- [x] 초대 링크 클릭 수 표시 (초대 통계 대시보드 + 유저 UI)

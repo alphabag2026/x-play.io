@@ -59,6 +59,7 @@ export const botUsers = mysqlTable("bot_users", {
   nickname: varchar("nickname", { length: 100 }),
   telegramChatId: varchar("telegramChatId", { length: 50 }),
   lastLoginAt: timestamp("lastLoginAt"),
+  inviteLinkClicks: int("inviteLinkClicks").default(0).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
@@ -421,3 +422,19 @@ export const signalFavorites = mysqlTable("signal_favorites", {
 });
 export type SignalFavorite = typeof signalFavorites.$inferSelect;
 export type InsertSignalFavorite = typeof signalFavorites.$inferInsert;
+
+// ─── Referral Change Requests (추천인 변경 요청) ──────────────────────────────
+export const referralChangeRequests = mysqlTable("referral_change_requests", {
+  id: int("id").autoincrement().primaryKey(),
+  requesterUid: varchar("requesterUid", { length: 20 }).notNull(),
+  currentReferrerUid: varchar("currentReferrerUid", { length: 20 }),
+  newInviteCode: varchar("newInviteCode", { length: 20 }).notNull(),
+  newReferrerUid: varchar("newReferrerUid", { length: 20 }),
+  reason: varchar("reason", { length: 500 }),
+  status: mysqlEnum("status", ["pending", "approved", "rejected"]).default("pending").notNull(),
+  adminNote: varchar("adminNote", { length: 500 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type ReferralChangeRequest = typeof referralChangeRequests.$inferSelect;
+export type InsertReferralChangeRequest = typeof referralChangeRequests.$inferInsert;
