@@ -1564,6 +1564,47 @@ export const walletRouter = router({
       return { request: req ?? null };
     }),
 
+  // 초대 코드 실시간 유효성 검사 (지갑 연결 필요 없는 공개 API)
+  validateInviteCode: publicProcedure
+    .input(z.object({
+      inviteCode: z.string().min(1).max(30),
+      walletAddress: z.string().optional(), // 자기 코드 여부 확인용
+    }))
+    .query(async ({ input }) => {
+      const code = input.inviteCode.trim().toUpperCase();
+      if (code.length < 4) {
+        return { valid: false, status: "too_short" as const, message: "코드를 더 입력해주세요" };
+      }
+      const db = await getDb();
+      if (!db) {
+        return { valid: false, status: "error" as const, message: "서버 오류가 발생했습니다" };
+      }
+      const [referrer] = await db
+        .select({ uid: botUsers.uid, nickname: botUsers.nickname, walletAddress: botUsers.walletAddress, level: botUsers.level })
+        .from(botUsers)
+        .where(eq(botUsers.inviteCode, code));
+      if (!referrer) {
+        return { valid: false, status: "not_found" as const, message: "존재하지 않는 초대코드입니다" };
+      }
+      // 자기 코드 여부 확인 (walletAddress 제공 시)
+      if (input.walletAddress) {
+        const myAddr = input.walletAddress.toLowerCase();
+        if (referrer.walletAddress.toLowerCase() === myAddr) {
+          return { valid: false, status: "self_code" as const, message: "본인의 초대코드는 사용할 수 없습니다" };
+        }
+      }
+      const displayName = referrer.nickname
+        ? referrer.nickname
+        : `${referrer.walletAddress.slice(0, 6)}...${referrer.walletAddress.slice(-4)}`;
+      return {
+        valid: true,
+        status: "valid" as const,
+        message: `✓ ${displayName}님의 초대코드입니다`,
+        referrerNickname: displayName,
+        referrerLevel: referrer.level,
+      };
+    }),
+
   // 초대 링크 클릭 카운터 업데이트 (공개 API)
   trackInviteClick: publicProcedure
     .input(z.object({ inviteCode: z.string().min(4).max(20) }))

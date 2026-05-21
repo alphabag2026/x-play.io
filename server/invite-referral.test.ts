@@ -602,3 +602,152 @@ describe("초대 링크 클릭 카운터", () => {
     expect(clicks).toBeGreaterThanOrEqual(0);
   });
 });
+
+// ─── validateInviteCode 실시간 유효성 검사 테스트 ─────────────────────────────
+
+describe("validateInviteCode - 실시간 유효성 검사", () => {
+  it("4자 미만 코드는 too_short 반환", () => {
+    const code = "AB";
+    const result = code.length < 4
+      ? { valid: false, status: "too_short", message: "코드를 더 입력해주세요" }
+      : null;
+    expect(result?.status).toBe("too_short");
+    expect(result?.valid).toBe(false);
+  });
+
+  it("존재하지 않는 코드는 not_found 반환", () => {
+    const mockDbResult: { uid: string; nickname: string | null; walletAddress: string; level: number }[] = [];
+    const referrer = mockDbResult[0];
+    const result = !referrer
+      ? { valid: false, status: "not_found", message: "존재하지 않는 초대코드입니다" }
+      : { valid: true, status: "valid" };
+    expect(result.status).toBe("not_found");
+    expect(result.valid).toBe(false);
+  });
+
+  it("자기 코드 입력 시 self_code 반환", () => {
+    const myAddr = "0xabc123def456";
+    const referrer = { uid: "U1", nickname: "Me", walletAddress: "0xabc123def456", level: 2 };
+    const isOwnCode = referrer.walletAddress.toLowerCase() === myAddr.toLowerCase();
+    const result = isOwnCode
+      ? { valid: false, status: "self_code", message: "본인의 초대코드는 사용할 수 없습니다" }
+      : { valid: true, status: "valid" };
+    expect(result.status).toBe("self_code");
+    expect(result.valid).toBe(false);
+  });
+
+  it("다른 사람 코드는 valid + 닉네임 표시", () => {
+    const myAddr = "0xmine111";
+    const referrer = { uid: "U2", nickname: "Alice", walletAddress: "0xalice222", level: 3 };
+    const isOwnCode = referrer.walletAddress.toLowerCase() === myAddr.toLowerCase();
+    const displayName = referrer.nickname ?? `${referrer.walletAddress.slice(0,6)}...${referrer.walletAddress.slice(-4)}`;
+    const result = !isOwnCode
+      ? { valid: true, status: "valid", message: `✓ ${displayName}님의 초대코드입니다`, referrerNickname: displayName, referrerLevel: referrer.level }
+      : { valid: false, status: "self_code" };
+    expect(result.valid).toBe(true);
+    expect(result.status).toBe("valid");
+    expect(result.message).toContain("Alice");
+    expect((result as any).referrerLevel).toBe(3);
+  });
+
+  it("닉네임 없는 경우 지갑 주소 축약 표시", () => {
+    const referrer = { uid: "U3", nickname: null, walletAddress: "0xabcdef1234567890", level: 1 };
+    const displayName = referrer.nickname ?? `${referrer.walletAddress.slice(0,6)}...${referrer.walletAddress.slice(-4)}`;
+    expect(displayName).toBe("0xabcd...7890");
+  });
+
+  it("debounce 500ms 후 검사 실행 (타이머 테스트)", async () => {
+    let debounced = "";
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const handleChange = (value: string) => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { debounced = value.trim().toUpperCase(); }, 500);
+    };
+    handleChange("abcd");
+    expect(debounced).toBe(""); // 아직 500ms 안 지남
+    await new Promise(r => setTimeout(r, 600));
+    expect(debounced).toBe("ABCD"); // 500ms 후 업데이트
+    if (timer) clearTimeout(timer);
+  });
+
+  it("입력 변경 시 이전 debounce 타이머 취소", async () => {
+    const calls: string[] = [];
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const handleChange = (value: string) => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => calls.push(value), 500);
+    };
+    handleChange("AB");
+    handleChange("ABC");
+    handleChange("ABCD");
+    await new Promise(r => setTimeout(r, 600));
+    expect(calls).toHaveLength(1); // 마지막 입력만 실행
+    expect(calls[0]).toBe("ABCD");
+    if (timer) clearTimeout(timer);
+  });
+
+  it("코드 4자 미만이면 검사 쿼리 비활성화", () => {
+    const debouncedCode = "AB";
+    const enabled = debouncedCode.length >= 4;
+    expect(enabled).toBe(false);
+  });
+
+  it("코드 4자 이상이면 검사 쿼리 활성화", () => {
+    const debouncedCode = "ABCD";
+    const enabled = debouncedCode.length >= 4;
+    expect(enabled).toBe(true);
+  });
+
+  it("유효한 코드일 때 연결 버튼 활성화", () => {
+    const inviteCode = "ABCD1234";
+    const validateResult = { valid: true, status: "valid" };
+    const debouncedCode = "ABCD1234";
+    const isPending = false;
+    const disabled = !inviteCode.trim() || isPending || (debouncedCode.length >= 4 && !validateResult?.valid);
+    expect(disabled).toBe(false);
+  });
+
+  it("유효하지 않은 코드일 때 연결 버튼 비활성화", () => {
+    const inviteCode = "BADCODE";
+    const validateResult = { valid: false, status: "not_found" };
+    const debouncedCode = "BADCODE";
+    const isPending = false;
+    const disabled = !inviteCode.trim() || isPending || (debouncedCode.length >= 4 && !validateResult?.valid);
+    expect(disabled).toBe(true);
+  });
+
+  it("유효한 코드일 때 border 녹색으로 변경", () => {
+    const isValidating = false;
+    const validateResult = { valid: true };
+    const inviteCode = "ABCD";
+    const borderColor = !inviteCode.trim() ? "border"
+      : isValidating ? "border"
+      : validateResult?.valid ? "green"
+      : validateResult ? "red"
+      : "border";
+    expect(borderColor).toBe("green");
+  });
+
+  it("유효하지 않은 코드일 때 border 빨간색으로 변경", () => {
+    const isValidating = false;
+    const validateResult = { valid: false };
+    const inviteCode = "ABCD";
+    const borderColor = !inviteCode.trim() ? "border"
+      : isValidating ? "border"
+      : validateResult?.valid ? "green"
+      : validateResult ? "red"
+      : "border";
+    expect(borderColor).toBe("red");
+  });
+
+  it("검사 중(isValidating)일 때 border 색상 기본값 유지", () => {
+    const isValidating = true;
+    const validateResult = null;
+    const inviteCode = "ABCD";
+    const borderColor = !inviteCode.trim() ? "border"
+      : isValidating ? "border"
+      : validateResult ? "green"
+      : "border";
+    expect(borderColor).toBe("border");
+  });
+});

@@ -211,6 +211,7 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
   const walletConnected = isConnected;
   const [profileTab, setProfileTab] = useState<"direct" | "indirect">("direct");
   const [inviteCode, setInviteCode] = useState("");
+  const [debouncedInviteCode, setDebouncedInviteCode] = useState("");
   const [showInvitePanel, setShowInvitePanel] = useState(false);
   const [copiedInviteCode, setCopiedInviteCode] = useState(false);
   const [copiedInviteLink, setCopiedInviteLink] = useState(false);
@@ -355,6 +356,24 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
     onError: (err) => toast.error(err.message),
   });
   const trackInviteClickMutation = trpc.wallet.trackInviteClick.useMutation();
+
+  // 초대 코드 입력 debounce (500ms)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedInviteCode(inviteCode.trim().toUpperCase());
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [inviteCode]);
+
+  // 실시간 유효성 검사 쿼리
+  const { data: validateResult, isFetching: isValidating } = trpc.wallet.validateInviteCode.useQuery(
+    { inviteCode: debouncedInviteCode, walletAddress: address ?? undefined },
+    {
+      enabled: debouncedInviteCode.length >= 4,
+      retry: false,
+      staleTime: 10000,
+    }
+  );
 
   // URL ref= 파라미터 자동 처리
   useEffect(() => {
@@ -1139,13 +1158,23 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                           onChange={e => setInviteCode(e.target.value.toUpperCase())}
                           placeholder="초대 코드를 입력하세요"
                           className="flex-1 px-3 py-2 rounded-xl text-sm outline-none font-mono"
-                          style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.text }}
+                          style={{
+                            background: C.bg,
+                            border: `1px solid ${
+                              !inviteCode.trim() ? C.border
+                              : isValidating ? C.border
+                              : validateResult?.valid ? C.green
+                              : validateResult ? C.red
+                              : C.border
+                            }`,
+                            color: C.text
+                          }}
                           maxLength={10}
                         />
                         <button
                           className="px-4 py-2 rounded-xl text-sm font-bold text-white flex items-center gap-1 disabled:opacity-50"
-                          style={{ background: C.primaryGrad }}
-                          disabled={!inviteCode.trim() || connectReferralMutation.isPending}
+                          style={{ background: validateResult?.valid ? C.green : C.primaryGrad }}
+                          disabled={!inviteCode.trim() || connectReferralMutation.isPending || (debouncedInviteCode.length >= 4 && !validateResult?.valid)}
                           onClick={() => {
                             if (!inviteCode.trim()) return;
                             connectReferralMutation.mutate({ inviteCode: inviteCode.trim() });
@@ -1158,6 +1187,18 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                           )}
                         </button>
                       </div>
+                      {/* 실시간 유효성 검사 메시지 */}
+                      {inviteCode.trim().length >= 4 && (
+                        <div className="mt-2 text-xs flex items-center gap-1.5" style={{
+                          color: isValidating ? C.subtext : validateResult?.valid ? C.green : validateResult ? C.red : C.subtext
+                        }}>
+                          {isValidating ? (
+                            <><RefreshCw className="w-3 h-3 animate-spin" /> 코드 확인 중...</>
+                          ) : validateResult ? (
+                            <>{validateResult.valid ? "✓" : "✗"} {validateResult.message}</>
+                          ) : null}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1216,13 +1257,23 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                       onChange={e => setInviteCode(e.target.value.toUpperCase())}
                       placeholder="초대 코드를 입력하세요"
                       className="flex-1 px-3 py-2.5 rounded-xl text-sm outline-none font-mono"
-                      style={{ background: C.panel2, border: `1px solid ${C.border}`, color: C.text }}
+                      style={{
+                        background: C.panel2,
+                        border: `1px solid ${
+                          !inviteCode.trim() ? C.border
+                          : isValidating ? C.border
+                          : validateResult?.valid ? C.green
+                          : validateResult ? C.red
+                          : C.border
+                        }`,
+                        color: C.text
+                      }}
                       maxLength={10}
                     />
                     <button
                       className="px-4 py-2.5 rounded-xl text-sm font-bold text-white flex items-center gap-1 disabled:opacity-50"
-                      style={{ background: C.primaryGrad }}
-                      disabled={!inviteCode.trim() || connectReferralMutation.isPending}
+                      style={{ background: validateResult?.valid ? C.green : C.primaryGrad }}
+                      disabled={!inviteCode.trim() || connectReferralMutation.isPending || (debouncedInviteCode.length >= 4 && !validateResult?.valid)}
                       onClick={() => {
                         if (!inviteCode.trim()) return;
                         connectReferralMutation.mutate({ inviteCode: inviteCode.trim() });
@@ -1235,6 +1286,18 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                       )}
                     </button>
                   </div>
+                  {/* 실시간 유효성 검사 메시지 */}
+                  {inviteCode.trim().length >= 4 && (
+                    <div className="mt-2 text-xs flex items-center gap-1.5 px-1" style={{
+                      color: isValidating ? C.subtext : validateResult?.valid ? C.green : validateResult ? C.red : C.subtext
+                    }}>
+                      {isValidating ? (
+                        <><RefreshCw className="w-3 h-3 animate-spin" /> 코드 확인 중...</>
+                      ) : validateResult ? (
+                        <>{validateResult.valid ? "✓" : "✗"} {validateResult.message}</>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
               )}
               {!showInvitePanel && inviteInfo?.referrerUid && (
