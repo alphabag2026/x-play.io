@@ -747,7 +747,7 @@ function RevenueForecastSection() {
           </div>
           <div className="bg-[oklch(0.15_0.025_260)] rounded-lg p-3 border border-[oklch(0.22_0.035_260)]">
             <div className="text-[10px] text-gray-400 uppercase">총 투자액</div>
-            <div className="text-lg font-bold text-white">${Number(summary.totalInvested).toLocaleString()}</div>
+            <div className="text-lg font-bold text-white">${Number((summary as any).totalInvestment ?? (summary as any).totalInvested ?? 0).toLocaleString()}</div>
           </div>
           <div className="bg-[oklch(0.15_0.025_260)] rounded-lg p-3 border border-[oklch(0.22_0.035_260)]">
             <div className="text-[10px] text-gray-400 uppercase">예상 일 수익</div>
@@ -755,7 +755,7 @@ function RevenueForecastSection() {
           </div>
           <div className="bg-[oklch(0.15_0.025_260)] rounded-lg p-3 border border-[oklch(0.22_0.035_260)]">
             <div className="text-[10px] text-gray-400 uppercase">{forecastDays}일 예상 총 수익</div>
-            <div className="text-lg font-bold text-cyan-400">${Number(summary.totalExpected).toLocaleString()}</div>
+            <div className="text-lg font-bold text-cyan-400">${Number((summary as any).totalProjected ?? (summary as any).totalExpected ?? 0).toLocaleString()}</div>
           </div>
         </div>
       )}
