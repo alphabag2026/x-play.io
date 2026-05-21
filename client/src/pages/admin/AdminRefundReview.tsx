@@ -102,8 +102,8 @@ export default function AdminRefundReview() {
               <p className="text-lg font-bold text-green-400">₮{parseFloat(payoutBalance.balance.usdtBalance).toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
             </div>
             <div className="text-right">
-              <p className="text-xs text-[oklch(0.5_0.02_260)]">MATIC (가스)</p>
-              <p className="text-sm font-medium text-orange-400">{parseFloat(payoutBalance.balance.maticBalance).toFixed(4)}</p>
+              <p className="text-xs text-[oklch(0.5_0.02_260)]">BNB (가스)</p>
+              <p className="text-sm font-medium text-orange-400">{parseFloat(payoutBalance.balance.bnbBalance).toFixed(4)}</p>
             </div>
           </div>
         </div>
@@ -148,7 +148,7 @@ export default function AdminRefundReview() {
                   </Badge></td>
                   <td className="px-4 py-3">
                     {req.txHash ? (
-                      <a href={`https://polygonscan.com/tx/${req.txHash}`} target="_blank" rel="noopener noreferrer"
+                      <a href={`https://bscscan.com/tx/${req.txHash}`} target="_blank" rel="noopener noreferrer"
                         className="font-mono text-xs text-blue-400 hover:text-blue-300 underline">
                         {req.txHash.slice(0, 10)}...
                       </a>
@@ -210,7 +210,7 @@ export default function AdminRefundReview() {
                 </div>
                 {autoTransfer && (
                   <div className="mt-2 pt-2 border-t border-[oklch(0.22_0.035_260)]">
-                    <p className="text-xs text-green-400">Polygon 네트워크를 통해 USDT가 자동 전송됩니다.</p>
+                    <p className="text-xs text-green-400">BSC (BNB Smart Chain) 네트워크를 통해 USDT가 자동 전송됩니다.</p>
                   </div>
                 )}
               </div>

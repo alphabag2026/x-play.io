@@ -40,7 +40,8 @@ const XP_BASE_PRICE = 0.0842;
 const XUSD_BASE_PRICE = 1.0003;
 const TOKENS = ["WETH", "USDC", "XP", "IDL", "XUSD", "WBTC", "MATIC", "BNB", "LINK", "UNI"];
 const PROTOCOLS = ["uniswap", "quickswap", "pancakeswap", "sushiswap", "curve"];
-const CHAINS_LIST = ["POLYGON", "BSC", "ETHEREUM", "ARBITRUM", "OPTIMISM"];
+// BSC 체인 위주로 설정 (USDT는 BSC BEP-20 기준)
+const CHAINS_LIST = ["BSC", "BSC", "BSC", "ETHEREUM", "ARBITRUM"];
 const FEE_TOKENS: Record<string, string> = { POLYGON: "MATIC", BSC: "BNB", ETHEREUM: "ETH", ARBITRUM: "ETH", OPTIMISM: "ETH" };
 const SIGNAL_PAIRS = ["XP/USDT", "BTC/USDT", "ETH/USDT", "BNB/USDT", "SOL/USDT", "XUSD/USDT"];
 

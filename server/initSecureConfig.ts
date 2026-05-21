@@ -35,7 +35,7 @@ export async function initSecureConfig(): Promise<void> {
       .from(systemSettings)
       .where(eq(systemSettings.key, "polygon_rpc_url"));
 
-    const rpcUrl = rpcRow?.value || process.env.POLYGON_RPC_URL || "";
+    const rpcUrl = rpcRow?.value || process.env.BSC_RPC_URL || process.env.POLYGON_RPC_URL || "";
 
     // 런타임 캐시에 설정
     setPrivateKeyFromDb(decryptedKey, rpcUrl);

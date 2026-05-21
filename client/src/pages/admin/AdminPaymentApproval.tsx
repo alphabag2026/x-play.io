@@ -198,7 +198,7 @@ export default function AdminPaymentApproval() {
               <input
                 value={depositNetwork}
                 onChange={(e) => setDepositNetwork(e.target.value)}
-                placeholder="Polygon (MATIC)"
+                placeholder="BSC (BEP-20)"
                 className="w-full px-3 py-2 rounded-lg bg-[oklch(0.08_0.015_260)] border border-[oklch(0.2_0.03_260)] text-white text-sm focus:border-[oklch(0.55_0.22_25)] focus:outline-none"
               />
             </div>
@@ -420,7 +420,7 @@ export default function AdminPaymentApproval() {
                               <Copy className="w-3 h-3" />
                             </button>
                             <a
-                              href={`https://polygonscan.com/tx/${payment.txHash}`}
+                              href={`https://bscscan.com/tx/${payment.txHash}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-[oklch(0.55_0.22_25)] hover:text-[oklch(0.65_0.22_25)]"

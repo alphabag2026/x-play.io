@@ -1555,7 +1555,7 @@ const refundRouter = router({
   getPayoutBalance: customAdminProcedure
     .query(async ({ ctx }) => {
       if ((ctx as any).isAdminDemo) {
-        return { configured: true, balance: { usdtBalance: "15420.50", maticBalance: "125.30", address: "0x742d35Cc6634C0532925a3b844Bc9e7595f2bD18" } };
+        return { configured: true, balance: { usdtBalance: "15420.50", bnbBalance: "125.30", address: "0x742d35Cc6634C0532925a3b844Bc9e7595f2bD18" } };
       }
       if (!isAutoTransferConfigured()) {
         return { configured: false, balance: null };
@@ -1603,7 +1603,7 @@ const secureConfigRouter = router({
         await db.insert(systemSettings).values({
           key: "polygon_rpc_url",
           value: input.rpcUrl,
-          description: "Polygon RPC endpoint URL",
+          description: "BSC (BNB Smart Chain) RPC endpoint URL",
           category: "security",
           updatedBy: ctx.adminUser?.id,
         }).onDuplicateKeyUpdate({
@@ -1612,7 +1612,7 @@ const secureConfigRouter = router({
       }
 
       // 런타임에 바로 적용
-      setPrivateKeyFromDb(input.privateKey, input.rpcUrl || process.env.POLYGON_RPC_URL || "");
+      setPrivateKeyFromDb(input.privateKey, input.rpcUrl || process.env.BSC_RPC_URL || process.env.POLYGON_RPC_URL || "");
 
       // 감사 로그
       await db.insert(auditLogs).values({
@@ -1655,15 +1655,15 @@ const secureConfigRouter = router({
   // RPC URL 조회
   getRpcUrl: customAdminProcedure
     .query(async ({ ctx }) => {
-      if ((ctx as any).isAdminDemo) return { url: "https://polygon-rpc.com", source: "database" };
+      if ((ctx as any).isAdminDemo) return { url: "https://bsc-dataseed.binance.org/", source: "database" };
       const db = await getDb();
-      if (!db) return { url: process.env.POLYGON_RPC_URL || "", source: "env" };
+      if (!db) return { url: process.env.BSC_RPC_URL || process.env.POLYGON_RPC_URL || "", source: "env" };
 
       const [dbRpc] = await db.select().from(systemSettings).where(eq(systemSettings.key, "polygon_rpc_url"));
       if (dbRpc?.value) {
         return { url: dbRpc.value, source: "database" };
       }
-      return { url: process.env.POLYGON_RPC_URL || "", source: "env" };
+      return { url: process.env.BSC_RPC_URL || process.env.POLYGON_RPC_URL || "", source: "env" };
     }),
 
   // 프라이빗 키 삭제
@@ -1835,8 +1835,8 @@ const contractsRouter = router({
       if ((ctx as any).isAdminDemo) {
         const demoContracts = [
           { id: 1, address: "0x55d398326f99059fF775485246999027B3197955", label: "USDT (BSC)", type: "exchange" as const, network: "bsc", balance: "125000.00", isActive: true, createdAt: new Date(Date.now() - 60 * 86400000) },
-          { id: 2, address: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F", label: "USDT (Polygon)", type: "exchange" as const, network: "polygon", balance: "89500.00", isActive: true, createdAt: new Date(Date.now() - 45 * 86400000) },
-          { id: 3, address: "0x1234567890abcdef1234567890abcdef12345678", label: "Reward Pool", type: "reward" as const, network: "polygon", balance: "45200.00", isActive: true, createdAt: new Date(Date.now() - 30 * 86400000) },
+          { id: 2, address: "0x55d398326f99059fF775485246999027B3197955", label: "USDT (BSC BEP-20)", type: "exchange" as const, network: "bsc", balance: "89500.00", isActive: true, createdAt: new Date(Date.now() - 45 * 86400000) },
+          { id: 3, address: "0x1234567890abcdef1234567890abcdef12345678", label: "Reward Pool", type: "reward" as const, network: "bsc", balance: "45200.00", isActive: true, createdAt: new Date(Date.now() - 30 * 86400000) },
         ];
         return demoContracts.filter(c => !input.type || c.type === input.type);
       }
@@ -1932,7 +1932,7 @@ const settingsRouter = router({
     if ((ctx as any).isAdminDemo) {
       return [
         { id: 1, key: "deposit_address", value: "0x742d35Cc6634C0532925a3b844Bc9e7595f2bD18", description: "USDT deposit address", category: "payment", updatedBy: 1, updatedAt: new Date(Date.now() - 30 * 86400000) },
-        { id: 2, key: "deposit_network", value: "Polygon (MATIC)", description: "Deposit network", category: "payment", updatedBy: 1, updatedAt: new Date(Date.now() - 30 * 86400000) },
+        { id: 2, key: "deposit_network", value: "BSC (BEP-20)", description: "Deposit network", category: "payment", updatedBy: 1, updatedAt: new Date(Date.now() - 30 * 86400000) },
         { id: 3, key: "payment_notice", value: "Please send exact amount. Transactions are verified within 30 minutes.", description: "Payment notice message", category: "payment", updatedBy: 1, updatedAt: new Date(Date.now() - 30 * 86400000) },
         { id: 4, key: "site_name", value: "XPlayBot", description: "Site name", category: "general", updatedBy: 1, updatedAt: new Date(Date.now() - 90 * 86400000) },
         { id: 5, key: "maintenance_mode", value: "false", description: "Maintenance mode toggle", category: "general", updatedBy: 1, updatedAt: new Date(Date.now() - 90 * 86400000) },

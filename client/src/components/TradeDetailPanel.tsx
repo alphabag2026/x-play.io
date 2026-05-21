@@ -224,7 +224,7 @@ function ExecutionSection({ trade }: { trade: TradeDetailData }) {
   const volume = trade.volume ?? (trade.amount ?? 2.85);
   const totalProfit = trade.totalProfit ?? (trade.yieldAmt ?? volume * spread / 100);
   const fees = trade.fees ?? (volume * 0.001);
-  const feeToken = trade.feeToken ?? trade.chain ?? "MATIC";
+  const feeToken = trade.feeToken ?? trade.chain ?? "BNB";
 
   const fmtNum = (v: number, digits = 6) => {
     if (v >= 1000) return v.toFixed(2);
@@ -272,7 +272,7 @@ function getExplorerUrl(chain: string, hash: string): string {
     ARBITRUM:  "https://arbiscan.io",
     OPTIMISM:  "https://optimistic.etherscan.io",
   };
-  const explorerBase = base[chain.toUpperCase()] ?? "https://polygonscan.com";
+  const explorerBase = base[chain.toUpperCase()] ?? "https://bscscan.com";
   if (isShort) return explorerBase;
   return `${explorerBase}/tx/${cleanHash}`;
 }
@@ -288,7 +288,7 @@ const CHAIN_COLORS: Record<string, string> = {
 // ─── 정보 섹션 ───────────────────────────────────────────────────────────────
 function InfoSection({ trade }: { trade: TradeDetailData }) {
   const taskId = trade.taskId ?? trade.id;
-  const chain = (trade.chain ?? "POLYGON").toUpperCase();
+  const chain = (trade.chain ?? "BSC").toUpperCase();
   const chainColor = CHAIN_COLORS[chain] ?? C.accent;
   const timeAgo = trade.secsAgo < 60
     ? `${trade.secsAgo}초 전`

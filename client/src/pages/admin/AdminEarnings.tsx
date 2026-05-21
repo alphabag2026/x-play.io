@@ -252,7 +252,7 @@ export default function AdminEarnings() {
                         <div className="flex items-center gap-1">
                           <Badge className="text-xs bg-green-500/20 text-green-300 border-green-500/30">자동 전송</Badge>
                           {r.autoTxHash && (
-                            <a href={`https://polygonscan.com/tx/${r.autoTxHash}`} target="_blank" rel="noopener noreferrer"
+                            <a href={`https://bscscan.com/tx/${r.autoTxHash}`} target="_blank" rel="noopener noreferrer"
                               className="p-0.5 rounded hover:bg-[oklch(0.2_0.03_260)] transition-colors" title={r.autoTxHash}>
                               <ExternalLink className="w-3 h-3 text-blue-400" />
                             </a>

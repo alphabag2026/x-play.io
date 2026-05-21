@@ -1,11 +1,11 @@
 /**
  * USDT Auto Transfer Service
- * Polygon 네트워크에서 USDT(ERC-20) 자동 송금
- * 관리자 환급 승인 시 자동으로 사용자 지갑으로 USDT 전송
+ * BNB Smart Chain(BSC)에서 USDT(BEP-20) 자동 송금
+ * 관리자 환급 승인 또는 크론잡 자동 배분 시 사용자 지갑으로 USDT 전송
  */
 import { ethers } from "ethers";
 
-// ERC-20 Transfer ABI (minimal)
+// BEP-20 Transfer ABI (minimal)
 const ERC20_ABI = [
   "function transfer(address to, uint256 amount) returns (bool)",
   "function balanceOf(address owner) view returns (uint256)",
@@ -13,8 +13,11 @@ const ERC20_ABI = [
   "function symbol() view returns (string)",
 ];
 
-// Polygon USDT Contract Address
-const POLYGON_USDT_ADDRESS = "0xc2132D05D31c914a87C6611C10748AEb04B58e8F";
+// BSC USDT Contract Address (BEP-20 USDT on BNB Smart Chain)
+const BSC_USDT_ADDRESS = "0x55d398326f99059fF775485246999027B3197955";
+
+// BSC Mainnet RPC (public fallback)
+const BSC_RPC_URL = "https://bsc-dataseed1.binance.org/";
 
 interface TransferResult {
   success: boolean;
@@ -45,21 +48,22 @@ export function setPrivateKeyFromDb(privateKey: string, rpcUrl: string): void {
 function getTransferConfig(): TransferConfig | null {
   // 1. 런타임 캐시 (DB 암호화 키) 우선
   const privateKey = _cachedPrivateKey || process.env.PAYOUT_PRIVATE_KEY;
-  const rpcUrl = _cachedRpcUrl || process.env.POLYGON_RPC_URL;
+  // BSC RPC: DB 캐시 → 환경변수 BSC_RPC_URL → 공개 BSC RPC 폴백
+  const rpcUrl = _cachedRpcUrl || process.env.BSC_RPC_URL || BSC_RPC_URL;
 
-  if (!rpcUrl || !privateKey) {
+  if (!privateKey) {
     return null;
   }
 
   return {
     rpcUrl,
     privateKey,
-    usdtAddress: process.env.USDT_CONTRACT_ADDRESS || POLYGON_USDT_ADDRESS,
+    usdtAddress: process.env.USDT_CONTRACT_ADDRESS || BSC_USDT_ADDRESS,
   };
 }
 
 /**
- * USDT 자동 송금 실행
+ * BSC USDT 자동 송금 실행
  * @param toAddress 수신자 지갑 주소
  * @param amount USDT 금액 (문자열, 예: "100.50")
  * @returns TransferResult
@@ -73,7 +77,7 @@ export async function transferUSDT(
   if (!config) {
     return {
       success: false,
-      error: "USDT transfer not configured. Set POLYGON_RPC_URL and PAYOUT_PRIVATE_KEY environment variables.",
+      error: "USDT transfer not configured. Set PAYOUT_PRIVATE_KEY environment variable.",
     };
   }
 
@@ -83,14 +87,14 @@ export async function transferUSDT(
       return { success: false, error: `Invalid wallet address: ${toAddress}` };
     }
 
-    // Provider 및 Wallet 설정
+    // BSC Provider 및 Wallet 설정
     const provider = new ethers.JsonRpcProvider(config.rpcUrl);
     const wallet = new ethers.Wallet(config.privateKey, provider);
 
-    // USDT 컨트랙트 인스턴스
+    // BSC USDT 컨트랙트 인스턴스
     const usdtContract = new ethers.Contract(config.usdtAddress!, ERC20_ABI, wallet);
 
-    // Decimals 확인 (Polygon USDT = 6)
+    // Decimals 확인 (BSC USDT = 18)
     const decimals = await usdtContract.decimals();
     const amountInWei = ethers.parseUnits(amount, decimals);
 
@@ -104,24 +108,23 @@ export async function transferUSDT(
       };
     }
 
-    // 가스 추정
+    // 가스 추정 (BSC는 gasPrice 방식 사용)
     const gasEstimate = await usdtContract.transfer.estimateGas(toAddress, amountInWei);
     const feeData = await provider.getFeeData();
 
-    // 트랜잭션 실행
+    // BSC 트랜잭션 실행 (EIP-1559 미지원 → gasPrice 사용)
     const tx = await usdtContract.transfer(toAddress, amountInWei, {
       gasLimit: gasEstimate * BigInt(120) / BigInt(100), // 20% 여유
-      maxFeePerGas: feeData.maxFeePerGas,
-      maxPriorityFeePerGas: feeData.maxPriorityFeePerGas,
+      gasPrice: feeData.gasPrice, // BSC는 gasPrice 방식
     });
 
-    console.log(`[USDT Transfer] Tx sent: ${tx.hash} | To: ${toAddress} | Amount: ${amount} USDT`);
+    console.log(`[BSC USDT Transfer] Tx sent: ${tx.hash} | To: ${toAddress} | Amount: ${amount} USDT`);
 
-    // 트랜잭션 확인 대기
-    const receipt = await tx.wait(2); // 2 confirmations
+    // 트랜잭션 확인 대기 (BSC는 3 confirmations 권장)
+    const receipt = await tx.wait(3);
 
     if (receipt && receipt.status === 1) {
-      console.log(`[USDT Transfer] Confirmed: ${tx.hash} | Gas used: ${receipt.gasUsed.toString()}`);
+      console.log(`[BSC USDT Transfer] Confirmed: ${tx.hash} | Gas used: ${receipt.gasUsed.toString()}`);
       return {
         success: true,
         txHash: tx.hash,
@@ -136,7 +139,7 @@ export async function transferUSDT(
       };
     }
   } catch (err: any) {
-    console.error(`[USDT Transfer] Error:`, err.message);
+    console.error(`[BSC USDT Transfer] Error:`, err.message);
     return {
       success: false,
       error: err.message || "Unknown transfer error",
@@ -145,11 +148,11 @@ export async function transferUSDT(
 }
 
 /**
- * 페이아웃 지갑 잔액 조회
+ * 페이아웃 지갑 잔액 조회 (BSC)
  */
 export async function getPayoutWalletBalance(): Promise<{
   usdtBalance: string;
-  maticBalance: string;
+  bnbBalance: string;
   address: string;
 } | null> {
   const config = getTransferConfig();
@@ -162,15 +165,15 @@ export async function getPayoutWalletBalance(): Promise<{
 
     const decimals = await usdtContract.decimals();
     const usdtBalance = await usdtContract.balanceOf(wallet.address);
-    const maticBalance = await provider.getBalance(wallet.address);
+    const bnbBalance = await provider.getBalance(wallet.address);
 
     return {
       usdtBalance: ethers.formatUnits(usdtBalance, decimals),
-      maticBalance: ethers.formatEther(maticBalance),
+      bnbBalance: ethers.formatEther(bnbBalance),
       address: wallet.address,
     };
   } catch (err: any) {
-    console.error("[USDT Balance] Error:", err.message);
+    console.error("[BSC USDT Balance] Error:", err.message);
     return null;
   }
 }
@@ -180,6 +183,13 @@ export async function getPayoutWalletBalance(): Promise<{
  */
 export function isAutoTransferConfigured(): boolean {
   const hasDbKey = !!(_cachedPrivateKey && _cachedRpcUrl);
-  const hasEnvKey = !!(process.env.POLYGON_RPC_URL && process.env.PAYOUT_PRIVATE_KEY);
+  const hasEnvKey = !!(process.env.PAYOUT_PRIVATE_KEY);
   return hasDbKey || hasEnvKey;
+}
+
+/**
+ * BSC BscScan 트랜잭션 URL 생성
+ */
+export function getBscScanUrl(txHash: string): string {
+  return `https://bscscan.com/tx/${txHash}`;
 }

@@ -88,7 +88,8 @@ function randomHash() {
   return h.slice(0, 6) + "..." + h.slice(-6);
 }
 
-const CHAINS_LIST = ["POLYGON", "BSC", "ETHEREUM", "ARBITRUM", "OPTIMISM"];
+// BSC 체인 위주로 설정 (USDT는 BSC BEP-20 기준)
+const CHAINS_LIST = ["BSC", "BSC", "BSC", "ETHEREUM", "ARBITRUM"];
 const FEE_TOKENS: Record<string, string> = { POLYGON: "MATIC", BSC: "BNB", ETHEREUM: "ETH", ARBITRUM: "ETH", OPTIMISM: "ETH" };
 
 interface TradeItem {

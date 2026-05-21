@@ -7,10 +7,17 @@ import { toast } from "sonner";
 import { useI18n } from "@/i18n";
 import { useAdminDemo } from "@/hooks/useAdminDemo";
 
+const BSC_DEFAULT_RPC = "https://bsc-dataseed.binance.org/";
+const BSC_RPC_OPTIONS = [
+  { label: "Binance Official (무료)", url: "https://bsc-dataseed.binance.org/" },
+  { label: "Binance Official 2 (무료)", url: "https://bsc-dataseed1.binance.org/" },
+  { label: "Binance Official 3 (무료)", url: "https://bsc-dataseed2.binance.org/" },
+];
+
 function PrivateKeyManagement() {
   const { isDemo, demoGuard } = useAdminDemo();
   const [privateKey, setPrivateKey] = useState("");
-  const [rpcUrl, setRpcUrl] = useState("");
+  const [rpcUrl, setRpcUrl] = useState(BSC_DEFAULT_RPC);
   const [showKey, setShowKey] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -107,13 +114,30 @@ function PrivateKeyManagement() {
             </div>
           </div>
           <div>
-            <label className="text-xs text-[oklch(0.55_0.02_260)] mb-1.5 block">Polygon RPC URL (optional)</label>
+            <label className="text-xs text-[oklch(0.55_0.02_260)] mb-1.5 block">BSC RPC URL</label>
             <Input
               value={rpcUrl}
               onChange={(e) => setRpcUrl(e.target.value.trim())}
-              placeholder="https://polygon-rpc.com"
-              className="bg-[oklch(0.1_0.02_260)] border-[oklch(0.22_0.035_260)] text-white text-xs"
+              placeholder="https://bsc-dataseed.binance.org/"
+              className="bg-[oklch(0.1_0.02_260)] border-[oklch(0.22_0.035_260)] text-white text-xs mb-1.5"
             />
+            <div className="flex flex-wrap gap-1">
+              {BSC_RPC_OPTIONS.map((opt) => (
+                <button
+                  key={opt.url}
+                  type="button"
+                  onClick={() => setRpcUrl(opt.url)}
+                  className={`text-xs px-2 py-0.5 rounded border transition-colors ${
+                    rpcUrl === opt.url
+                      ? "bg-yellow-500/20 border-yellow-500/40 text-yellow-400"
+                      : "bg-[oklch(0.1_0.02_260)] border-[oklch(0.2_0.03_260)] text-[oklch(0.55_0.02_260)] hover:text-white"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-[oklch(0.45_0.02_260)] mt-1">BSC BEP-20 USDT 자동 출금에 사용됩니다</p>
           </div>
           <Button
             onClick={() => { if (demoGuard()) return; setKeyMutation.mutate({ privateKey, rpcUrl: rpcUrl || undefined }); }}

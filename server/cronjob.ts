@@ -237,7 +237,7 @@ export async function runDailyRoiDistribution(): Promise<CronJobResult> {
               if (user.telegramChatId) {
                 sendMessage({
                   chatId: user.telegramChatId,
-                  text: `💸 <b>USDT 자동 출금 완료</b>\n\n금액: ${newPending.toFixed(4)} USDT\n주소: ${user.receiveAddress.slice(0, 10)}...\nTx: <a href="https://polygonscan.com/tx/${autoTxHash}">${autoTxHash.slice(0, 16)}...</a>`,
+                  text: `💸 <b>USDT 자동 출금 완료</b>\n\n금액: ${newPending.toFixed(4)} USDT\n주소: ${user.receiveAddress.slice(0, 10)}...\nTx: <a href="https://bscscan.com/tx/${autoTxHash}">${autoTxHash.slice(0, 16)}...</a>`,
                   parseMode: "HTML",
                 }).catch(() => {});
               }
