@@ -59,14 +59,42 @@ function scrollToSection(id: string) {
 }
 
 // ─── Language Hook ─────────────────────────────────────────────────────────────
+const SUPPORTED_LANGS: HomeLang[] = ["en", "ko", "zh", "ja", "vi", "th", "id", "ru", "ar", "es", "pt", "de", "fr", "tr"];
+const RTL_LANGS: HomeLang[] = ["ar"];
+
+function detectBrowserLang(): HomeLang {
+  const nav = navigator.language || (navigator as any).userLanguage || "";
+  const primary = nav.split("-")[0].toLowerCase();
+  // Map browser language codes to supported langs
+  const map: Record<string, HomeLang> = {
+    ko: "ko", kr: "ko",
+    zh: "zh", cn: "zh",
+    ja: "ja", jp: "ja",
+    vi: "vi",
+    th: "th",
+    id: "id",
+    ru: "ru",
+    ar: "ar",
+    es: "es",
+    pt: "pt",
+    de: "de",
+    fr: "fr",
+    tr: "tr",
+    en: "en",
+  };
+  return map[primary] || "en";
+}
+
 function useHomeLang() {
   const [lang, setLangState] = useState<HomeLang>(() => {
     const saved = localStorage.getItem("xplaybot-lang") as HomeLang | null;
-    return saved && ["en", "ko", "zh", "ja"].includes(saved) ? saved : "ko";
+    if (saved && SUPPORTED_LANGS.includes(saved)) return saved;
+    return detectBrowserLang();
   });
   const setLang = (l: HomeLang) => { localStorage.setItem("xplaybot-lang", l); setLangState(l); };
   const t = homeTranslations[lang];
-  return { lang, setLang, t };
+  const isRTL = RTL_LANGS.includes(lang);
+  return { lang, setLang, t, isRTL };
 }
 
 // ─── Language Switcher ─────────────────────────────────────────────────────────
@@ -1197,11 +1225,11 @@ function Footer({ lang }: { lang: HomeLang }) {
 
 // ─── Main Export ───────────────────────────────────────────────────────────────
 export default function Home() {
-  const { lang, setLang } = useHomeLang();
+  const { lang, setLang, isRTL } = useHomeLang();
   const [activeTab, setActiveTab] = useState("home");
   const isHomeTab = activeTab === "home";
   return (
-    <div className="min-h-screen text-white" style={{ background: "#080612" }}>
+    <div className="min-h-screen text-white" dir={isRTL ? "rtl" : "ltr"} style={{ background: "#080612" }}>
       <Navbar lang={lang} setLang={setLang} />
       <TradingMonitorSection activeTab={activeTab} onTabChange={setActiveTab} />
       {isHomeTab && (
