@@ -101,8 +101,8 @@ export default function AdminLogin() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-red-600 to-red-800 mb-4 glow-red">
             <Zap className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-2xl font-display font-bold text-white">{t.login.title}</h1>
-          <p className="text-[oklch(0.55_0.02_260)] text-sm mt-1">{t.login.subtitle}</p>
+          <h1 className="text-2xl font-display font-bold text-white">XPlay</h1>
+          <p className="text-[oklch(0.55_0.02_260)] text-sm mt-1">관리 시스템</p>
         </div>
 
         {/* Demo Login Card */}
@@ -145,7 +145,7 @@ export default function AdminLogin() {
         <div className="bg-[oklch(0.12_0.022_260/0.9)] border border-[oklch(0.22_0.035_260)] rounded-2xl p-8 backdrop-blur-xl">
           <div className="flex items-center gap-2 mb-6">
             <Lock className="w-5 h-5 text-[oklch(0.55_0.22_25)]" />
-            <h2 className="text-lg font-display font-semibold text-white">Admin Login</h2>
+            <h2 className="text-lg font-display font-semibold text-white">관리자 로그인</h2>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
