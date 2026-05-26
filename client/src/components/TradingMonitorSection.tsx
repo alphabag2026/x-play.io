@@ -39,28 +39,46 @@ const XP_BASE_PRICE = 1.0000;
 const XUSD_BASE_PRICE = 1.0003;
 function generateXPHistory(days: number, basePrice: number) {
   const now = Date.now();
-  // 30일 차트: $0.0001에서 현재가까지 상승하는 형태
-  // 7일 차트: 최근 7일만 표시 (이미 상승한 구간)
-  const totalDays = 30; // 실제 데이터는 항상 30일치 생성
-  const startPrice = 0.0001;
-  // 지수적 상승 곡선: start * (base/start)^(i/total)
-  const growthFactor = Math.pow(basePrice / startPrice, 1 / totalDays);
-  let price = startPrice;
+  const totalDays = 90; // 90일치 데이터 생성 (더 긴 상승 히스토리)
+  // 자연스러운 S자 상승 곡선: 초기 저가 → 느린 상승 → 가속 → 현재가 안정
+  // 구간별 가격 앵커 포인트 설정
+  const anchors = [
+    { day: 0,   price: 0.0001 },   // 90일 전: 상장 초기
+    { day: 12,  price: 0.0006 },   // 78일 전: 초기 관심
+    { day: 25,  price: 0.004  },   // 65일 전: 첫 상승
+    { day: 38,  price: 0.018  },   // 52일 전: 가속 시작
+    { day: 50,  price: 0.08   },   // 40일 전: 본격 상승
+    { day: 62,  price: 0.28   },   // 28일 전: 급등
+    { day: 72,  price: 0.58   },   // 18일 전: 고점 접근
+    { day: 80,  price: 0.79   },   // 10일 전: 조정
+    { day: 86,  price: 0.91   },   // 4일 전: 재상승
+    { day: 90,  price: basePrice },// 현재: $1.00
+  ];
   const allData = [];
   for (let i = 0; i <= totalDays; i++) {
     const ts = now - (totalDays - i) * 24 * 60 * 60 * 1000;
-    // 지수적 성장 + 작은 노이즈
-    const noise = 1 + (Math.random() * 0.04 - 0.015);
-    price = price * growthFactor * noise;
-    if (price < startPrice) price = startPrice;
+    // 앵커 포인트 사이 선형 보간
+    let segPrice = basePrice;
+    for (let a = 0; a < anchors.length - 1; a++) {
+      if (i >= anchors[a].day && i <= anchors[a + 1].day) {
+        const t = (i - anchors[a].day) / (anchors[a + 1].day - anchors[a].day);
+        segPrice = anchors[a].price + t * (anchors[a + 1].price - anchors[a].price);
+        break;
+      }
+    }
+    // 가격대별 노이즈 비율 (저가일수록 노이즈 크게)
+    const noiseRatio = segPrice < 0.01 ? 0.10 : segPrice < 0.1 ? 0.06 : segPrice < 0.5 ? 0.03 : 0.015;
+    const noise = 1 + (Math.random() * noiseRatio * 2 - noiseRatio);
+    const finalPrice = Math.max(0.0001, segPrice * noise);
     allData.push({
       time: new Date(ts).toLocaleDateString("ko-KR", { month: "short", day: "numeric" }),
-      price: parseFloat(price.toFixed(6)),
+      price: parseFloat(finalPrice.toFixed(6)),
     });
   }
+  // 마지막 포인트는 정확히 현재가로 고정
   allData[allData.length - 1].price = basePrice;
-  // days가 7이면 마지막 7일치만 반환, 30이면 전체 반환
-  const data = days === 7 ? allData.slice(-8) : allData;
+  // 7일이면 마지막 7일치, 30일이면 마지막 30일치 반환
+  const data = days === 7 ? allData.slice(-8) : allData.slice(-31);
   return data;
 }
 

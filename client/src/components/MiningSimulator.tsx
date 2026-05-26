@@ -159,7 +159,7 @@ const LANGS: Record<string, SimLang> = {
   },
 };
 
-const XP_PRICE_SCENARIOS = [1, 2, 5, 10];
+const XP_PRICE_SCENARIOS = [1, 10, 50, 100, 500, 1000];
 
 interface Props {
   lang: string;
@@ -196,7 +196,9 @@ export default function MiningSimulator({ lang }: Props) {
   const current = scenarios[activeScenario];
 
   const fmt = (n: number) =>
-    n >= 1_000_000
+    n >= 1_000_000_000
+      ? `$${(n / 1_000_000_000).toFixed(2)}B`
+      : n >= 1_000_000
       ? `$${(n / 1_000_000).toFixed(2)}M`
       : n >= 1_000
       ? `$${(n / 1_000).toFixed(2)}K`
@@ -330,7 +332,7 @@ export default function MiningSimulator({ lang }: Props) {
             <p className="text-sm text-gray-400">{t.priceScenario}</p>
 
             {/* 시나리오 탭 */}
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               {XP_PRICE_SCENARIOS.map((price, i) => (
                 <button
                   key={price}
