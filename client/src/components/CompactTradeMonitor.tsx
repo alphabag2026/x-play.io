@@ -36,7 +36,7 @@ const CHAIN_COLORS: Record<string, string> = {
 };
 
 // ─── 상수 ─────────────────────────────────────────────────────────────────────
-const XP_BASE_PRICE = 0.0842;
+const XP_BASE_PRICE = 1.0000;
 const XUSD_BASE_PRICE = 1.0003;
 const TOKENS = ["WETH", "USDC", "XP", "IDL", "XUSD", "WBTC", "MATIC", "BNB", "LINK", "UNI"];
 const PROTOCOLS = ["uniswap", "quickswap", "pancakeswap", "sushiswap", "curve"];
@@ -97,9 +97,10 @@ function generateTrade(id: number): TradeItem {
 
 function generateSignal(id: number) {
   const pair = SIGNAL_PAIRS[Math.floor(Math.random() * SIGNAL_PAIRS.length)];
-  const type = Math.random() > 0.4 ? "BUY" : "SELL";
+  // XP는 채굴로만 획득 가능 - XP 쌍에서는 SELL 신호만 표시
+  const type = pair.startsWith("XP") ? "SELL" : (Math.random() > 0.4 ? "BUY" : "SELL");
   const confidence = Math.floor(Math.random() * 20 + 80);
-  const price = pair.startsWith("XP") ? (XP_BASE_PRICE + Math.random() * 0.005 - 0.002).toFixed(6)
+  const price = pair.startsWith("XP") ? (XP_BASE_PRICE + Math.random() * 0.005 - 0.001).toFixed(4)
     : pair.startsWith("BTC") ? (104200 + Math.random() * 200 - 100).toFixed(2)
     : pair.startsWith("ETH") ? (2519 + Math.random() * 20 - 10).toFixed(2)
     : pair.startsWith("XUSD") ? (1.0003 + Math.random() * 0.001 - 0.0005).toFixed(4)

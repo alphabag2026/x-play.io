@@ -133,7 +133,7 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
-  const [xpPrice, setXpPrice] = useState({ price: 0.0842, change: 12.45 });
+  const [xpPrice, setXpPrice] = useState({ price: 1.0000, change: 8.32 });
   const [, navigate] = useLocation();
   const t = homeTranslations[lang].nav;
   const { isConnected } = useAccount();
@@ -147,8 +147,8 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
   useEffect(() => {
     const interval = setInterval(() => {
       setXpPrice(prev => ({
-        price: parseFloat((prev.price * (1 + (Math.random() * 0.002 - 0.001))).toFixed(6)),
-        change: parseFloat((prev.change + (Math.random() * 0.06 - 0.03)).toFixed(2)),
+        price: parseFloat((prev.price * (1 + (Math.random() * 0.0008 - 0.0002))).toFixed(4)),
+        change: parseFloat(Math.min(Math.max(prev.change + (Math.random() * 0.04 - 0.01), 0.5), 25.0).toFixed(2)),
       }));
     }, 2000);
     return () => clearInterval(interval);
@@ -200,7 +200,7 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
               style={{ background: "rgba(232,64,64,0.12)", border: "1px solid rgba(232,64,64,0.3)", color: "#e8eaf6" }}>
               <span style={{ color: "#ffc107" }}>XP</span>
-              <span>${xpPrice.price.toFixed(6)}</span>
+              <span>${xpPrice.price.toFixed(4)}</span>
               <span style={{ color: xpPrice.change >= 0 ? "#4caf50" : "#f44336" }}>
                 {xpPrice.change >= 0 ? "▲" : "▼"}{Math.abs(xpPrice.change).toFixed(2)}%
               </span>

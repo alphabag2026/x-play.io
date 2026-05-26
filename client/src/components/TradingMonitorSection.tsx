@@ -35,7 +35,7 @@ const C = {
 };
 
 // ─── XP 토큰 가격 데이터 ──────────────────────────────────────────────────────
-const XP_BASE_PRICE = 0.0842;
+const XP_BASE_PRICE = 1.0000;
 const XUSD_BASE_PRICE = 1.0003;
 function generateXPHistory(days: number, basePrice: number) {
   const now = Date.now();
@@ -66,7 +66,7 @@ function generateXPHistory(days: number, basePrice: number) {
 
 // ─── 가격 데이터 ──────────────────────────────────────────────────────────────
 const INITIAL_PRICES = [
-  { symbol: "XP/USDT",   price: XP_BASE_PRICE,   change: +12.47 },
+  { symbol: "XP/USDT",   price: XP_BASE_PRICE,   change: +8.32 },
   { symbol: "XUSD/USDT", price: XUSD_BASE_PRICE,  change: +0.03  },
   { symbol: "BTC/USDT",  price: 104200.51,         change: -1.23  },
   { symbol: "ETH/USDT",  price: 2519.16,           change: -1.47  },
@@ -138,7 +138,8 @@ function generateTrade(id: number): TradeItem {
 const SIGNAL_PAIRS = ["XP/USDT", "BTC/USDT", "ETH/USDT", "BNB/USDT", "SOL/USDT", "XUSD/USDT"];
 function generateSignal(id: number) {
   const pair = SIGNAL_PAIRS[Math.floor(Math.random() * SIGNAL_PAIRS.length)];
-  const type = Math.random() > 0.4 ? "BUY" : "SELL";
+  // XP는 채굴로만 획득 가능 - XP 쌍에서는 SELL 신호만 표시
+  const type = pair.startsWith("XP") ? "SELL" : (Math.random() > 0.4 ? "BUY" : "SELL");
   const confidence = Math.floor(Math.random() * 20 + 80);
   const price = pair.startsWith("XP") ? (XP_BASE_PRICE + Math.random() * 0.005 - 0.002).toFixed(6)
     : pair.startsWith("BTC") ? (104200 + Math.random() * 200 - 100).toFixed(2)
@@ -626,10 +627,10 @@ export default function TradingMonitorSection({ activeTab: externalTab, onTabCha
                       </button>
                     ))}
                   </div>
-                  <button onClick={() => { setShowTradeModal(true); setTradeSide("buy"); }}
+                  <button onClick={() => { setShowTradeModal(true); setTradeSide("sell"); }}
                     className="px-3 py-1.5 rounded-xl text-xs font-bold text-white"
-                    style={{ background: C.primaryGrad }}>
-                    거래하기
+                    style={{ background: `linear-gradient(135deg, ${C.red}, #b71c1c)` }}>
+                    매도하기
                   </button>
                 </div>
               </div>
@@ -1734,18 +1735,10 @@ ${window.location.origin}${window.location.pathname}#/?ref=${inviteInfo?.inviteC
             </div>
 
             <div className="flex rounded-xl overflow-hidden mb-5" style={{ background: C.panel2 }}>
-              {(["buy", "sell"] as const).map(side => (
-                <button key={side} onClick={() => setTradeSide(side)}
-                  className="flex-1 py-2.5 text-sm font-bold transition-all"
-                  style={{
-                    background: tradeSide === side
-                      ? (side === "buy" ? C.primaryGrad : `linear-gradient(135deg, ${C.red}, #b71c1c)`)
-                      : "transparent",
-                    color: tradeSide === side ? "#fff" : C.subtext
-                  }}>
-                  {side === "buy" ? "매수 (Buy)" : "매도 (Sell)"}
-                </button>
-              ))}
+              <div className="flex-1 py-2.5 text-sm font-bold text-center"
+                style={{ background: `linear-gradient(135deg, ${C.red}, #b71c1c)`, color: "#fff" }}>
+                매도 (Sell) — XP는 채굴로만 획득 가능
+              </div>
             </div>
 
             <div className="rounded-xl p-4 mb-3" style={{ background: C.panel2 }}>
@@ -1806,13 +1799,13 @@ ${window.location.origin}${window.location.pathname}#/?ref=${inviteInfo?.inviteC
             )}
 
             <button className="w-full py-4 rounded-2xl text-white font-black text-lg"
-              style={{ background: tradeSide === "buy" ? C.primaryGrad : `linear-gradient(135deg, ${C.red}, #b71c1c)` }}
+              style={{ background: `linear-gradient(135deg, ${C.red}, #b71c1c)` }}
               onClick={() => {
                 if (!walletConnected) { alert("지갑을 먼저 연결해주세요"); return; }
                 alert(`${tradeSide === "buy" ? "매수" : "매도"} 주문이 제출되었습니다.\n수량: ${tradeAmount || 0} XP\n금액: $${tradeTotal} USDT`);
                 setShowTradeModal(false);
               }}>
-              {walletConnected ? (tradeSide === "buy" ? "XP 매수하기" : "XP 매도하기") : "지갑 연결 후 거래"}
+              {walletConnected ? "XP 매도하기" : "지갑 연결 후 거래"}
             </button>
           </div>
         </div>
