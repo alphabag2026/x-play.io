@@ -99,6 +99,7 @@ function Sidebar({ isOpen, onClose, username }: { isOpen: boolean; onClose: () =
         { label: t.nav.paymentApproval, icon: <ShoppingCart className="w-4 h-4" />, href: "/admin/payment-approval" },
         { label: "환급 심사", icon: <Wallet className="w-4 h-4" />, href: "/admin/refund-review" },
         { label: "추천인 변경 요청", icon: <Users className="w-4 h-4" />, href: "/admin/referral-requests" },
+        { label: "KYC 심사", icon: <Shield className="w-4 h-4" />, href: "/admin/kyc-review" },
       ],
     },
     {

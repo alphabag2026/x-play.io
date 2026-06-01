@@ -438,3 +438,42 @@ export const referralChangeRequests = mysqlTable("referral_change_requests", {
 });
 export type ReferralChangeRequest = typeof referralChangeRequests.$inferSelect;
 export type InsertReferralChangeRequest = typeof referralChangeRequests.$inferInsert;
+
+// ─── KYC Profiles (KYC 인증 정보) ─────────────────────────────────────────────
+export const kycProfiles = mysqlTable("kyc_profiles", {
+  id: int("id").autoincrement().primaryKey(),
+  walletAddress: varchar("walletAddress", { length: 100 }).notNull().unique(),
+  fullName: varchar("fullName", { length: 100 }).notNull(),
+  phoneNumber: varchar("phoneNumber", { length: 30 }).notNull(),
+  kakaoId: varchar("kakaoId", { length: 100 }),
+  telegramId: varchar("telegramId", { length: 100 }),
+  passportUrl: text("passportUrl"),           // S3 URL (선택)
+  passportBonusGranted: boolean("passportBonusGranted").default(false).notNull(),
+  status: mysqlEnum("status", ["pending", "approved", "rejected"]).default("pending").notNull(),
+  reviewedBy: int("reviewedBy"),
+  reviewNote: text("reviewNote"),
+  submittedAt: timestamp("submittedAt").defaultNow().notNull(),
+  reviewedAt: timestamp("reviewedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type KycProfile = typeof kycProfiles.$inferSelect;
+export type InsertKycProfile = typeof kycProfiles.$inferInsert;
+
+// ─── Spin Tickets (돌림판 티켓) ────────────────────────────────────────────────
+export const spinTickets = mysqlTable("spin_tickets", {
+  id: int("id").autoincrement().primaryKey(),
+  walletAddress: varchar("walletAddress", { length: 100 }).notNull(),
+  source: mysqlEnum("source", ["referral_join", "kyc_complete", "kyc_passport", "admin_grant", "spin_bonus"]).notNull(),
+  sourceRef: varchar("sourceRef", { length: 100 }),   // 관련 지갑주소 or 이벤트 ID
+  isUsed: boolean("isUsed").default(false).notNull(),
+  reward: varchar("reward", { length: 100 }),          // 보상 이름 (예: "XUSD 50")
+  rewardType: mysqlEnum("rewardType", ["xusd", "usdt", "mining_machine", "spin_bonus", "none"]),
+  rewardAmount: decimal("rewardAmount", { precision: 18, scale: 8 }),
+  usedAt: timestamp("usedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type SpinTicket = typeof spinTickets.$inferSelect;
+export type InsertSpinTicket = typeof spinTickets.$inferInsert;

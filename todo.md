@@ -534,3 +534,20 @@
 - [x] 관리자 UI: 추천인 변경 요청 목록 + 승인/거절 페이지 (AdminReferralRequests.tsx)
 - [x] 크론잡: 추천 보너스 자동 지급 (기존 cronjob.ts에 구현 확인 - referral type rewardDistributions)
 - [x] 초대 링크 클릭 수 표시 (초대 통계 대시보드 + 유저 UI)
+
+## 레퍼럴 + KYC + 돌림판 보상 시스템 (2026-06-02)
+- [ ] DB 스키마: kyc_profiles 테이블 추가 (walletAddress, fullName, phoneNumber, kakaoId, telegramId, passportUrl, status, passportBonusGranted)
+- [ ] DB 스키마: spin_tickets 테이블 추가 (walletAddress, source, usedAt, reward, rewardAmount, rewardType)
+- [ ] DB 마이그레이션 SQL 실행
+- [ ] 서버: KYC 제출 API (submitKyc) - 여권 이미지 S3 업로드 포함
+- [ ] 서버: KYC 상태 조회 API (getMyKyc)
+- [ ] 서버: 회원가입 시 초대자에게 돌림판 1회 자동 지급 (기존 connectReferral 연동)
+- [ ] 서버: KYC 인증 완료 시 추가 돌림판 지급 API
+- [ ] 서버: 돌림판 스핀 API (spinWheel) - 확률 기반 보상 지급 (XUSD/USDT/채굴기/추가스핀)
+- [ ] 서버: 내 스핀 티켓/보상 내역 조회 API
+- [ ] 서버: 관리자 KYC 심사 API (approveKyc, rejectKyc) - 여권 추가 시 채굴기 10U 보너스 지급
+- [ ] UI: KYC 인증 페이지 (/kyc) - 전화번호, 이름, 카카오ID, 텔레그램ID 필수 + 여권 선택 업로드
+- [ ] UI: KYC 상태 배지 (미인증/심사중/인증완료) 표시 (대시보드 + 네비게이션)
+- [ ] UI: 돌림판 게임 페이지 (/spin) - 애니메이션 돌림판, 보상 내역, 티켓 수 표시
+- [ ] UI: 관리자 KYC 심사 페이지 - 제출 목록, 여권 이미지 확인, 승인/거절
+- [ ] 홈페이지에 KYC 혜택 배너 섹션 추가 (14개 언어)

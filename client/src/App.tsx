@@ -37,6 +37,10 @@ import EarningsHistory from "./pages/EarningsHistory";
 import RevenueAddress from "./pages/RevenueAddress";
 import FAQ from "./pages/FAQ";
 import Blog from "./pages/Blog";
+import KycPage from "./pages/KycPage";
+import SpinWheelPage from "./pages/SpinWheelPage";
+import ReferralPage from "./pages/ReferralPage";
+import AdminKycReview from "./pages/admin/AdminKycReview";
 
 // Wrap each admin page with AdminLayout
 function withAdminLayout(Component: React.ComponentType) {
@@ -70,6 +74,7 @@ const AdminOtcOrdersPage = withAdminLayout(AdminOtcOrders);
 const AdminEarningsPage = withAdminLayout(AdminEarnings);
 const AdminMachinesPage = withAdminLayout(AdminMachines);
 const AdminReferralRequestsPage = withAdminLayout(AdminReferralRequests);
+const AdminKycReviewPage = withAdminLayout(AdminKycReview);
 
 function AppRoutes() {
   return (
@@ -84,6 +89,9 @@ function AppRoutes() {
       <Route path="/faq" component={FAQ} />
       <Route path="/blog" component={Blog} />
       <Route path="/signals/history" component={SignalHistory} />
+      <Route path="/kyc" component={KycPage} />
+      <Route path="/spin" component={SpinWheelPage} />
+      <Route path="/referral" component={ReferralPage} />
 
       {/* Admin Login - NO layout wrapper */}
       <Route path="/admin/login" component={AdminLogin} />
@@ -111,6 +119,7 @@ function AppRoutes() {
       <Route path="/admin/earnings" component={AdminEarningsPage} />
       <Route path="/admin/mining-manage" component={AdminMachinesPage} />
       <Route path="/admin/referral-requests" component={AdminReferralRequestsPage} />
+      <Route path="/admin/kyc-review" component={AdminKycReviewPage} />
 
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />

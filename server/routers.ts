@@ -15,6 +15,7 @@ import { nanoid } from "nanoid";
 import { hashPassword, verifyPassword, generateTotpSecret, generateQRCode, verifyTotp, generateBackupCodes, verifyBackupCode } from "./totp";
 import { broadcastNewOrder, broadcastNewUser, broadcastRedemptionRequest, broadcastOrderUpdate } from "./realtime";
 import { walletRouter } from "./routers/wallet";
+import { kycRouter, adminKycRouter } from "./routers/kyc";
 import { miningRouter, otcRouter, earningsRouter, receiveAddressRouter } from "./routers/mining";
 import { notifyAdminNewUser, notifyAdminRedemptionRequest, notifyAdminLargeOrder, notifyRedemptionStatus, isTelegramConfigured, sendMessage, notifyPaymentApproved, notifyPaymentRejected, notifyAdminNewPayment, notifyReferralFriendSubscribed } from "./telegram";
 import { transferUSDT, isAutoTransferConfigured, getPayoutWalletBalance, setPrivateKeyFromDb } from "./usdtTransfer";
@@ -2644,6 +2645,8 @@ export const appRouter = router({
   aiTradeChat: aiTradeChatRouter,
   signalFavorites: signalFavoritesRouter,
   adminReferral: adminReferralRouter,
+  kyc: kycRouter,
+  adminKyc: adminKycRouter,
 });
 
 export type AppRouter = typeof appRouter;
