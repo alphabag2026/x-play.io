@@ -184,20 +184,10 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
             <span className="font-bold text-xl bg-gradient-to-r from-[#7dd3fc] via-[#a78bfa] to-[#7c5cbf] bg-clip-text text-transparent">XPlay</span>
           </div>
 
-          {/* Desktop Menu */}
-          <div className="hidden md:flex items-center gap-7">
-            {navItems.map((item) => (
-              <button key={item.key} onClick={(e) => handleNavClick(e, item.key, (item as any).route)}
-                className="text-sm text-[#9080c0] hover:text-white transition-colors duration-200 bg-transparent border-0 cursor-pointer">
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          {/* CTA Buttons */}
-          <div className="hidden md:flex items-center gap-3">
+          {/* CTA Buttons (항상 표시) */}
+          <div className="flex items-center gap-2">
             {/* XP 실시간 가격 배지 */}
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
+            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
               style={{ background: "rgba(232,64,64,0.12)", border: "1px solid rgba(232,64,64,0.3)", color: "#e8eaf6" }}>
               <span style={{ color: "#ffc107" }}>XP</span>
               <span>${xpPrice.price.toFixed(4)}</span>
@@ -206,45 +196,39 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
               </span>
             </div>
             <LangSwitcher lang={lang} setLang={setLang} />
-
-            <Button size="sm" onClick={() => navigate("/referral")}
-              className="bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-400 hover:to-orange-400 text-white border-0 text-xs px-3 shadow-[0_0_16px_rgba(234,179,8,0.3)]">
-              🎁 {lang === "ko" ? "친구 초대" : lang === "zh" ? "邀请好友" : lang === "ja" ? "友達招待" : "Invite"}
-            </Button>
             {isConnected ? <WalletStatus /> : (
               <Button size="sm" onClick={() => navigate("/demo")}
-                className="bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] hover:from-[#9b7fd4] hover:to-[#6ba3f9] text-white border-0 shadow-[0_0_20px_#7c5cbf50]">
+                className="bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] hover:from-[#9b7fd4] hover:to-[#6ba3f9] text-white border-0 shadow-[0_0_20px_#7c5cbf50] text-xs px-3">
                 {t.connectWallet}
               </Button>
             )}
+            {/* 햄버거 메뉴 버튼 (PC + 모바일 모두) */}
+            <button className="text-white p-2 hover:bg-white/10 rounded-lg transition-colors" onClick={() => setIsOpen(!isOpen)}>
+              {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
           </div>
-
-          {/* Mobile Toggle */}
-          <button className="md:hidden text-white p-2" onClick={() => setIsOpen(!isOpen)}>
-            {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
         </div>
 
         {/* Mobile Menu */}
         {isOpen && (
-          <div className="md:hidden py-4 border-t border-[#2a1f4e]">
-            <div className="flex flex-col gap-4">
-              {navItems.map((item) => (
-                <button key={item.key} onClick={(e) => handleNavClick(e, item.key, (item as any).route)}
-                  className="text-sm text-[#9080c0] hover:text-white px-2 bg-transparent border-0 cursor-pointer text-left">
-                  {item.label}
-                </button>
-              ))}
-              <div className="flex flex-col gap-2 pt-2">
-                <div className="px-2"><LangSwitcher lang={lang} setLang={setLang} /></div>
-
+          <div className="absolute top-16 right-0 left-0 z-50 bg-[#080612]/98 backdrop-blur-xl border-b border-[#2a1f4e] shadow-2xl">
+            <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl py-5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 mb-4">
+                {navItems.map((item) => (
+                  <button key={item.key} onClick={(e) => handleNavClick(e, item.key, (item as any).route)}
+                    className="text-sm text-[#9080c0] hover:text-white hover:bg-white/5 px-4 py-3 rounded-lg bg-transparent border-0 cursor-pointer text-left transition-colors">
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <div className="border-t border-[#2a1f4e] pt-4 flex flex-col sm:flex-row gap-2">
                 <Button size="sm" onClick={() => { navigate("/referral"); setIsOpen(false); }}
-                  className="w-full bg-gradient-to-r from-yellow-500 to-orange-500 text-white border-0">
-                  🎁 {lang === "ko" ? "친구 초대" : lang === "zh" ? "邀请好友" : lang === "ja" ? "友達招待" : "Invite"}
+                  className="flex-1 bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-400 hover:to-orange-400 text-white border-0">
+                  🎁 {lang === "ko" ? "친구 초대" : lang === "zh" ? "邀请好友" : lang === "ja" ? "友達招待" : "Invite Friends"}
                 </Button>
-                {isConnected ? <div className="px-2"><WalletStatus onDisconnect={() => setIsOpen(false)} /></div> : (
+                {!isConnected && (
                   <Button size="sm" onClick={() => { navigate("/demo"); setIsOpen(false); }}
-                    className="w-full bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] text-white border-0">
+                    className="flex-1 bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] text-white border-0">
                     {t.connectWallet}
                   </Button>
                 )}
