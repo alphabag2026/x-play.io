@@ -15,9 +15,9 @@ export default function ReferralPage() {
 
   const walletInput = useMemo(() => ({ walletAddress: walletAddress ?? "" }), [walletAddress]);
 
-  // 내 봇유저 정보 (inviteCode 포함)
-  const { data: portfolio } = trpc.wallet.getPortfolio.useQuery(
-    walletInput,
+  // 내 초대 코드 + 추천인 정보
+  const { data: inviteInfo } = trpc.wallet.getMyInviteInfo.useQuery(
+    undefined,
     { enabled: !!walletAddress }
   );
 
@@ -27,7 +27,7 @@ export default function ReferralPage() {
     { enabled: !!walletAddress }
   );
 
-  const inviteCode = (portfolio as any)?.user?.inviteCode ?? "";
+  const inviteCode = inviteInfo?.inviteCode ?? "";
   const referralLink = inviteCode
     ? `${window.location.origin}/?ref=${inviteCode}`
     : "";

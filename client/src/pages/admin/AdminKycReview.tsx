@@ -17,7 +17,6 @@ const STATUS_MAP = {
 
 export default function AdminKycReview() {
   const [, navigate] = useLocation();
-  const adminToken = localStorage.getItem("admin_token") || "";
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "rejected">("pending");
   const [page, setPage] = useState(1);
   const [selectedKyc, setSelectedKyc] = useState<any | null>(null);
@@ -26,8 +25,7 @@ export default function AdminKycReview() {
   const [grantCount, setGrantCount] = useState(1);
 
   const { data, refetch } = trpc.adminKyc.listKyc.useQuery(
-    { status: statusFilter, page, pageSize: 20 },
-    { headers: { "x-admin-token": adminToken ?? "" } } as any
+    { status: statusFilter, page, pageSize: 20 }
   );
 
   const approveMutation = trpc.adminKyc.approveKyc.useMutation({

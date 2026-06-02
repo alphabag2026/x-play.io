@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { router, publicProcedure } from "../_core/trpc";
+import { router, publicProcedure, adminProcedure } from "../_core/trpc";
 import { getDb } from "../db";
 import { kycProfiles, spinTickets, botUsers, miningMachines } from "../../drizzle/schema";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, count } from "drizzle-orm";
 import { storagePut } from "../storage";
 
 // ─── 돌림판 상품 정의 ──────────────────────────────────────────────────────────
@@ -203,7 +203,7 @@ export const kycRouter = router({
 // ─── Admin KYC Router ─────────────────────────────────────────────────────────
 export const adminKycRouter = router({
   // KYC 목록 조회
-  listKyc: publicProcedure
+  listKyc: adminProcedure
     .input(z.object({
       status: z.enum(["all", "pending", "approved", "rejected"]).default("all"),
       page: z.number().default(1),
@@ -218,12 +218,12 @@ export const adminKycRouter = router({
         query = query.where(eq(kycProfiles.status, input.status)) as typeof query;
       }
       const items = await query.orderBy(desc(kycProfiles.submittedAt)).limit(input.pageSize).offset(offset);
-      const [{ total }] = await db.select({ total: eq(kycProfiles.id, kycProfiles.id) ? db.$count(kycProfiles) : db.$count(kycProfiles) }).from(kycProfiles);
+      const [{ total }] = await db.select({ total: count() }).from(kycProfiles);
       return { items, total: Number(total) };
     }),
 
   // KYC 승인
-  approveKyc: publicProcedure
+  approveKyc: adminProcedure
     .input(z.object({ walletAddress: z.string(), reviewNote: z.string().optional() }))
     .mutation(async ({ input }) => {
       const { TRPCError } = await import("@trpc/server");
@@ -279,7 +279,7 @@ export const adminKycRouter = router({
     }),
 
   // KYC 거절
-  rejectKyc: publicProcedure
+  rejectKyc: adminProcedure
     .input(z.object({ walletAddress: z.string(), reviewNote: z.string() }))
     .mutation(async ({ input }) => {
       const { TRPCError } = await import("@trpc/server");
@@ -294,7 +294,7 @@ export const adminKycRouter = router({
     }),
 
   // 관리자 스핀 티켓 수동 지급
-  grantSpinTicket: publicProcedure
+  grantSpinTicket: adminProcedure
     .input(z.object({ walletAddress: z.string(), count: z.number().min(1).max(10) }))
     .mutation(async ({ input }) => {
       const { TRPCError } = await import("@trpc/server");

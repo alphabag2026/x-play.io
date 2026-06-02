@@ -8,6 +8,7 @@ import { eq, desc, and, sum, count, gte, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { TRPCError } from "@trpc/server";
 import { notifyReferralFriendConnected } from "../telegram";
+import { grantReferralSpinTicket } from "./kyc";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function generateUid(): string {
@@ -130,6 +131,8 @@ export const walletRouter = router({
           await db.update(botUsers)
             .set({ referrerUid: referrer[0].uid })
             .where(eq(botUsers.walletAddress, addr));
+          // 레퍼럴 가입 완료 시 초대자에게 스핀 티켓 지급
+          await grantReferralSpinTicket(referrer[0].walletAddress, addr);
         }
       }
 

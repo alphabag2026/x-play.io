@@ -218,6 +218,7 @@ export function DynamicHeroBackground() {
       ctx.restore();
 
       // Scanning line effect
+      if (h <= 0 || w <= 0) { animRef.current = requestAnimationFrame(animate); return; }
       const scanY = (t * 40) % h;
       ctx.save();
       const scanGrad = ctx.createLinearGradient(0, scanY - 20, 0, scanY + 20);
@@ -328,6 +329,7 @@ export function DynamicSheetBackground() {
       }
 
       // Horizontal scan line
+      if (h <= 0 || w <= 0) { animRef.current = requestAnimationFrame(animate); return; }
       const scanY = (t * 25) % h;
       ctx.save();
       const scanGrad = ctx.createLinearGradient(0, scanY - 15, 0, scanY + 15);
