@@ -207,6 +207,10 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
             </div>
             <LangSwitcher lang={lang} setLang={setLang} />
 
+            <Button size="sm" onClick={() => navigate("/referral")}
+              className="bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-400 hover:to-orange-400 text-white border-0 text-xs px-3 shadow-[0_0_16px_rgba(234,179,8,0.3)]">
+              🎁 {lang === "ko" ? "친구 초대" : lang === "zh" ? "邀请好友" : lang === "ja" ? "友達招待" : "Invite"}
+            </Button>
             {isConnected ? <WalletStatus /> : (
               <Button size="sm" onClick={() => navigate("/demo")}
                 className="bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] hover:from-[#9b7fd4] hover:to-[#6ba3f9] text-white border-0 shadow-[0_0_20px_#7c5cbf50]">
@@ -234,6 +238,10 @@ function Navbar({ lang, setLang }: { lang: HomeLang; setLang: (l: HomeLang) => v
               <div className="flex flex-col gap-2 pt-2">
                 <div className="px-2"><LangSwitcher lang={lang} setLang={setLang} /></div>
 
+                <Button size="sm" onClick={() => { navigate("/referral"); setIsOpen(false); }}
+                  className="w-full bg-gradient-to-r from-yellow-500 to-orange-500 text-white border-0">
+                  🎁 {lang === "ko" ? "친구 초대" : lang === "zh" ? "邀请好友" : lang === "ja" ? "友達招待" : "Invite"}
+                </Button>
                 {isConnected ? <div className="px-2"><WalletStatus onDisconnect={() => setIsOpen(false)} /></div> : (
                   <Button size="sm" onClick={() => { navigate("/demo"); setIsOpen(false); }}
                     className="w-full bg-gradient-to-r from-[#7c5cbf] to-[#4f8ef7] text-white border-0">

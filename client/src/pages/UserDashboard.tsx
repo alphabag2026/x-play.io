@@ -1405,6 +1405,49 @@ export default function UserDashboard() {
               </div>
             )}
 
+            {/* KYC 인증 상태 */}
+            <div className="bg-gradient-to-r from-purple-900/20 to-blue-900/10 border border-purple-500/20 rounded-xl p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-white text-sm font-medium flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-purple-400" />
+                  KYC 인증
+                </h3>
+                {(profile as any)?.kycStatus === "approved" ? (
+                  <Badge className="bg-green-400/10 text-green-400 border-green-400/30 text-xs">✓ 인증 완료</Badge>
+                ) : (profile as any)?.kycStatus === "pending" ? (
+                  <Badge className="bg-yellow-400/10 text-yellow-400 border-yellow-400/30 text-xs">⏳ 심사 중</Badge>
+                ) : (
+                  <Badge className="bg-gray-400/10 text-gray-400 border-gray-400/30 text-xs">미인증</Badge>
+                )}
+              </div>
+              {(profile as any)?.kycStatus === "approved" ? (
+                <div className="flex items-center gap-2 bg-green-400/5 rounded-lg p-3">
+                  <CheckCircle className="w-4 h-4 text-green-400 shrink-0" />
+                  <p className="text-green-300 text-xs">KYC 인증이 완료되었습니다. 돌림판 추가 혜택이 적용됩니다.</p>
+                </div>
+              ) : (profile as any)?.kycStatus === "pending" ? (
+                <div className="flex items-center gap-2 bg-yellow-400/5 rounded-lg p-3">
+                  <Clock className="w-4 h-4 text-yellow-400 shrink-0" />
+                  <p className="text-yellow-300 text-xs">KYC 심사가 진행 중입니다. 1-2 영업일 내 완료됩니다.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="bg-white/5 rounded-lg p-3">
+                    <p className="text-gray-400 text-xs mb-2">KYC 인증 시 특별 혜택:</p>
+                    <ul className="text-gray-300 text-xs space-y-1">
+                      <li>🎡 돌림판 추가 티켓 지급</li>
+                      <li>🎁 더 좋은 상품 당첨 확률 증가</li>
+                      <li>📜 여권 등록 시 10U XP 채굴기 보너스</li>
+                    </ul>
+                  </div>
+                  <Button size="sm" className="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white border-0 text-xs"
+                    onClick={() => { window.location.hash = "/kyc"; }}>
+                    <Shield className="w-3.5 h-3.5 mr-1" />KYC 인증하기
+                  </Button>
+                </div>
+              )}
+            </div>
+
             {/* Wallet Info */}
             <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-4">
               <h3 className="text-white text-sm font-medium mb-3">연결된 지갑</h3>
