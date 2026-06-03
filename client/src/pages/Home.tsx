@@ -26,6 +26,7 @@ import {
   ChevronUp, Coins, Trophy, Flame, Play, DollarSign, Eye
 } from "lucide-react";
 import { homeTranslations, homeLangOptions, type HomeLang } from "@/i18n/homeTranslations";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { useAccount } from "wagmi";
 import { WalletConnectModal, WalletStatus } from "@/components/WalletConnectModal";
@@ -594,6 +595,8 @@ function BotCardSlider({ products, t }: { products: any[]; t: any }) {
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
   const [total, setTotal] = useState(0);
+  const [selectedBot, setSelectedBot] = useState<any>(null);
+  const [, navigate] = useLocation();
 
   useEffect(() => {
     if (!api) return;
@@ -603,6 +606,7 @@ function BotCardSlider({ products, t }: { products: any[]; t: any }) {
   }, [api]);
 
   return (
+    <>
     <div className="md:hidden">
       <Carousel
         setApi={setApi}
@@ -636,8 +640,8 @@ function BotCardSlider({ products, t }: { products: any[]; t: any }) {
                     </div>
                   </div>
                   <div className="relative grid grid-cols-3 gap-2 mb-4 p-3 rounded-xl border" style={{ background: "#08061280", borderColor: "#2a1f4e" }}>
-                    <span className="absolute -top-2 right-3 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold uppercase tracking-wider bg-green-500/20 text-green-400 border border-green-500/30">
-                      <span className="w-1 h-1 rounded-full bg-green-400 animate-pulse" /> LIVE
+                    <span className="absolute -top-2 right-3 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold uppercase tracking-wider bg-purple-500/20 text-purple-400 border border-purple-500/30">
+                      <span className="w-1 h-1 rounded-full bg-purple-400 animate-pulse" /> LIVE
                     </span>
                     <div className="text-center">
                       <div className="text-lg font-bold" style={{ color: product.accentColor }}>{product.dailyRoi}</div>
@@ -648,7 +652,7 @@ function BotCardSlider({ products, t }: { products: any[]; t: any }) {
                       <div className="text-[10px] mt-0.5" style={{ color: "#5040a0" }}>{t.cycle}</div>
                     </div>
                     <div className="text-center">
-                      <div className="text-lg font-bold text-green-400">{product.totalRoi}</div>
+                      <div className="text-lg font-bold text-purple-400">{product.totalRoi}</div>
                       <div className="text-[10px] mt-0.5" style={{ color: "#5040a0" }}>{t.totalRoi}</div>
                     </div>
                   </div>
@@ -664,7 +668,7 @@ function BotCardSlider({ products, t }: { products: any[]; t: any }) {
                       </li>
                     ))}
                   </ul>
-                  <Button onClick={() => window.location.hash = "#/demo"} className="w-full font-semibold text-white border-0 text-sm"
+                  <Button onClick={() => setSelectedBot(product)} className="w-full font-semibold text-white border-0 text-sm"
                     style={{ background: `linear-gradient(135deg, ${product.accentColor}80, ${product.accentColor}40)`, border: `1px solid ${product.accentColor}40` }}>
                     {t.getStarted} <ArrowRight className="w-4 h-4 ml-1" />
                   </Button>
@@ -682,9 +686,93 @@ function BotCardSlider({ products, t }: { products: any[]; t: any }) {
         ))}
       </div>
     </div>
+
+    {/* Bot Detail Sheet */}
+    <Sheet open={!!selectedBot} onOpenChange={(open) => !open && setSelectedBot(null)}>
+      <SheetContent side="bottom" className="h-[90vh] overflow-y-auto rounded-t-2xl" style={{ background: "#0a0b14", borderTop: "1px solid #2a1f4e" }}>
+        {selectedBot && (
+          <>
+            <SheetHeader className="mb-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl border" style={{ color: selectedBot.accentColor, background: `${selectedBot.accentColor}15`, borderColor: `${selectedBot.accentColor}30` }}>
+                  {selectedBot.icon}
+                </div>
+                <div>
+                  <SheetTitle className="text-white text-xl">{selectedBot.name}</SheetTitle>
+                  <p className="text-sm" style={{ color: selectedBot.accentColor }}>{selectedBot.nameKo}</p>
+                </div>
+              </div>
+            </SheetHeader>
+
+            {/* Stats Grid */}
+            <div className="grid grid-cols-3 gap-3 mb-6 p-4 rounded-2xl border" style={{ background: "#111320", borderColor: "#2a1f4e" }}>
+              <div className="text-center">
+                <div className="text-2xl font-black" style={{ color: selectedBot.accentColor }}>{selectedBot.dailyRoi}</div>
+                <div className="text-xs mt-1" style={{ color: "#6050a0" }}>일일 ROI</div>
+              </div>
+              <div className="text-center border-x" style={{ borderColor: "#2a1f4e" }}>
+                <div className="text-2xl font-black text-white">{selectedBot.cycleDays}d</div>
+                <div className="text-xs mt-1" style={{ color: "#6050a0" }}>사이클</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-black" style={{ color: "#a78bfa" }}>{selectedBot.totalRoi}</div>
+                <div className="text-xs mt-1" style={{ color: "#6050a0" }}>총 ROI</div>
+              </div>
+            </div>
+
+            {/* Investment Range */}
+            <div className="flex items-center justify-between mb-4 p-3 rounded-xl" style={{ background: "#111320", border: "1px solid #2a1f4e" }}>
+              <span className="text-sm" style={{ color: "#8b90a8" }}>투자 범위</span>
+              <span className="text-white font-bold">${selectedBot.minAmount} – ${selectedBot.maxAmount}</span>
+            </div>
+
+            {/* Features */}
+            <div className="mb-6">
+              <h4 className="text-sm font-semibold text-white mb-3">주요 기능</h4>
+              <ul className="space-y-2">
+                {selectedBot.features.map((feature: string) => (
+                  <li key={feature} className="flex items-center gap-2.5 p-2.5 rounded-xl" style={{ background: "#111320" }}>
+                    <CheckCircle className="w-4 h-4 flex-shrink-0" style={{ color: selectedBot.accentColor }} />
+                    <span className="text-sm" style={{ color: "#b0a0d8" }}>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* USDT/XUSD 수익 구조 */}
+            <div className="mb-6 p-4 rounded-2xl border" style={{ background: "#111320", borderColor: "#2a1f4e" }}>
+              <h4 className="text-sm font-semibold text-white mb-3">💰 수익 지급 구조</h4>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs" style={{ color: "#8b90a8" }}>50% USDT</span>
+                  <span className="text-xs font-bold" style={{ color: "#4caf50" }}>본인 계정 지갑 자동 입금</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs" style={{ color: "#8b90a8" }}>50% XUSD</span>
+                  <span className="text-xs font-bold" style={{ color: "#7c4dff" }}>플랫폼 자동 입금 → USDT 출금 또는 채굴기 전환</span>
+                </div>
+              </div>
+            </div>
+
+            {/* CTA Buttons */}
+            <div className="flex gap-3">
+              <Button className="flex-1 font-bold text-white border-0 h-12 text-base"
+                style={{ background: `linear-gradient(135deg, ${selectedBot.accentColor}, ${selectedBot.accentColor}80)` }}
+                onClick={() => { navigate("/demo"); setSelectedBot(null); }}>
+                지금 시작하기 <ArrowRight className="w-5 h-5 ml-1" />
+              </Button>
+              <Button variant="outline" className="h-12 px-4" style={{ borderColor: "#2a1f4e", color: "#8b90a8" }}
+                onClick={() => setSelectedBot(null)}>
+                닫기
+              </Button>
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+    </>
   );
 }
-
 // ─── Bot Products Section ────────────────────────────────────────────────────────
 function ProductsSection({ lang }: { lang: HomeLang }) {
   const t = homeTranslations[lang].products;
@@ -808,7 +896,7 @@ function ProductsSection({ lang }: { lang: HomeLang }) {
               </div>
               <div className="relative grid grid-cols-3 gap-3 mb-6 p-4 rounded-xl border" style={{ background: "#08061280", borderColor: "#2a1f4e" }}>
                 {liveProducts && (
-                  <span className="absolute -top-2 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-green-500/20 text-green-400 border border-green-500/30">
+                  <span className="absolute -top-2 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-purple-500/20 text-purple-400 border border-purple-500/30">
                     <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" /> LIVE
                   </span>
                 )}
@@ -1078,8 +1166,8 @@ function LiveFeedSection({ lang }: { lang: HomeLang }) {
             <p className="text-sm mt-1" style={{ color: "#6050a0" }}>{t.subtitle}</p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-            <span className="text-green-400 text-sm font-medium">{t.liveLabel}</span>
+            <div className="w-2 h-2 rounded-full bg-purple-500 animate-pulse" />
+            <span className="text-purple-400 text-sm font-medium">{t.liveLabel}</span>
           </div>
         </div>
         <div className="space-y-3">
@@ -1094,7 +1182,7 @@ function LiveFeedSection({ lang }: { lang: HomeLang }) {
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-sm font-bold text-green-400">+${tx.amount}</div>
+                <div className="text-sm font-bold text-purple-400">+${tx.amount}</div>
                 <div className="text-xs" style={{ color: "#6050a0" }}>{tx.time}</div>
               </div>
             </div>

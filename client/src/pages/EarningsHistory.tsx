@@ -17,7 +17,7 @@ function getStoredToken() {
 }
 
 const typeConfig: Record<string, { label: string; color: string; icon: typeof DollarSign }> = {
-  daily: { label: "일일 수익", color: "text-green-400", icon: TrendingUp },
+  daily: { label: "일일 수익", color: "text-[#a78bfa]", icon: TrendingUp },
   referral: { label: "추천 보너스", color: "text-cyan-400", icon: Gift },
   bonus: { label: "특별 보너스", color: "text-yellow-400", icon: Zap },
   manual: { label: "수동 지급", color: "text-purple-400", icon: DollarSign },
@@ -56,7 +56,7 @@ export default function EarningsHistory() {
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-green-400" />
+          <TrendingUp className="w-5 h-5 text-[#a78bfa]" />
           <h1 className="font-bold text-lg">수익 기록</h1>
         </div>
       </header>
@@ -67,7 +67,7 @@ export default function EarningsHistory() {
           <Card className="bg-[#111118] border-gray-800/50">
             <CardContent className="p-4 text-center">
               <p className="text-gray-500 text-xs mb-1">총 수익</p>
-              <p className="text-xl font-bold text-green-400">{parseFloat(earnings?.total || "0").toFixed(2)}<span className="text-xs text-gray-500 ml-1">USDT</span></p>
+              <p className="text-xl font-bold text-[#a78bfa]">{parseFloat(earnings?.total || "0").toFixed(2)}<span className="text-xs text-gray-500 ml-1">USDT</span></p>
             </CardContent>
           </Card>
           {breakdown && (
@@ -75,7 +75,7 @@ export default function EarningsHistory() {
               <Card className="bg-[#111118] border-gray-800/50">
                 <CardContent className="p-4 text-center">
                   <p className="text-gray-500 text-xs mb-1">일일 수익</p>
-                  <p className="text-lg font-bold text-green-400">{parseFloat(breakdown.daily || "0").toFixed(2)}</p>
+                  <p className="text-lg font-bold text-[#a78bfa]">{parseFloat(breakdown.daily || "0").toFixed(2)}</p>
                 </CardContent>
               </Card>
               <Card className="bg-[#111118] border-gray-800/50">
@@ -99,7 +99,7 @@ export default function EarningsHistory() {
           <Card className="bg-[#111118] border-gray-800/50">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-4">
-                <BarChart3 className="w-4 h-4 text-green-400" />
+                <BarChart3 className="w-4 h-4 text-[#a78bfa]" />
                 <h3 className="text-white text-sm font-medium">수익 추이 (최근 {chartDays}일)</h3>
               </div>
               <div className="h-[200px]">
@@ -139,7 +139,7 @@ export default function EarningsHistory() {
             <button key={f.key} onClick={() => setFilter(f.key)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap ${
                 filter === f.key
-                  ? "bg-green-600/30 text-green-300 border border-green-700/50"
+                  ? "bg-purple-600/30 text-purple-300 border border-purple-700/50"
                   : "bg-[#111118] text-gray-400 border border-gray-800/50 hover:border-gray-700"
               }`}>
               {f.label}
@@ -150,7 +150,7 @@ export default function EarningsHistory() {
         {/* Earnings List */}
         {isLoading ? (
           <div className="flex items-center justify-center py-20">
-            <Loader2 className="w-6 h-6 animate-spin text-green-400" />
+            <Loader2 className="w-6 h-6 animate-spin text-[#a78bfa]" />
           </div>
         ) : filteredHistory.length === 0 ? (
           <div className="text-center py-20">

@@ -328,7 +328,7 @@ export default function UserDashboard() {
           <span className="font-bold text-lg hidden sm:block">XPlayBot</span>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
-          <Badge variant="outline" className="border-green-500/50 text-green-400 text-xs px-2 py-0.5">
+          <Badge variant="outline" className="border-purple-500/50 text-purple-400 text-xs px-2 py-0.5">
             {shortAddr}
           </Badge>
           <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white text-xs" onClick={handleLogout}>
@@ -357,15 +357,15 @@ export default function UserDashboard() {
           <div className="relative flex items-center justify-between p-5 sm:p-6">
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-2">
-                <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-                <span className="text-green-400 text-xs font-medium tracking-wider" style={{ fontFamily: "'Orbitron', sans-serif" }}>SYSTEM ACTIVE</span>
+                <div className="w-2 h-2 rounded-full bg-purple-400 animate-pulse" />
+                <span className="text-purple-400 text-xs font-medium tracking-wider" style={{ fontFamily: "'Orbitron', sans-serif" }}>SYSTEM ACTIVE</span>
               </div>
               <h2 className="text-white text-xl sm:text-2xl font-bold mb-1" style={{ fontFamily: "'Orbitron', sans-serif" }}>X Play'Bot</h2>
               <p className="text-gray-400 text-xs sm:text-sm">AI Automated Arbitrage Trading Platform</p>
               <div className="flex items-center gap-3 mt-3">
-                <div className="flex items-center gap-1.5 bg-green-900/30 border border-green-800/30 rounded-full px-3 py-1">
-                  <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                  <span className="text-green-400 text-[10px] font-medium">봇 가동중</span>
+                <div className="flex items-center gap-1.5 bg-purple-900/30 border border-purple-800/30 rounded-full px-3 py-1">
+                  <div className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
+                  <span className="text-purple-400 text-[10px] font-medium">봇 가동중</span>
                 </div>
                 <div className="flex items-center gap-1.5 bg-cyan-900/30 border border-cyan-800/30 rounded-full px-3 py-1">
                   <span className="text-cyan-400 text-[10px] font-medium">BSC Network</span>
@@ -580,7 +580,7 @@ export default function UserDashboard() {
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <h2 className="text-base font-bold text-white">트레이딩 모니터</h2>
-              <div className="flex items-center gap-1 bg-green-900/30 border border-green-800/30 rounded-full px-2 py-0.5">
+              <div className="flex items-center gap-1 bg-purple-900/30 border border-purple-800/30 rounded-full px-2 py-0.5">
                 <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
                 <span className="text-green-400 text-[9px] font-medium">LIVE</span>
               </div>
@@ -596,9 +596,9 @@ export default function UserDashboard() {
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-white">운영 중인 봇</h2>
-                <div className="flex items-center gap-1 bg-green-900/30 border border-green-800/30 rounded-full px-2 py-0.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                  <span className="text-green-400 text-[9px] font-medium">LIVE</span>
+                <div className="flex items-center gap-1 bg-purple-900/30 border border-purple-800/30 rounded-full px-2 py-0.5">
+                  <div className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
+                  <span className="text-purple-400 text-[9px] font-medium">LIVE</span>
                 </div>
               </div>
               <button onClick={() => setActivePanel("order-history")} className="text-xs text-gray-500 hover:text-gray-300 flex items-center gap-1">
@@ -818,7 +818,7 @@ export default function UserDashboard() {
             {paymentStep === "txhash" && (
               <div className="space-y-4">
                 <div className="bg-[#111118] border border-gray-800/50 rounded-xl p-5 text-center">
-                  <CheckCircle className="w-10 h-10 text-green-400 mx-auto mb-3" />
+                  <CheckCircle className="w-10 h-10 text-purple-400 mx-auto mb-3" />
                   <h3 className="text-white font-bold text-sm mb-1">트랜잭션 해시 입력</h3>
                   <p className="text-gray-400 text-xs">전송 후 받은 트랜잭션 해시(TxID)를 입력해 주세요</p>
                 </div>
@@ -841,7 +841,7 @@ export default function UserDashboard() {
                   </div>
                 </div>
 
-                <Button className="w-full bg-gradient-to-r from-green-600 to-emerald-600 text-white border-0 font-semibold h-11"
+                <Button className="w-full bg-gradient-to-r from-[#e84040] to-[#c02020] text-white border-0 font-semibold h-11"
                   onClick={handleSubmitTxHash} disabled={submitPayment.isPending || !txHashInput.trim()}>
                   {submitPayment.isPending ? "제출 중..." : "결제 확인 제출"}
                 </Button>
@@ -853,8 +853,8 @@ export default function UserDashboard() {
             {/* Step 4: Done */}
             {paymentStep === "done" && (
               <div className="space-y-4 text-center py-8">
-                <div className="w-16 h-16 bg-green-900/30 rounded-full flex items-center justify-center mx-auto">
-                  <CheckCircle className="w-8 h-8 text-green-400" />
+                <div className="w-16 h-16 bg-purple-900/30 rounded-full flex items-center justify-center mx-auto">
+                  <CheckCircle className="w-8 h-8 text-purple-400" />
                 </div>
                 <h3 className="text-white font-bold text-lg">결제 정보 제출 완료!</h3>
                 <p className="text-gray-400 text-sm">관리자가 트랜잭션을 확인한 후<br/>봇이 자동으로 활성화됩니다.</p>
@@ -1236,7 +1236,7 @@ export default function UserDashboard() {
                       <p className="text-gray-600 text-[10px] font-mono">{sub.orderId}</p>
                     </div>
                     <Badge className={
-                      sub.status === "active" ? "bg-green-900/40 text-green-400 border border-green-800/30" :
+                      sub.status === "active" ? "bg-purple-900/40 text-purple-400 border border-purple-800/30" :
                       sub.status === "completed" ? "bg-gray-800 text-gray-400" :
                       "bg-yellow-900/40 text-yellow-400 border border-yellow-800/30"
                     }>
@@ -1527,7 +1527,7 @@ export default function UserDashboard() {
                       <span className="text-white text-xs font-mono">{r.orderId}</span>
                       <Badge className={
                         r.status === "pending" ? "bg-yellow-900/40 text-yellow-400 border border-yellow-800/30" :
-                        r.status === "approved" ? "bg-green-900/40 text-green-400 border border-green-800/30" :
+                        r.status === "approved" ? "bg-purple-900/40 text-purple-400 border border-purple-800/30" :
                         "bg-red-900/40 text-red-400 border border-red-800/30"
                       }>
                         {r.status === "pending" ? "대기중" : r.status === "approved" ? "승인" : "거절"}
@@ -1602,7 +1602,7 @@ export default function UserDashboard() {
                     <span className="text-white">₮{levelProgress.teamSales.current.toLocaleString()} / ₮{levelProgress.teamSales.required.toLocaleString()}</span>
                   </div>
                   <div className="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-green-500 to-emerald-400 rounded-full transition-all" style={{ width: `${levelProgress.teamSales.progress}%` }} />
+                    <div className="h-full bg-gradient-to-r from-[#7c4dff] to-[#5c35cc] rounded-full transition-all" style={{ width: `${levelProgress.teamSales.progress}%` }} />
                   </div>
                   <p className="text-right text-xs text-gray-500 mt-0.5">{levelProgress.teamSales.progress.toFixed(1)}%</p>
                 </div>
@@ -1677,8 +1677,8 @@ export default function UserDashboard() {
                 <div>
                   <div className="text-lg font-black" style={{ color: "#e8eaf6" }}>{tradingTerminalBot}</div>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#4caf50" }} />
-                    <span className="text-xs font-bold" style={{ color: "#4caf50" }}>LIVE 실시간 차익거래</span>
+                    <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#7c4dff" }} />
+                    <span className="text-xs font-bold" style={{ color: "#7c4dff" }}>LIVE 실시간 차익거래</span>
                   </div>
                 </div>
                 <button

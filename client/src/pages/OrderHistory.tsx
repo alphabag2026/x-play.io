@@ -13,7 +13,7 @@ function getStoredToken() {
 }
 
 const statusConfig: Record<string, { label: string; color: string; icon: typeof CheckCircle }> = {
-  active: { label: "활성", color: "text-green-400 bg-green-900/30 border-green-800/40", icon: CheckCircle },
+  active: { label: "활성", color: "text-purple-400 bg-purple-900/30 border-purple-800/40", icon: CheckCircle },
   pending: { label: "대기", color: "text-yellow-400 bg-yellow-900/30 border-yellow-800/40", icon: Clock },
   completed: { label: "완료", color: "text-blue-400 bg-blue-900/30 border-blue-800/40", icon: CheckCircle },
   cancelled: { label: "취소", color: "text-red-400 bg-red-900/30 border-red-800/40", icon: XCircle },
@@ -87,7 +87,7 @@ export default function OrderHistory() {
           <Card className="bg-[#111118] border-gray-800/50">
             <CardContent className="p-4 text-center">
               <p className="text-gray-500 text-xs mb-1">활성 주문</p>
-              <p className="text-xl font-bold text-green-400">{subscriptions?.filter((s: any) => s.status === "active").length ?? 0}</p>
+              <p className="text-xl font-bold text-purple-400">{subscriptions?.filter((s: any) => s.status === "active").length ?? 0}</p>
             </CardContent>
           </Card>
           <Card className="bg-[#111118] border-gray-800/50">
@@ -140,7 +140,7 @@ export default function OrderHistory() {
                       </div>
                       <div>
                         <span className="text-gray-500">일일 ROI</span>
-                        <p className="text-green-400 mt-0.5">{order.dailyRoi ? `${order.dailyRoi}%` : "-"}</p>
+                        <p className="text-[#a78bfa] mt-0.5">{order.dailyRoi ? `${order.dailyRoi}%` : "-"}</p>
                       </div>
                       <div>
                         <span className="text-gray-500">총 수익</span>
