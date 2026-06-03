@@ -201,7 +201,7 @@ export default function UserDashboard() {
     setIsAuthenticating(true);
     try {
       const { nonce } = await getNonce.mutateAsync({ address });
-      const message = `XPlayBot Authentication\nAddress: ${address}\nNonce: ${nonce}\nTimestamp: ${Date.now()}`;
+      const message = `XPlay Authentication\nAddress: ${address}\nNonce: ${nonce}\nTimestamp: ${Date.now()}`;
       const signature = await signMessageAsync({ message });
       const result = await verifySignature.mutateAsync({ address, signature });
       setStoredToken(result.sessionToken);
@@ -209,7 +209,17 @@ export default function UserDashboard() {
       setNickname(result.user.nickname || "");
       toast.success(`로그인 성공 - UID: ${result.user.uid}`);
     } catch (err: unknown) {
-      toast.error(`인증 실패: ${err instanceof Error ? err.message : "Authentication failed"}`);
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.includes("User rejected") || msg.includes("user rejected") || msg.includes("User denied")) {
+        toast.warning("서명이 취소되었습니다. 지갑에서 서명을 승인해주세요.");
+      } else if (msg.includes("does not support") || msg.includes("not supported")) {
+        toast.error("이 지갑은 메시지 서명을 지원하지 않습니다. 다른 지갑을 사용해주세요.");
+      } else if (msg.includes("timeout") || msg.includes("Timeout")) {
+        toast.error("서명 요청이 시간 초과되었습니다. 다시 시도해주세요.");
+      } else {
+        toast.error(`인증 실패: ${msg.slice(0, 100) || "알 수 없는 오류가 발생했습니다."}`);
+      }
+      // 인증 실패 시 연결 해제하지 않음 - 재시도 가능하도록
     } finally {
       setIsAuthenticating(false);
     }
